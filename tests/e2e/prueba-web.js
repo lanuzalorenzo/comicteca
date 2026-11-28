@@ -175,20 +175,28 @@ async function leerAlmacenamiento(pagina) {
     await pagina.getByRole('button', { name: 'Añadir serie' }).click();
     await pagina.getByText(`Serie «${TITULO}» añadida.`).waitFor();
 
+    await pagina.getByPlaceholder('Buscar por serie o editorial').fill(TITULO);
     const ficha = pagina.locator('.ficha', { hasText: TITULO });
     await ficha.waitFor();
     check(await ficha.count() === 1, 'la serie nueva aparece sin recargar');
     check((await ficha.innerText()).includes('Sin tomos'), 'la serie nueva se resume como «Sin tomos»');
 
-    await ficha.getByRole('button', { name: 'Añadir tomo' }).click();
-    await ficha.locator('#tomo-numero').fill('7');
-    await ficha.locator('#tomo-edicion').fill('Cartoné');
-    await ficha.getByRole('button', { name: 'Añadir tomo', exact: true }).click();
-    await pagina.getByText(`Tomo 7 añadido a «${TITULO}».`).waitFor();
+    await ficha.locator('a.ficha-enlace').click();
+    await pagina.getByRole('heading', { name: TITULO }).waitFor();
+    check(true, 'la serie abre su propia página de detalle');
 
-    const filaTomo = ficha.locator('li.tomo', { hasText: 'Tomo 7' });
+    await pagina.locator('#tomo-numero').fill('7');
+    await pagina.locator('#tomo-edicion').fill('Cartoné');
+    await pagina.getByRole('button', { name: 'Añadir tomo' }).click();
+    await pagina.getByText('Tomo 7 añadido.').waitFor();
+
+    const filaTomo = pagina.locator('li.tomo', { hasText: 'Tomo 7' });
     await filaTomo.waitFor();
     check((await filaTomo.innerText()).includes('Cartoné'), 'el tomo nuevo aparece con su edición');
+
+    await pagina.getByRole('link', { name: /Colección/ }).click();
+    await pagina.getByRole('heading', { name: 'Nueva serie' }).waitFor();
+    await pagina.getByPlaceholder('Buscar por serie o editorial').fill(TITULO);
 
     await pagina.locator('#serie-titulo').fill(TITULO);
     await pagina.locator('#serie-editorial').fill(EDITORIAL);
@@ -196,22 +204,22 @@ async function leerAlmacenamiento(pagina) {
     await pagina.getByText('Ya existe una serie con ese título y editorial.').waitFor();
     check(true, 'el duplicado muestra el conflicto de la API');
 
-    await ficha.getByRole('button', { name: 'Añadir tomo' }).click();
-    await ficha.locator('#tomo-numero').fill('0');
-    await ficha.getByRole('button', { name: 'Añadir tomo', exact: true }).click();
+    await pagina.locator('.ficha', { hasText: TITULO }).locator('a.ficha-enlace').click();
+    await pagina.getByRole('heading', { name: TITULO }).waitFor();
+    await pagina.locator('#tomo-numero').fill('0');
+    await pagina.getByRole('button', { name: 'Añadir tomo' }).click();
     await pagina.getByText('El número de tomo debe ser positivo.').waitFor();
     check(true, 'el número cero muestra la validación');
-    await ficha.getByRole('button', { name: 'Cancelar' }).click();
 
     await filaTomo.getByRole('button', { name: 'Borrar' }).click();
     await filaTomo.getByRole('button', { name: 'Sí', exact: true }).click();
-    await pagina.getByText(`Tomo 7 · Cartoné borrado de «${TITULO}».`).waitFor();
-    check(await ficha.locator('li.tomo', { hasText: 'Tomo 7' }).count() === 0,
+    await pagina.getByText('Tomo 7 · Cartoné borrado.').waitFor();
+    check(await pagina.locator('li.tomo', { hasText: 'Tomo 7' }).count() === 0,
       'el tomo se borra desde el navegador');
 
-    await ficha.getByRole('button', { name: 'Borrar serie' }).click();
-    await ficha.getByRole('button', { name: 'Sí, borrar' }).click();
-    await pagina.getByText(`Serie «${TITULO}» borrada.`).waitFor();
+    await pagina.getByRole('button', { name: 'Borrar serie' }).click();
+    await pagina.getByRole('button', { name: 'Sí, borrar' }).click();
+    await pagina.getByRole('heading', { name: 'Nueva serie' }).waitFor();
     check(await pagina.locator('.ficha', { hasText: TITULO }).count() === 0,
       'la serie se borra desde el navegador');
 
