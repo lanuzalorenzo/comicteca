@@ -1,13 +1,14 @@
-name: SWA (manual)
+name: SWA
 
-# El despliegue en Azure no se dispara solo: se pide a mano, con la URL de la
-# API y el token del recurso. La rama y el PR no publican nada.
+# Cada push a main publica la web; a mano se puede indicar otra URL de API.
 on:
+  push:
+    branches: [ main ]
   workflow_dispatch:
     inputs:
       api_url:
         description: 'Origen https de la API (Container Apps)'
-        required: true
+        required: false
         type: string
 
 permissions:
@@ -22,7 +23,7 @@ jobs:
   desplegar:
     name: Publicar la web en Static Web Apps
     runs-on: ubuntu-latest
-    # El entorno swa debe llevar una regla de protección con revisor obligatorio.
+    # El entorno swa lleva las variables de sesión y el token de despliegue.
     environment: swa
     steps:
       - name: Checkout del repositorio
@@ -53,7 +54,7 @@ jobs:
       - name: Inyectar la API y los hashes de la CSP
         run: >
           python3 scripts/preparar-swa.py
-          --publicado publicado --api-origin "${{ inputs.api_url }}"
+          --publicado publicado --api-origin "${{ inputs.api_url || vars.SWA_API_URL }}"
 
       - name: Comprobar el artefacto antes de desplegar
         run: |
