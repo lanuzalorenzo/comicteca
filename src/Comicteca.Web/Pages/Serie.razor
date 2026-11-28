@@ -42,7 +42,7 @@
         {
             <header class="detalle-cabecera">
                 <h1>@Actual.Titulo</h1>
-                <p class="editorial">@Actual.Editorial · @Formato.Texto(Actual)</p>
+                <p class="editorial">@LineaEditorial</p>
             </header>
 
             @if (Mensaje is not null)
@@ -55,17 +55,20 @@
                 <p class="aviso error" role="alert">@ErrorAccion</p>
             }
 
-            <ul class="tomos-lista" aria-label="Tomos de @Actual.Titulo">
-                @foreach (var tomo in Actual.Tomos)
-                {
-                    <li class="tomo" @key="tomo.Id">
-                        <span class="tomo-datos">@Formato.EtiquetaTomo(tomo)</span>
-                        <button class="boton boton-secundario" disabled="@Operando"
-                                aria-label="Borrar @Formato.EtiquetaTomo(tomo) de @Actual.Titulo"
-                                @onclick="() => AbrirDialogoBorrarTomo(tomo)">Borrar</button>
-                    </li>
-                }
-            </ul>
+            @if (TomoUnico is null)
+            {
+                <ul class="tomos-lista" aria-label="Tomos de @Actual.Titulo">
+                    @foreach (var tomo in Actual.Tomos)
+                    {
+                        <li class="tomo" @key="tomo.Id">
+                            <span class="tomo-datos">@Formato.EtiquetaTomo(tomo)</span>
+                            <button class="boton boton-secundario" disabled="@Operando"
+                                    aria-label="Borrar @Formato.EtiquetaTomo(tomo) de @Actual.Titulo"
+                                    @onclick="() => AbrirDialogoBorrarTomo(tomo)">Borrar</button>
+                        </li>
+                    }
+                </ul>
+            }
 
             @if (Actual.Total == 0)
             {
@@ -74,6 +77,11 @@
 
             <div class="barra-acciones">
                 <button type="button" class="boton" @onclick="AbrirDialogoTomo">Nuevo tomo</button>
+                @if (TomoUnico is { } tomoUnico)
+                {
+                    <button type="button" class="boton boton-secundario"
+                            @onclick="() => AbrirDialogoBorrarTomo(tomoUnico)">Borrar tomo</button>
+                }
                 <button type="button" class="boton boton-peligro" @onclick="AbrirDialogoBorrarSerie">Borrar serie</button>
             </div>
 
@@ -133,6 +141,24 @@
 
 @code {
     private SerieDto? Actual;
+    private TomoDto? TomoUnico =>
+        Actual is { Total: 1 } && Actual.Tomos.Length == 1 && Actual.Tomos[0].Numero is null
+            ? Actual.Tomos[0]
+            : null;
+
+    private string LineaEditorial
+    {
+        get
+        {
+            var linea = Actual is null ? string.Empty : $"{Actual.Editorial} · {Formato.Texto(Actual)}";
+            if (TomoUnico?.Edicion is { Length: > 0 } edicion)
+            {
+                linea += $" · {edicion}";
+            }
+
+            return linea;
+        }
+    }
     private bool Cargando { get; set; } = true;
     private string? Error { get; set; }
     private string? Mensaje { get; set; }

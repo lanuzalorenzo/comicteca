@@ -148,12 +148,13 @@ body {
 .cuenta summary {
     display: inline-flex;
     align-items: center;
-    gap: 8px;
+    gap: 6px;
     max-width: min(60vw, 20rem);
     min-height: 44px;
-    padding: 0 12px;
-    border: 1px solid var(--line-strong);
-    color: var(--ink);
+    padding: 0 4px;
+    border: 0;
+    background: none;
+    color: var(--muted);
     font-size: 12px;
     font-weight: 650;
     list-style: none;
@@ -171,12 +172,16 @@ body {
 }
 
 .cuenta-flecha {
-    color: var(--accent);
+    color: currentColor;
+    transition: transform .2s;
+}
+
+.cuenta[open] .cuenta-flecha {
+    transform: rotate(180deg);
 }
 
 .cuenta summary:hover,
 .cuenta[open] summary {
-    border-color: var(--accent);
     color: var(--accent-hover);
 }
 
@@ -186,15 +191,46 @@ body {
     right: 0;
     z-index: 20;
     display: grid;
-    min-width: 14rem;
-    padding: 8px;
+    gap: 4px;
+    min-width: 12rem;
+    max-width: min(80vw, 18rem);
+    padding: 12px;
     background: var(--paper-deep);
-    border: 1px solid var(--line-strong);
+    border: 1px solid var(--line);
 }
 
-.cuenta-menu .boton {
-    justify-content: flex-start;
-    width: 100%;
+.cuenta-menu-etiqueta {
+    margin: 0;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+}
+
+.cuenta-menu-nombre {
+    margin: 0 0 4px;
+    color: var(--ink);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.cuenta-menu-salir {
+    min-height: 44px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--accent);
+    font: inherit;
+    font-size: 12px;
+    font-weight: 650;
+    text-align: left;
+    cursor: pointer;
+}
+
+.cuenta-menu-salir:hover {
+    color: var(--accent-hover);
+    text-decoration: underline;
 }
 
 .barra-acciones {
@@ -251,15 +287,34 @@ body {
     display: grid;
     gap: 24px;
     align-items: start;
+    transition: grid-template-columns 240ms ease;
 }
 
 .panel-filtros {
     display: grid;
     gap: 16px;
+    min-width: 0;
+    max-height: 40rem;
     padding: 20px;
+    overflow: hidden;
     background: var(--surface);
     border: 1px solid var(--line);
     align-content: start;
+    visibility: visible;
+    opacity: 1;
+    transition: opacity 200ms ease, max-height 240ms ease, padding 240ms ease,
+        border-color 240ms ease, visibility 0s;
+}
+
+.coleccion.compacta .panel-filtros {
+    max-height: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+    border-color: transparent;
+    visibility: hidden;
+    opacity: 0;
+    transition: opacity 200ms ease, max-height 240ms ease, padding 240ms ease,
+        border-color 240ms ease, visibility 0s 240ms;
 }
 
 .panel-titulo {
@@ -269,10 +324,6 @@ body {
     font-weight: 750;
     letter-spacing: .15em;
     text-transform: uppercase;
-}
-
-.panel-filtros[hidden] {
-    display: none;
 }
 
 .barra-coleccion {
@@ -354,7 +405,7 @@ body {
     }
 
     .coleccion.compacta {
-        grid-template-columns: minmax(0, 1fr);
+        grid-template-columns: 0 minmax(0, 1fr);
     }
 
     .panel-filtros {
@@ -413,7 +464,7 @@ body {
 
 .editorial,
 .tomos {
-    color: color-mix(in srgb, var(--muted) 45%, var(--ink));
+    color: var(--muted);
     font-size: 0.85rem;
     overflow-wrap: anywhere;
 }
@@ -607,7 +658,7 @@ body {
 }
 
 .cuenta summary:active {
-    border-color: var(--accent);
+    color: var(--accent-hover);
 }
 
 .tomos-lista {

@@ -64,7 +64,7 @@ La web y el cliente Android son dos clientes del mismo API. El contrato, el mode
 
 ## Interfaz
 
-- La pantalla principal es un listado de series: título, editorial y recuento. Cada serie abre `/serie/{id}` con sus tomos y sus acciones. No se anidan tomos, formularios de edición ni borrados por serie; el alta general de serie vive en el listado.
+- La pantalla principal es un listado de series: título, editorial y recuento. Cada serie abre `/serie/{id}` con sus tomos y sus acciones. Cuando la serie tiene un único tomo sin número, la edición va en la cabecera y el listado de tomos no se muestra; el borrado del tomo queda como acción en la barra. No se anidan tomos, formularios de edición ni borrados por serie; el alta general de serie vive en el listado.
 - El listado pagina de 24 en 24 y filtra por editorial y texto en un panel a la izquierda en escritorio, plegable con un botón; en móvil ocupa el ancho y se pliega. Cambiar el filtro reinicia la página.
 - Las acciones destructivas viven en el detalle y piden confirmación.
 - La cabecera lleva la marca y, a la derecha, la cuenta como menú desplegable (`<details>`) con el cierre de sesión; la sesión ya no va debajo de la cabecera en cada página. Sin navegación hasta que exista. El pie es el de la capa de identidad: marca, «Volver arriba» y copyright; no enlaza al repositorio ni a la licencia y declara que es una aplicación personal.
