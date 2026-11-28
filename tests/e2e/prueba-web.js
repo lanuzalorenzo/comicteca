@@ -156,7 +156,7 @@ async function leerAlmacenamiento(pagina) {
     await pagina.getByRole('button', { name: 'Iniciar sesión' }).click();
     await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor({ timeout: 60000 });
     await pagina.locator('.ficha').first().waitFor({ timeout: 30000 });
-    check(await pagina.getByText(emisor.nombre).count() === 1,
+    check((await pagina.locator('.cuenta summary').innerText()).includes(emisor.nombre),
       'la sesión del emisor de prueba llega a la interfaz');
     await pagina.evaluate(() => { window.__sinRecarga = true; });
 
@@ -168,6 +168,7 @@ async function leerAlmacenamiento(pagina) {
 
     check(await pagina.locator('.lista li.tomo').count() === 0, 'el listado no anida tomos');
     await pagina.getByRole('button', { name: 'Filtros' }).click();
+    await pagina.waitForTimeout(350);
     check(await pagina.getByLabel('Filtrar por editorial').count() === 1, 'el listado filtra por editorial');
     const editoriales = await pagina.getByLabel('Filtrar por editorial').locator('option').allTextContents();
     const editorial = editoriales.map((e) => e.trim()).find((e) => e && e !== 'Todas las editoriales');
@@ -213,6 +214,7 @@ async function leerAlmacenamiento(pagina) {
     await pagina.getByRole('link', { name: /Colección/ }).click();
     await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor();
     await pagina.getByRole('button', { name: 'Filtros' }).click();
+    await pagina.waitForTimeout(350);
     await pagina.getByLabel('Buscar por serie o editorial').fill(TITULO);
 
     await pagina.getByRole('button', { name: 'Nueva serie' }).click();
@@ -249,8 +251,10 @@ async function leerAlmacenamiento(pagina) {
 
     // El panel de filtros arranca plegado y se abre y se pliega con su botón.
     await pagina.getByRole('button', { name: 'Filtros' }).click();
+    await pagina.waitForTimeout(350);
     check(await pagina.locator('#panel-filtros').isVisible(), 'el panel de filtros se abre');
     await pagina.getByRole('button', { name: 'Ocultar filtros' }).click();
+    await pagina.waitForTimeout(350);
     check(!(await pagina.locator('#panel-filtros').isVisible()), 'el panel de filtros se pliega');
 
     // Los cinco anchos de la regla de interfaz: sin desbordamiento.

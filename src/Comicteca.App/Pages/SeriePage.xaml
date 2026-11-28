@@ -69,6 +69,10 @@
                         <Label Text="{Binding Resumen}"
                                TextColor="{StaticResource Muted}"
                                FontSize="13" />
+                        <Label Text="{Binding TomoUnico.Edicion}"
+                               IsVisible="{Binding HayTomoUnico}"
+                               TextColor="{StaticResource Muted}"
+                               FontSize="13" />
                     </VerticalStackLayout>
 
                     <Label Text="{Binding Mensaje}"
@@ -79,6 +83,7 @@
                            TextColor="{StaticResource Warning}" />
 
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Tomos}"
+                                         IsVisible="{Binding MostrarListaTomos}"
                                          Spacing="6">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="modelos:TomoVista">
@@ -96,6 +101,16 @@
                                 </Border>
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout IsVisible="{Binding HayTomoUnico}" Spacing="6">
+                        <Label Text="{Binding TomoUnico.Etiqueta}"
+                               FontSize="13"
+                               TextColor="{StaticResource Muted}" />
+                        <Button Text="Borrar tomo"
+                                Command="{Binding TomoUnico.BorrarCommand}"
+                                SemanticProperties.Description="{Binding TomoUnico.DescripcionBorrado}"
+                                Style="{StaticResource BotonSecundario}" />
                     </VerticalStackLayout>
 
                     <Label Text="Todavía no hay tomos en esta serie."

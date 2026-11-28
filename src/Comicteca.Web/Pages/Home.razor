@@ -53,7 +53,9 @@
             </div>
 
             <div class="coleccion @(FiltrosVisibles ? "" : "compacta")">
-                <aside class="panel-filtros" id="panel-filtros" aria-labelledby="titulo-filtros" hidden="@(FiltrosVisibles ? null : "hidden")">
+                <aside class="panel-filtros" id="panel-filtros" aria-labelledby="titulo-filtros"
+                       aria-hidden="@(FiltrosVisibles ? "false" : "true")"
+                       inert="@(FiltrosVisibles ? null : "inert")">
                     <h2 class="panel-titulo" id="titulo-filtros">Filtros</h2>
                     <label class="campo" for="filtro-texto">
                         Buscar por serie o editorial

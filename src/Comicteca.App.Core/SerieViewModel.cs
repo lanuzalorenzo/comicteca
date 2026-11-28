@@ -190,6 +190,13 @@ public sealed class SerieViewModel : INotifyPropertyChanged
 
     public bool SinTomos => _actual is not null && _actual.Tomos.Count == 0;
 
+    public TomoVista? TomoUnico =>
+        Tomos is { Count: 1 } && Tomos[0].Numero is null ? Tomos[0] : null;
+
+    public bool HayTomoUnico => TomoUnico is not null;
+
+    public bool MostrarListaTomos => TomoUnico is null;
+
     public bool HayError => !string.IsNullOrWhiteSpace(Error);
 
     public bool HayMensaje => !string.IsNullOrWhiteSpace(Mensaje);
@@ -488,6 +495,9 @@ public sealed class SerieViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(Tomos));
         OnPropertyChanged(nameof(HaySerie));
         OnPropertyChanged(nameof(SinTomos));
+        OnPropertyChanged(nameof(TomoUnico));
+        OnPropertyChanged(nameof(HayTomoUnico));
+        OnPropertyChanged(nameof(MostrarListaTomos));
         OnPropertyChanged(nameof(MostrarDetalle));
     }
 
