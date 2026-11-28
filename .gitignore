@@ -24,6 +24,10 @@ packages/
 *.db-shm
 *.db-wal
 
+# La colección real no se versiona: solo el conjunto de demostración
+data/*.csv
+!data/coleccion.csv
+
 # Node y artefactos de la prueba de interfaz
 node_modules/
 tests/e2e/artifacts/

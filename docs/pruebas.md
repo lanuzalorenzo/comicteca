@@ -63,7 +63,7 @@ En dos terminales:
 ```bash
 # Los valores del registro están en entra-id.md; sin ellos la API no arranca.
 export Autenticacion__Authority="https://login.microsoftonline.com/<tenant>/v2.0"
-export Autenticacion__Audience="api://comicteca-api"
+export Autenticacion__Audience="<client-id-de-la-api>"
 export Autenticacion__CuentaPermitida="<object id de la cuenta>"
 dotnet run --project src/Comicteca.Api    # http://localhost:5094
 dotnet run --project src/Comicteca.Web    # http://localhost:5077
@@ -107,7 +107,8 @@ Si algo falla y la página llegó a abrirse, deja una captura en `tests/e2e/arti
 ```bash
 export GH_PACKAGES_TOKEN="<pat-read:packages>"
 export AUTENTICACION_AUTHORITY="https://login.microsoftonline.com/<tenant>/v2.0"
-export AUTENTICACION_AUDIENCE="api://comicteca-api"
+# La audiencia es el client ID (GUID); la URI api:// va en el scope.
+export AUTENTICACION_AUDIENCE="<client-id-de-la-api>"
 export AUTENTICACION_CUENTA_PERMITIDA="<object id de la cuenta>"
 # Los tres de la web: sin ellos no hay sesión en el navegador.
 export AUTENTICACION_CLIENT_ID="<client id de Comicteca Web>"
@@ -206,7 +207,8 @@ La API del contenedor solo escucha en tu máquina y exige token igual que fuera 
 
 ```bash
 export AUTENTICACION_AUTHORITY="https://login.microsoftonline.com/<tenant>/v2.0"
-export AUTENTICACION_AUDIENCE="api://comicteca-api"
+# La audiencia es el client ID (GUID); la URI api:// va en el scope.
+export AUTENTICACION_AUDIENCE="<client-id-de-la-api>"
 export AUTENTICACION_CUENTA_PERMITIDA="<object id de la cuenta>"
 COMICTECA_API_DIGEST="<digest completo del run>" docker compose -f compose.imagen.yaml up -d
 docker compose -f compose.imagen.yaml ps   # api en healthy

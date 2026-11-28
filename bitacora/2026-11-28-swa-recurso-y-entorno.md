@@ -18,8 +18,14 @@ Entrada ligada al [ADR 0003](../docs/adr/0003-hospedaje-de-la-api.md), a [`infra
 - `main.bicep` llevaba el punto duplicado en la cadena (`…ynl2xg..database.windows.net`) porque `environment().suffixes.sqlServerHostname` ya lo incluye. Corregido en las dos cadenas.
 - Se añadió una segunda identidad para las migraciones y su cadena, y el servidor pasó a `publicNetworkAccess: Enabled` con la regla de servicios de Azure: sin coste, con Entra ID obligatorio y sin contraseñas.
 
+## Importación de la colección real (mismo día)
+
+- La base de Azure SQL se cargó el 2026-11-28 con la colección real del propietario, por la API y con su sesión, no por SQL. Antes se borró el conjunto de demostración y al final se comprobó el recuento contra el origen.
+- Las cifras no se publican y el CSV real no está en el repositorio: vive fuera de Git, igual que el registro de la importación. El conjunto inventado sigue siendo el único versionado y el que usan las pruebas.
+
 ## Qué queda abierto
 
-- La prueba de sesión real: entrar con la cuenta permitida desde la dirección publicada y listar, dar de alta y dar de baja una serie. Es el único paso que no se puede automatizar sin las credenciales del propietario y cierra el «hecho cuando» del ítem.
+- La prueba de sesión real: entrar con la cuenta permitida desde la dirección publicada y listar, dar de alta y dar de baja una serie. La colección ya está cargada; falta la interfaz con la cuenta real. Es el único paso que no se puede automatizar sin las credenciales del propietario.
 - La factura del mes: el presupuesto de 1 € está creado; hay que comprobar al cierre del periodo que el consumo queda en 0 €.
+- El cliente Android: en **Diseño**, en la rama `android`, con su propio ADR y su distribución privada.
 - Si el presupuesto lo permite, sustituir la regla de servicios de Azure por un punto de conexión privado.
