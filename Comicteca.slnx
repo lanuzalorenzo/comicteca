@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Comicteca.Api/Comicteca.Api.csproj" />
+    <Project Path="src/Comicteca.Client/Comicteca.Client.csproj" />
     <Project Path="src/Comicteca.Application/Comicteca.Application.csproj" />
     <Project Path="src/Comicteca.Domain/Comicteca.Domain.csproj" />
     <Project Path="src/Comicteca.Infrastructure/Comicteca.Infrastructure.csproj" />

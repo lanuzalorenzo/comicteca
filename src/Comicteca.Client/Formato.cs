@@ -1,9 +1,22 @@
 using System.Text.Json;
-using Comicteca.Web.Models;
+using System.Text.Json.Serialization.Metadata;
 
-namespace Comicteca.Web;
+namespace Comicteca.Client;
 
-/// <summary>Formato y errores compartidos por el listado y el detalle.</summary>
+/// <summary>Rutas de la API, compartidas por la web y el cliente Android.</summary>
+public static class ApiRutas
+{
+    public const string Series = "api/series";
+    public const string Salud = "health";
+
+    public static string Serie(Guid id) => $"{Series}/{id}";
+
+    public static string Tomos(Guid serieId) => $"{Serie(serieId)}/tomos";
+
+    public static string Tomo(Guid serieId, Guid tomoId) => $"{Tomos(serieId)}/{tomoId}";
+}
+
+/// <summary>Formato de la colección, compartido por las dos interfaces.</summary>
 public static class Formato
 {
     public static string Texto(SerieDto serie)
@@ -45,6 +58,7 @@ public static class Formato
         return string.IsNullOrWhiteSpace(tomo.Edicion) ? etiqueta : $"{etiqueta} · {tomo.Edicion}";
     }
 
+    /// <summary>Lee ProblemDetails sin exponer el cuerpo ni registrarlo.</summary>
     public static async Task<string> LeerErrorAsync(HttpResponseMessage respuesta)
     {
         try
@@ -52,13 +66,16 @@ public static class Formato
             using var documento = JsonDocument.Parse(await respuesta.Content.ReadAsStringAsync());
             var raiz = documento.RootElement;
 
-            if (raiz.TryGetProperty("errors", out var errores) && errores.ValueKind == JsonValueKind.Object)
+            if (raiz.ValueKind == JsonValueKind.Object &&
+                raiz.TryGetProperty("errors", out var errores) &&
+                errores.ValueKind == JsonValueKind.Object)
             {
                 var mensajes = errores
                     .EnumerateObject()
                     .SelectMany(propiedad => propiedad.Value.EnumerateArray())
                     .Select(mensaje => mensaje.GetString())
-                    .Where(mensaje => !string.IsNullOrWhiteSpace(mensaje));
+                    .Where(mensaje => !string.IsNullOrWhiteSpace(mensaje))
+                    .ToArray();
 
                 var texto = string.Join(" ", mensajes);
                 if (texto.Length > 0)
@@ -69,7 +86,9 @@ public static class Formato
 
             foreach (var propiedad in (string[])["mensaje", "detail", "title"])
             {
-                if (raiz.TryGetProperty(propiedad, out var valor) && valor.ValueKind == JsonValueKind.String)
+                if (raiz.ValueKind == JsonValueKind.Object &&
+                    raiz.TryGetProperty(propiedad, out var valor) &&
+                    valor.ValueKind == JsonValueKind.String)
                 {
                     var texto = valor.GetString();
                     if (!string.IsNullOrWhiteSpace(texto))
@@ -86,4 +105,7 @@ public static class Formato
 
         return $"Error {(int)respuesta.StatusCode}.";
     }
+
+    /// <summary>Lista con la serialización de origen compartida.</summary>
+    public static JsonTypeInfo<List<SerieDto>> ListaDeSeries => ContextoJson.Default.ListSerieDto;
 }

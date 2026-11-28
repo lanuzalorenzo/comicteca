@@ -1,0 +1,200 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
+using Comicteca.App.Core;
+using Microsoft.Extensions.Logging;
+
+namespace Comicteca.App.Tests;
+
+/// <summary>Petición vista por el servidor falso, sin secretos reales.</summary>
+public sealed record PeticionVista(string Metodo, string Ruta, string? Token, string? Cuerpo);
+
+/// <summary>
+/// Servidor HTTP falso en memoria. Evita red y emulador: los tests de
+/// integración ejercitan el HttpClient real y un handler propio.
+/// </summary>
+public sealed class ServidorFalso(
+    Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> responder) : HttpMessageHandler
+{
+    private readonly Func<HttpRequestMessage, CancellationToken, Task<HttpResponseMessage>> _responder = responder;
+
+    public List<PeticionVista> Peticiones { get; } = [];
+
+    public static ServidorFalso ConRespuesta(HttpStatusCode estado, string? json = null) =>
+        new((_, _) => Task.FromResult(Respuesta(estado, json)));
+
+    public static ServidorFalso ConLista(params SerieDto[] series) =>
+        ConRespuesta(HttpStatusCode.OK, JsonSerializer.Serialize(series.ToList(), ContextoJson.Default.ListSerieDto));
+
+    public static HttpResponseMessage Respuesta(HttpStatusCode estado, string? json = null) =>
+        new(estado)
+        {
+            Content = new StringContent(json ?? string.Empty, Encoding.UTF8, "application/json"),
+        };
+
+    protected override async Task<HttpResponseMessage> SendAsync(
+        HttpRequestMessage request,
+        CancellationToken cancellationToken)
+    {
+        var cuerpo = request.Content is null
+            ? null
+            : await request.Content.ReadAsStringAsync(cancellationToken);
+
+        Peticiones.Add(new PeticionVista(
+            request.Method.Method,
+            request.RequestUri?.AbsolutePath ?? "/",
+            request.Headers.Authorization?.Parameter,
+            cuerpo));
+
+        return await _responder(request, cancellationToken);
+    }
+}
+
+/// <summary>Reloj controlable para caducidades y latencias.</summary>
+public sealed class RelojFalso(DateTimeOffset ahora) : TimeProvider
+{
+    public DateTimeOffset Ahora { get; set; } = ahora;
+
+    public override DateTimeOffset GetUtcNow() => Ahora;
+
+    public void Avanzar(TimeSpan tiempo) => Ahora += tiempo;
+}
+
+/// <summary>Almacén seguro en memoria; conserva lo que se borra para poder afirmarlo.</summary>
+public sealed class AlmacenFalso : IAlmacenSeguro
+{
+    public Dictionary<string, string> Valores { get; } = [];
+
+    public List<string> Borradas { get; } = [];
+
+    public Task<string?> LeerAsync(string clave, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        return Task.FromResult(Valores.TryGetValue(clave, out var valor) ? valor : null);
+    }
+
+    public Task EscribirAsync(string clave, string valor, CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        Valores[clave] = valor;
+        return Task.CompletedTask;
+    }
+
+    public void Borrar(string clave)
+    {
+        Borradas.Add(clave);
+        Valores.Remove(clave);
+    }
+}
+
+/// <summary>MSAL falso: devuelve un token y cuenta el cierre de sesión.</summary>
+public sealed class AutenticacionFalsa : IAutenticacion
+{
+    public TokenAcceso? Token { get; set; } = new(
+        "token-de-prueba",
+        DateTimeOffset.UtcNow.AddHours(1),
+        "Cuenta de prueba");
+
+    public TokenAcceso? Renovado { get; set; } = new(
+        "token-renovado",
+        DateTimeOffset.UtcNow.AddHours(1),
+        "Cuenta de prueba");
+
+    public bool Cancelar { get; set; }
+
+    public bool CerrarLlamado { get; private set; }
+
+    public int VecesRenovado { get; private set; }
+
+    public Task<TokenAcceso> IniciarSesionAsync(CancellationToken ct = default)
+    {
+        if (Cancelar)
+        {
+            throw new SesionCanceladaException();
+        }
+
+        return Task.FromResult(Token ?? throw new InvalidOperationException("Sin token."));
+    }
+
+    public Task<TokenAcceso?> RenovarAsync(CancellationToken ct = default)
+    {
+        VecesRenovado++;
+        return Task.FromResult(Renovado);
+    }
+
+    public Task CerrarSesionAsync(CancellationToken ct = default)
+    {
+        CerrarLlamado = true;
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>Diálogos de la pantalla, sustituidos por respuestas fijas.</summary>
+public sealed class InteraccionFalsa : IInteraccion
+{
+    public bool Confirmar { get; set; } = true;
+
+    public List<Guid> SeriesAbiertas { get; } = [];
+
+    public int VecesVolver { get; private set; }
+
+    public List<string> Confirmaciones { get; } = [];
+
+    public List<string> Copiado { get; } = [];
+
+    public List<string> Avisos { get; } = [];
+
+    public Task<bool> ConfirmarAsync(string titulo, string mensaje, string aceptar, string cancelar)
+    {
+        Confirmaciones.Add($"{titulo}|{mensaje}");
+        return Task.FromResult(Confirmar);
+    }
+
+    public Task AbrirSerieAsync(Guid id)
+    {
+        SeriesAbiertas.Add(id);
+        return Task.CompletedTask;
+    }
+
+    public Task VolverAsync()
+    {
+        VecesVolver++;
+        return Task.CompletedTask;
+    }
+
+    public Task CopiarAsync(string texto)
+    {
+        Copiado.Add(texto);
+        return Task.CompletedTask;
+    }
+
+    public Task AvisarAsync(string titulo, string mensaje)
+    {
+        Avisos.Add($"{titulo}|{mensaje}");
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>Versión fija para el diagnóstico.</summary>
+public sealed class VersionFalsa(string version = "0.1.0") : IVersionApp
+{
+    public string Version { get; } = version;
+}
+
+/// <summary>Logger que guarda los mensajes formateados para inspeccionarlos.</summary>
+public sealed class RegistroFalso<T> : ILogger<T>
+{
+    public List<string> Mensajes { get; } = [];
+
+    public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+    public bool IsEnabled(LogLevel logLevel) => true;
+
+    public void Log<TState>(
+        LogLevel logLevel,
+        EventId eventId,
+        TState state,
+        Exception? exception,
+        Func<TState, Exception?, string> formatter) =>
+        Mensajes.Add(formatter(state, exception));
+}

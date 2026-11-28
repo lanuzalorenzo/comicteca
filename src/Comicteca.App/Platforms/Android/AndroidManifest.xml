@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Solo INTERNET. La copia de seguridad se apaga y el tráfico en claro
+         queda prohibido en todas las configuraciones, también en Debug. -->
+    <application android:allowBackup="false"
+                 android:fullBackupContent="false"
+                 android:dataExtractionRules="@xml/data_extraction_rules"
+                 android:usesCleartextTraffic="false"
+                 android:networkSecurityConfig="@xml/network_security_config"
+                 android:icon="@mipmap/appicon"
+                 android:roundIcon="@mipmap/appicon_round"
+                 android:supportsRtl="true">
+        <!-- MSAL recibe la vuelta del navegador del sistema en su propia
+             actividad. El esquema sale del client ID mediante el marcador
+             msalScheme que fija el .csproj. -->
+        <activity android:name="microsoft.identity.client.BrowserTabActivity"
+                  android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="${msalScheme}" android:host="auth" />
+            </intent-filter>
+        </activity>
+    </application>
+
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <!-- Android 11+: MSAL necesita resolver el navegador del sistema. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.support.customtabs.action.CustomTabsService" />
+        </intent>
+    </queries>
+</manifest>

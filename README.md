@@ -4,7 +4,7 @@
 
 Comicteca es mi lista de cómics. Funciona como el índice de una biblioteca: no guarda los tebeos, dice cuáles tengo, de qué editorial y en qué número. La empecé porque seguía las novedades en una web de pago y solo necesitaba una cosa de ella: saber cuándo sale el siguiente tomo de las series que leo.
 
-> **Estado:** Parcial (2026-11-28). La carga y el listado funcionan en local con el conjunto de demostración (20 series y 65 filas) y en la dirección publicada con la colección real del propietario, cuyo recuento no se publica; la escritura desde la interfaz sigue pendiente de la prueba de sesión real. La web está publicada en Static Web Apps y medida (19 comprobaciones); la API responde sana y la base está migrada. La sesión con Entra ID sigue parcial contra el tenant real —falta el alta con esa cuenta—, aunque el cierre de sesión ya vacía la caché de MSAL; faltan la prueba de sesión real y la factura. Los avisos de novedades, en diseño.
+> **Estado:** Parcial (2026-11-28). La carga y el listado funcionan en local con el conjunto de demostración (20 series y 65 filas) y en la dirección publicada con la colección real del propietario, cuyo recuento no se publica; la escritura desde la interfaz sigue pendiente de la prueba de sesión real. La web está publicada en Static Web Apps y medida (19 comprobaciones); la API responde sana y la base está migrada. La sesión con Entra ID sigue parcial contra el tenant real —falta el alta con esa cuenta—, aunque el cierre de sesión ya vacía la caché de MSAL; faltan la prueba de sesión real y la factura. Los avisos de novedades, en diseño. El cliente Android está en **Diseño**: Core y tests pasan en Linux, pero faltan la prueba en un móvil real y la instalación del APK; el binario no se distribuye desde el repositorio.
 
 Es la aplicación principal del portfolio público: los paquetes compartidos `LL.*` llegan aquí después de estar en verde en el banco de pruebas, [`lab-api-local-azure`](https://github.com/lanuzalorenzo/lab-api-local-azure). Los controles propios, como la CSP y el perfil HTTPS, nacen aquí y suben a la plataforma cuando se generalizan.
 
@@ -15,6 +15,7 @@ Es la aplicación principal del portfolio público: los paquetes compartidos `LL
 - Busca por título o editorial.
 - Da de alta y de baja series y tomos desde la pantalla o por API.
 - Está pensada para el móvil y crece hasta tres columnas en escritorio, con tema oscuro; prueba automática a 375 px y medición en Chromium a 1440 px.
+- Cliente Android propio en .NET MAUI, en **Diseño**: sesión con Entra ID y SecureStorage, listado paginado con filtro por editorial y texto, detalle con tomos y altas y bajas, cabecera y pie de identidad, diagnóstico y telemetría. Comparte el contrato con la web en `Comicteca.Client`. Se prueba en Linux; falta el móvil real.
 - CORS, cabeceras de seguridad, límite por IP, ProblemDetails y salud vienen de los paquetes compartidos `LL.Security` y `LL.Hosting`.
 - La CSP y `Permissions-Policy` son propias: dependen de Blazor, de MSAL y del origen de la API. La de la API se compone con `LL.Security` 0.2.0 y las de la web viven en `docker/cabeceras.conf` (ensayo), `docker/cabeceras.prod.conf` (perfil HTTPS) y `src/Comicteca.Web/wwwroot/staticwebapp.config.json` (Static Web Apps).
 
@@ -53,6 +54,7 @@ La web queda en `http://localhost:5077` y la API en `http://localhost:5094`, con
 | `src/Comicteca.Infrastructure.SqlServer` | Las migraciones de Azure SQL |
 | `src/Comicteca.Api` | La puerta por la que pregunta la web |
 | `src/Comicteca.Web` | La pantalla que uso |
+| `src/Comicteca.Client` | DTOs, rutas, formato, validación, filtro y paginación compartidos por la web y el Android |
 | `infra/` | La infraestructura de la fase 2 en Bicep, desplegada en `rg-comicteca-dev` el 2026-11-28 |
 | `tests/` | Las pruebas |
 
@@ -65,6 +67,7 @@ La web queda en `http://localhost:5077` y la API en `http://localhost:5094`, con
 | [`docs/capacidades.md`](docs/capacidades.md) | Qué está probado y qué no |
 | [`docs/pruebas.md`](docs/pruebas.md) | Cómo se prueba en local: suite, interfaz, contenedores y checklist manual |
 | [`docs/entra-id.md`](docs/entra-id.md) | Registro de aplicación en Entra ID y dónde se escriben sus valores |
+| [`docs/android.md`](docs/android.md) | Cliente Android: configuración, compilación, firma e instalación |
 | [`docs/plan.md`](docs/plan.md) | Los pasos que faltan |
 | [`SECURITY.md`](SECURITY.md) | Cómo avisar de una vulnerabilidad |
 
@@ -87,6 +90,8 @@ La guía completa —arranque, prueba de interfaz en Chromium a 375 px, ensayo c
 
 ## Integración continua
 
-El CI repite esa comprobación en cada push y en cada pull request, junto con la revisión de enlaces y anclas de la documentación, el escaneo de secretos del historial completo, el análisis estático con CodeQL, la compilación y el escaneo de la infraestructura Bicep, la auditoría de dependencias NuGet, el escaneo de las imágenes de la API y la web con Trivy y la prueba de interfaz en Chromium a 375 px. En `main` publica además las imágenes de la API y la web en GHCR con su SBOM CycloneDX, su firma y su atestación, verificadas en el mismo run; en una pull request solo construye, sin publicar. Los escaneos publican su SARIF en el análisis de código del repositorio. La mayor parte del trabajo lo hacen las acciones de [`lanuzalorenzo/core`](https://github.com/lanuzalorenzo/core): compilar y probar, revisar enlaces, escanear secretos, analizar el código, escanear las imágenes y arrancar la pila para la prueba de navegador.
+El CI repite esa comprobación en cada push y en cada pull request, junto con la revisión de enlaces y anclas de la documentación, el escaneo de secretos del historial completo, el análisis estático con CodeQL, la compilación y el escaneo de la infraestructura Bicep, la auditoría de dependencias NuGet, el escaneo de las imágenes de la API y la web con Trivy y la prueba de interfaz en Chromium a 375 px. En `main` publica además las imágenes de la API y la web en GHCR con su SBOM CycloneDX, su firma y su atestación, verificadas en el mismo run; en una pull request solo construye, sin publicar. Los escaneos publican su SARIF en el análisis de código del repositorio.
+
+El cliente Android tiene su propio workflow, `.github/workflows/android.yml`, fuera del CI de la solución: prueba Core con cobertura, audita dependencias, genera el SBOM CycloneDX y compila el APK Release con una clave efímera. El APK **no se sube como artefacto**: un artefacto de un repositorio público lo descarga cualquiera. Se verifica que existe y se descarta; el binario firmado se genera en local y se lleva al canal privado del propietario ([`docs/android.md`](docs/android.md)). La cobertura y el SBOM sí se publican. La mayor parte del trabajo lo hacen las acciones de [`lanuzalorenzo/core`](https://github.com/lanuzalorenzo/core): compilar y probar, revisar enlaces, escanear secretos, analizar el código, escanear las imágenes y arrancar la pila para la prueba de navegador.
 
 Los controles comunes —CORS, cabeceras de seguridad, límite por IP, ProblemDetails y salud— no se copian aquí: vienen de los paquetes `LL.Security` y `LL.Hosting`, publicados en el feed de GitHub Packages del propietario y fijados por versión, nunca por rango flotante.
