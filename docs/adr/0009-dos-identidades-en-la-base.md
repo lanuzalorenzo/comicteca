@@ -1,7 +1,7 @@
 # 0009 — La base con dos identidades: el esquema no lo cambia el servicio
 
 **Fecha:** 16 de noviembre de 2026
-**Estado:** Aceptada (validada en el ensayo con SQL Server en contenedor el 16 de noviembre de 2026; en Azure SQL, pendiente)
+**Estado:** Aceptada (validada en el ensayo con SQL Server en contenedor el 16 de noviembre de 2026 y en Azure SQL el 28 de noviembre de 2026)
 
 ## De qué iba
 

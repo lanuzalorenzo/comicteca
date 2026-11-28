@@ -1,8 +1,10 @@
 # Infraestructura
 
-> **Estado:** Pendiente (2026-11-24). La plantilla se compila y se escanea en
-> el CI; no se ha creado ningún recurso en Azure. Crear recursos exige
-> autorización explícita del propietario.
+> **Estado:** Parcial (2026-11-28). La pila de la fase 2 está desplegada en
+> `rg-comicteca-dev`: Static Web App, Log Analytics, entorno de Container Apps,
+> API, identidades, servidor SQL con la base gratuita y presupuesto de 1 €. La
+> web está publicada y medida; falta la prueba de sesión real. Crear recursos
+> exige autorización explícita del propietario.
 
 Plantillas Bicep de la fase 2.
 
@@ -20,20 +22,32 @@ Plantillas Bicep de la fase 2.
 | `presupuesto` | `Microsoft.Consumption/budgets` | Módulo aparte, en la suscripción |
 
 La API recibe la audiencia, el tenant, la cuenta permitida, el origen de la web
-y una cadena de conexión con `Authentication=Active Directory Default`; no hay
-contraseñas ni claves en los parámetros. La base nace con la red pública
-desactivada. La conectividad, los usuarios de la base, el usuario migrador y la
-publicación de la imagen se completan en un cambio posterior. Hasta entonces la
-plantilla describe los recursos, no una aplicación arrancable.
+y dos cadenas: la de la aplicación, con `Authentication=Active Directory Default`,
+y la de las migraciones, con `Authentication=Active Directory Managed Identity` y
+una identidad aparte que recibe el DDL. No hay contraseñas ni claves en los
+parámetros. El servidor tiene la red pública abierta solo a servicios de Azure.
 
 ## Publicación de la web
 
 El recurso `web` y su origen en `Cors__AllowedOrigins__0` ya están en
 `main.bicep`. La publicación no la hace el CI ni un push: el workflow manual
 `SWA (manual)` publica con `scripts/preparar-swa.py` y el secreto
-`AZURE_STATIC_WEB_APPS_API_TOKEN`; el despliegue sigue **Pendiente** hasta que el
-propietario lo autorice y lo ejecute. El entorno `swa` debe llevar una regla de
-protección con revisor obligatorio.
+`AZURE_STATIC_WEB_APPS_API_TOKEN`. El entorno `swa` lleva una regla de protección
+con revisor obligatorio y las variables `AUTENTICACION_AUTHORITY`,
+`AUTENTICACION_CLIENT_ID` y `AUTENTICACION_API_SCOPE`; las dos URI de retorno del
+host están en el registro `Comicteca Web`.
+
+**Desplegada el 2026-11-28.** `stapp-comicteca-dev-eus2-ynl2xg` sirve
+`https://proud-river-088fa220f.3.azurestaticapps.net` y
+`scripts/comprobar-swa.sh` mide 19 comprobaciones, 0 fallos, sobre la dirección
+publicada. La API responde en `https://ca-comicteca-dev-eus2-ynl2xg.delightfulriver-5251b26a.eastus2.azurecontainerapps.io`
+y la base tiene el conjunto de demostración migrado. Bitácora
+`2026-11-28-swa-recurso-y-entorno.md`.
+
+Regiones, por las restricciones de la suscripción: la web y el cómputo en
+`eastus2`; el servidor SQL y la base en `centralus`; las identidades en
+`spaincentral`. `main.bicep` ya no usa una sola `location`: tiene `ubicacionWeb`,
+`ubicacionContenedores` y `ubicacionSql`.
 
 ## Nombres
 
@@ -51,6 +65,11 @@ pasa, que un parámetro con valor por defecto no sirve de puerta trasera, que el
 mapa de abreviaturas y la lista de tipos coinciden y que la carga máxima cabe en
 el límite de cada tipo. El módulo del presupuesto recibe el nombre ya resuelto;
 la prueba también vigila ese argumento.
+
+La identidad de migración se llama `id-comicteca-mig-…`: pone `mig` en la
+posición del entorno para no chocar con la identidad de la aplicación. Es la
+única excepción al patrón y el comprobador no la ve, porque solo valida el
+primer argumento de `nombre(...)`.
 
 ## Validación
 
@@ -73,12 +92,15 @@ evalúa las expresiones de ARM: los nombres calculados se ven como valores
 vacíos. Por eso el escaneo de SQL deja un hallazgo MEDIUM (`AZU-0027`): la
 auditoría está declarada, pero Trivy no resuelve la relación entre el servidor
 —con nombre calculado— y su recurso hijo `auditingSettings`. El umbral del CI
-es CRITICAL y HIGH, así que ese hallazgo no corta el trabajo.
+es CRITICAL y HIGH, así que ese hallazgo no corta el trabajo. El escaneo del ARM
+desplegado el 28 de noviembre de 2026, ya con la red pública limitada a servicios
+de Azure, no dejó ningún hallazgo CRITICAL ni HIGH.
 
 ## Parámetros
 
-`main.parameters.example.json` lleva marcadores, no valores reales. El archivo
+`main.parameters.example.json` lleva las tres ubicaciones reales y marcadores en
+los datos del tenant. El archivo
 real, `infra/main.parameters.json`, está ignorado por Git. Los datos del tenant,
-la cuenta permitida, el administrador de SQL y el correo de aviso se pasan en el
-despliegue y no se versionan. La imagen debe ser pública: el registro es GHCR y
+la cuenta permitida, el administrador de SQL, el correo de aviso y las tres
+ubicaciones se pasan en el despliegue y no se versionan. La imagen debe ser pública: el registro es GHCR y
 no se guardan credenciales de registro.

@@ -9,7 +9,16 @@
       "value": "dev"
     },
     "location": {
-      "value": "westeurope"
+      "value": "spaincentral"
+    },
+    "ubicacionWeb": {
+      "value": "eastus2"
+    },
+    "ubicacionContenedores": {
+      "value": "eastus2"
+    },
+    "ubicacionSql": {
+      "value": "centralus"
     },
     "imagen": {
       "value": "ghcr.io/<propietario>/comicteca-api:<etiqueta-o-digest>"

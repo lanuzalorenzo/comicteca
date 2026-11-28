@@ -45,6 +45,10 @@ en WebAssembly no se puede guardar, así que no se crea ni se configura.
    registra también `https://comicteca.localhost:5443/authentication/login-callback`
    y `.../logout-callback`. Sin ellas, Entra ID responde `AADSTS50011`. La prueba
    de cabeceras no las necesita: intercepta la configuración y no inicia sesión.
+   Desde el 28 de noviembre de 2026, el host de Static Web Apps
+   `https://proud-river-088fa220f.3.azurestaticapps.net` tiene registradas las
+   mismas dos rutas (`/authentication/login-callback` y
+   `/authentication/logout-callback`).
 3. **API permissions** → **Add a permission** → **My APIs** → `Comicteca API`
    → permiso delegado `acceso` → **Grant admin consent**.
 4. No crees **Certificates & secrets**: no hay ninguno que usar.
