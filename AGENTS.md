@@ -1,6 +1,6 @@
 # Guía para agentes: Comicteca
 
-Herramienta personal para llevar la colección de cómics y, más adelante, avisar de las novedades de las series que sigo. Nace como uso propio: no es un producto para terceros y lo que queda en el repositorio es el conjunto inventado de demostración.
+Herramienta personal para llevar la colección de cómics y, más adelante, avisar de las novedades de las series que sigo. Nace como uso propio: no es un producto para terceros y lo que queda en el repositorio es el conjunto inventado de demostración. La instancia desplegada usa la colección real del propietario desde el 2026-11-28; el repositorio no.
 
 ## Propósito y alcance
 
@@ -73,7 +73,7 @@ El backlog no vive aquí: las prioridades, el diario y las reglas transversales 
 
 ## Datos y privacidad
 
-- `data/coleccion.csv` es el conjunto inventado de demostración: serie, editorial, número y edición. La colección real no está en la copia actual ni en el historial alcanzable, y se carga en local con `Datos__RutaCsv`.
+- `data/coleccion.csv` es el conjunto inventado de demostración: serie, editorial, número y edición. La colección real no está en la copia actual ni en el historial alcanzable: se carga con `Datos__RutaCsv` en local y, desde el 2026-11-28, está en la instancia de Azure. Su recuento no se publica.
 - No se añaden fechas de compra o lectura, datos de cuenta ni identificadores de terceros.
 - La colección real no se publica ni se copia a repos públicos. No está en la copia actual ni en el historial alcanzable: se reescribió el 3 de noviembre de 2026 para retirarla de todos los commits.
 - Los datos vienen de una exportación propia; no se redistribuye el catálogo de la fuente.
@@ -86,7 +86,7 @@ El repositorio es público desde el 11 de noviembre de 2026. Todo lo que se escr
 |---|---|---|
 | Código, pruebas y CI | Sí | Sin credenciales ni rutas personales; el handle de GitHub del feed es público y necesario |
 | `README.md`, `docs/`, `bitacora/` | Sí | Sin datos reales ni enlaces a repos privados |
-| `data/coleccion.csv` | Sí | Es el conjunto inventado de demostración; cargar la colección real lo vuelve no publicable |
+| `data/coleccion.csv` | Sí | Es el conjunto inventado de demostración; la colección real no se versiona y vive en la instancia de Azure |
 | `AGENTS.md` | Sí | Es una herramienta del repositorio, no documentación |
 | `.opencode/` | No | Herramientas locales, ignoradas por Git |
 | `NuGet.config` | Sí | Sin credenciales: lee `%GH_PACKAGES_TOKEN%` del entorno |
@@ -113,9 +113,11 @@ Un solo tema, oscuro. Valores en línea, sin depender de hojas externas:
 | Acento profundo | `#0369a1` |
 
 - Un único acento. El color de estado no se usa como superficie ni como adorno.
+- La tipografía y la forma siguen la capa de identidad de las webs: Avenir para el texto, cuerpo de 15 px con interlineado 1.65, etiquetas de 11 px en caja alta con interletra y titulares con interletra negativa. Tarjetas, formularios, campos y botones van sin radio; el radio queda para etiquetas, píldoras y círculos.
+- El pie de página lleva el copyright, el enlace al código y la licencia MIT, y declara que es una aplicación personal. No afirma que los datos sean de demostración: el conjunto inventado es el del repositorio, no el de la instancia.
 - Mobile-first: una columna en el móvil; la rejilla crece sola hasta tres columnas en escritorio.
-- Un icono propio para la pestaña, la instalación como aplicación y el lanzador; ninguna imagen decorativa más. La tipografía es la del sistema.
-- Todo control tiene un borde de 3:1 como mínimo y foco visible.
+- Un icono propio para la pestaña, la instalación como aplicación y el lanzador; ninguna imagen decorativa más. La tipografía es Avenir y la pila del sistema; no se descargan fuentes.
+- Todo control tiene un borde de 3:1 como mínimo y foco visible; el objetivo táctil mide 44 px y ningún texto informativo baja de 11 px.
 
 ## Verificación
 
@@ -134,7 +136,7 @@ Ejecución local: `dotnet run --project src/Comicteca.Api` (puerto 5094) y `dotn
 
 ## Estados
 
-`Validado · Parcial · Runbook preparado · Diseño · Pendiente`. Hoy: lectura, listado y escritura desde la web y por API **Validado** en local con el conjunto de demostración (20 series, 65 filas, 4 de noviembre de 2026); CORS, cabeceras, límite y salud desde los paquetes compartidos **Validado** en local y CI (run 42237288900, 6 de noviembre de 2026); CSP en la API y en la web **Validado** en local con la pila en contenedores (9 de noviembre de 2026); la CSP de la API pasa a `LL.Security` 0.2.0, con sus pruebas en local; límite de 120 peticiones por minuto y cuerpo máximo de 16 KB **Validado** en local y contenedor (9 de noviembre de 2026); ProblemDetails ante una excepción **Validado** en local y CI (run 42248091775, 6 de noviembre de 2026); base con mínimo privilegio **Validado** en el ensayo con SQL Server en contenedor (16 de noviembre de 2026, ADR 0009) y en Azure SQL el 28 de noviembre de 2026 con dos identidades; ensayo en Docker **Parcial**: el 6 de noviembre de 2026 arrancó con el token de `gh` y `read:packages` —API sana, web 200 y 20 series— y el 14 volvió a arrancar con la autenticación obligatoria y valores de prueba —API `healthy`, web 200, 401 sin token y 36 comprobaciones de cabeceras—; el 15 arrancó el perfil de producción de `compose.prod.yaml` con HTTPS y HSTS, 46 comprobaciones de cabeceras sobre TLS y el HTTP redirigido; falta con los valores del tenant, incluido el alta con esa cuenta desde el navegador; el cierre de sesión y el resto del flujo están probados con el emisor de prueba; la web está publicada en Static Web Apps y medida (19 comprobaciones el 28 de noviembre de 2026); falta la prueba de sesión real con la cuenta; novedades **Diseño**.
+`Validado · Parcial · Runbook preparado · Diseño · Pendiente`. Hoy: lectura, listado y escritura desde la web y por API **Validado** en local con el conjunto de demostración (20 series, 65 filas, 4 de noviembre de 2026); CORS, cabeceras, límite y salud desde los paquetes compartidos **Validado** en local y CI (run 42237288900, 6 de noviembre de 2026); CSP en la API y en la web **Validado** en local con la pila en contenedores (9 de noviembre de 2026); la CSP de la API pasa a `LL.Security` 0.2.0, con sus pruebas en local; límite de 120 peticiones por minuto y cuerpo máximo de 16 KB **Validado** en local y contenedor (9 de noviembre de 2026); ProblemDetails ante una excepción **Validado** en local y CI (run 42248091775, 6 de noviembre de 2026); base con mínimo privilegio **Validado** en el ensayo con SQL Server en contenedor (16 de noviembre de 2026, ADR 0009) y en Azure SQL el 28 de noviembre de 2026 con dos identidades; ensayo en Docker **Parcial**: el 6 de noviembre de 2026 arrancó con el token de `gh` y `read:packages` —API sana, web 200 y 20 series— y el 14 volvió a arrancar con la autenticación obligatoria y valores de prueba —API `healthy`, web 200, 401 sin token y 36 comprobaciones de cabeceras—; el 15 arrancó el perfil de producción de `compose.prod.yaml` con HTTPS y HSTS, 46 comprobaciones de cabeceras sobre TLS y el HTTP redirigido; falta con los valores del tenant, incluido el alta con esa cuenta desde el navegador; el cierre de sesión y el resto del flujo están probados con el emisor de prueba; la web está publicada en Static Web Apps y medida (19 comprobaciones el 28 de noviembre de 2026); la base del despliegue tiene la colección real desde el 2026-11-28, con el recuento fuera de la documentación pública; falta la prueba de sesión real con la cuenta; novedades **Diseño**.
 
 Los ADR de `docs/adr/` usan `**Estado:** Aceptada` como estado de la decisión, no como uno de los cinco estados del artefacto; llevan fecha en la cabecera, que es la del día en que se decidieron.
 
@@ -163,7 +165,7 @@ Los identificadores y el criterio son los de [`shared-dotnet/docs/linea-base.md`
 
 ## Despliegue
 
-No se despliega nada en Azure sin autorización explícita. Static Web Apps, Container Apps, Azure SQL y Log Analytics tienen su IaC en [`infra/`](infra/README.md), compilada y escaneada en el CI; Functions para el aviso diario sigue en diseño, en la fase 3. La decisión está en el [ADR 0003](docs/adr/0003-hospedaje-de-la-api.md). La pila está desplegada desde el 2026-11-28 en `rg-comicteca-dev`: la web sirve la dirección publicada, la API está sana con el conjunto de demostración y las cabeceras se midieron; la prueba de sesión real sigue pendiente.
+No se despliega nada en Azure sin autorización explícita. Static Web Apps, Container Apps, Azure SQL y Log Analytics tienen su IaC en [`infra/`](infra/README.md), compilada y escaneada en el CI; Functions para el aviso diario sigue en diseño, en la fase 3. La decisión está en el [ADR 0003](docs/adr/0003-hospedaje-de-la-api.md). La pila está desplegada desde el 2026-11-28 en `rg-comicteca-dev`: la web sirve la dirección publicada, la API está sana con la colección real del propietario (recuento no publicado) y las cabeceras se midieron; la prueba de sesión real sigue pendiente.
 
 El workflow `SWA (manual)` (`.github/workflows/swa.yml`) no se dispara con push: publica la web con `scripts/preparar-swa.py`, que inyecta el origen de la API y los hashes de la CSP, y se mide con `scripts/comprobar-swa.sh <url>`. El token `AZURE_STATIC_WEB_APPS_API_TOKEN` y las variables de sesión se configuran en el entorno `swa` de GitHub; sin ellos no publica. El entorno `swa` lleva una regla de protección con revisor obligatorio; sin ella, cualquier persona con escritura podría lanzar el workflow.
 
@@ -212,4 +214,4 @@ Estas las decide el propietario, no el agente:
 - **Tomo único:** se representa como serie con un solo tomo sin número.
 - **Serie con dos editoriales:** hoy se parte en dos series. Se unifica cuando aparezca el caso.
 - **Huecos:** se calculan al mostrar; no se guardan.
-- **Colección real en el despliegue:** la validación de la fase 2 usa el conjunto de demostración. Cargar la colección real en Azure SQL cambia las reglas de privacidad y lo decide el propietario.
+- **Colección real en el despliegue:** decidido y hecho el 2026-11-28. La instancia usa la colección real del propietario y el repositorio, el conjunto inventado. No se publican cifras ni nombres; el pie declara que es una aplicación personal.

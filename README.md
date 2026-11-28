@@ -4,7 +4,7 @@
 
 Comicteca es mi lista de cómics. Funciona como el índice de una biblioteca: no guarda los tebeos, dice cuáles tengo, de qué editorial y en qué número. La empecé porque seguía las novedades en una web de pago y solo necesitaba una cosa de ella: saber cuándo sale el siguiente tomo de las series que leo.
 
-> **Estado:** Parcial (2026-11-28). La carga y el listado funcionan en local y en la dirección publicada con el conjunto de demostración: 20 series y 65 filas; la escritura, solo en local hasta la prueba de sesión real. La web está publicada en Static Web Apps y medida (19 comprobaciones); la API responde sana y la base está migrada. La sesión con Entra ID sigue parcial contra el tenant real —falta el alta con esa cuenta—, aunque el cierre de sesión ya vacía la caché de MSAL; faltan la prueba de sesión real y la factura. Los avisos de novedades, en diseño.
+> **Estado:** Parcial (2026-11-28). La carga y el listado funcionan en local con el conjunto de demostración (20 series y 65 filas) y en la dirección publicada con la colección real del propietario, cuyo recuento no se publica; la escritura desde la interfaz sigue pendiente de la prueba de sesión real. La web está publicada en Static Web Apps y medida (19 comprobaciones); la API responde sana y la base está migrada. La sesión con Entra ID sigue parcial contra el tenant real —falta el alta con esa cuenta—, aunque el cierre de sesión ya vacía la caché de MSAL; faltan la prueba de sesión real y la factura. Los avisos de novedades, en diseño.
 
 Es la aplicación principal del portfolio público: los paquetes compartidos `LL.*` llegan aquí después de estar en verde en el banco de pruebas, [`lab-api-local-azure`](https://github.com/lanuzalorenzo/lab-api-local-azure). Los controles propios, como la CSP y el perfil HTTPS, nacen aquí y suben a la plataforma cuando se generalizan.
 
@@ -23,7 +23,7 @@ Es la aplicación principal del portfolio público: los paquetes compartidos `LL
 ```bash
 # Sin los tres valores del registro —entra-id.md— la API no arranca.
 export Autenticacion__Authority="https://login.microsoftonline.com/<tenant>/v2.0"
-export Autenticacion__Audience="api://comicteca-api"
+export Autenticacion__Audience="<client-id-de-la-api>"
 export Autenticacion__CuentaPermitida="<object id>"
 dotnet run --project src/Comicteca.Api   # http://localhost:5094
 dotnet run --project src/Comicteca.Web   # http://localhost:5077
@@ -36,7 +36,7 @@ La primera vez, la API aplica las migraciones, crea la base y carga el CSV. La w
 ```bash
 export GH_PACKAGES_TOKEN="<pat-read:packages>"
 export AUTENTICACION_AUTHORITY="https://login.microsoftonline.com/<tenant>/v2.0"
-export AUTENTICACION_AUDIENCE="api://comicteca-api"
+export AUTENTICACION_AUDIENCE="<client-id-de-la-api>"
 export AUTENTICACION_CUENTA_PERMITIDA="<object id>"
 docker compose up -d --build
 ```
@@ -70,7 +70,7 @@ La web queda en `http://localhost:5077` y la API en `http://localhost:5094`, con
 
 ## Datos
 
-`data/coleccion.csv` es un conjunto inventado de veinte series, con la misma forma que la exportación de mi colección. Está ahí como conjunto de demostración; la colección real se carga en local con `Datos__RutaCsv` y no está en la copia actual ni en el historial alcanzable.
+`data/coleccion.csv` es un conjunto inventado de veinte series, con la misma forma que la exportación de mi colección. Está ahí como conjunto de demostración; la colección real se carga con `Datos__RutaCsv` y, desde el 2026-11-28, está en la instancia de Azure. No está en la copia actual ni en el historial alcanzable, y su recuento no se publica.
 
 ## Comprobación
 

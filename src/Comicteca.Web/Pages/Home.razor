@@ -8,170 +8,183 @@
 
 <PageTitle>Comicteca</PageTitle>
 
-<header class="cabecera">
-    <h1>Comicteca</h1>
-    <p class="resumen">@Series.Count series · @TotalTomos tomos</p>
-    <AuthorizeView>
-        <Authorized>
+<AuthorizeView>
+    <Authorizing>
+        <section class="entrada" aria-busy="true">
+            <div class="entrada-marca">
+                <h1>Comicteca</h1>
+                <p>Cargando…</p>
+            </div>
+        </section>
+    </Authorizing>
+    <NotAuthorized>
+        <section class="entrada" aria-labelledby="titulo-entrada">
+            <div class="entrada-marca">
+                <p class="entrada-etiqueta">Colección personal</p>
+                <h1 id="titulo-entrada">Comicteca</h1>
+                <p>Inicia sesión para ver la colección.</p>
+                <button type="button" class="boton boton-entrada" @onclick="AbrirSesion">Iniciar sesión</button>
+            </div>
+        </section>
+    </NotAuthorized>
+    <Authorized>
+        <header class="cabecera">
+            <h1>Comicteca</h1>
+            @if (!Cargando && Error is null)
+            {
+                <p class="resumen">@Series.Count series · @TotalTomos tomos</p>
+            }
             <p class="sesion">
                 <span>@context.User.Identity?.Name</span>
                 <button type="button" class="boton boton-secundario" @onclick="CerrarSesion">Cerrar sesión</button>
             </p>
-        </Authorized>
-        <NotAuthorized>
-            <p class="sesion">
-                <button type="button" class="boton" @onclick="AbrirSesion">Iniciar sesión</button>
-            </p>
-        </NotAuthorized>
-    </AuthorizeView>
-</header>
+        </header>
 
-@if (SinSesion)
-{
-    <p class="aviso">Inicia sesión para ver la colección.</p>
-}
-else if (Cargando)
-{
-    <p class="aviso">Cargando la colección…</p>
-}
-else if (Error is not null)
-{
-    <p class="aviso error" role="alert">@Error</p>
-}
-else
-{
-    <section class="alta" aria-labelledby="titulo-alta-serie">
-        <h2 id="titulo-alta-serie">Nueva serie</h2>
-        <form class="formulario" @onsubmit="CrearSerieAsync" @onsubmit:preventDefault>
-            <div class="campos">
-                <label class="campo" for="serie-titulo">
-                    Título
-                    <input id="serie-titulo" @bind="TituloSerie" autocomplete="off" />
-                </label>
-                <label class="campo" for="serie-editorial">
-                    Editorial
-                    <input id="serie-editorial" @bind="EditorialSerie" autocomplete="off" />
-                </label>
-            </div>
-            @if (ErrorSerie is not null)
-            {
-                <p class="aviso error" role="alert">@ErrorSerie</p>
-            }
-            <div class="acciones">
-                <button type="submit" class="boton" disabled="@GuardandoSerie">Añadir serie</button>
-            </div>
-        </form>
-    </section>
-
-    <input class="buscador"
-           type="search"
-           placeholder="Buscar por serie o editorial"
-           aria-label="Buscar por serie o editorial"
-           @bind="Filtro"
-           @bind:event="oninput" />
-
-    @if (Mensaje is not null)
-    {
-        <p class="aviso exito" role="status">@Mensaje</p>
-    }
-
-    @if (ErrorAccion is not null)
-    {
-        <p class="aviso error" role="alert">@ErrorAccion</p>
-    }
-
-    <ul class="lista">
-        @foreach (var serie in Filtradas)
+        @if (Cargando)
         {
-            <li class="ficha" @key="serie.Id">
-                <div class="ficha-datos">
-                    <span class="titulo">@serie.Titulo</span>
-                    <span class="editorial">@serie.Editorial</span>
-                    <span class="tomos">@Texto(serie)</span>
-                </div>
-
-                @if (serie.Tomos.Length > 0)
-                {
-                    <ul class="tomos-lista" aria-label="Tomos de @serie.Titulo">
-                        @foreach (var tomo in serie.Tomos)
-                        {
-                            <li class="tomo" @key="tomo.Id">
-                                <span class="tomo-datos">@EtiquetaTomo(tomo)</span>
-                                @if (ConfirmarBorradoTomo == tomo.Id)
-                                {
-                                    <span class="confirmar">¿Borrar?</span>
-                                    <button class="boton boton-peligro" disabled="@Operando"
-                                            @onclick="() => BorrarTomoAsync(serie, tomo)">Sí</button>
-                                    <button class="boton boton-secundario" disabled="@Operando"
-                                            @onclick="() => ConfirmarBorradoTomo = null">No</button>
-                                }
-                                else
-                                {
-                                    <button class="boton boton-secundario" disabled="@Operando"
-                                            aria-label="Borrar @EtiquetaTomo(tomo) de @serie.Titulo"
-                                            @onclick="() => ConfirmarBorradoTomo = tomo.Id">Borrar</button>
-                                }
-                            </li>
-                        }
-                    </ul>
-                }
-
-                @if (SerieConAltaTomo == serie.Id)
-                {
-                    <form class="formulario formulario-tomo" @onsubmit="() => AgregarTomoAsync(serie)" @onsubmit:preventDefault>
-                        <p class="subtitulo">Nuevo tomo</p>
-                        <div class="campos">
-                            <label class="campo" for="tomo-numero">
-                                Número (vacío si es único)
-                                <input id="tomo-numero" inputmode="numeric" @bind="NumeroTomo" />
-                            </label>
-                            <label class="campo" for="tomo-edicion">
-                                Edición
-                                <input id="tomo-edicion" @bind="EdicionTomo" />
-                            </label>
-                        </div>
-                        @if (ErrorTomo is not null)
-                        {
-                            <p class="aviso error" role="alert">@ErrorTomo</p>
-                        }
-                        <div class="acciones">
-                            <button type="submit" class="boton" disabled="@GuardandoTomo">Añadir tomo</button>
-                            <button type="button" class="boton boton-secundario"
-                                    @onclick="() => SerieConAltaTomo = null">Cancelar</button>
-                        </div>
-                    </form>
-                }
-                else
-                {
+            <p class="aviso">Cargando la colección…</p>
+        }
+        else if (Error is not null)
+        {
+            <p class="aviso error" role="alert">@Error</p>
+            <button type="button" class="boton boton-secundario" @onclick="ReintentarAsync">Reintentar</button>
+        }
+        else
+        {
+            <section class="alta" aria-labelledby="titulo-alta-serie">
+                <h2 id="titulo-alta-serie">Nueva serie</h2>
+                <form class="formulario" @onsubmit="CrearSerieAsync" @onsubmit:preventDefault>
+                    <div class="campos">
+                        <label class="campo" for="serie-titulo">
+                            Título
+                            <input id="serie-titulo" @bind="TituloSerie" autocomplete="off" />
+                        </label>
+                        <label class="campo" for="serie-editorial">
+                            Editorial
+                            <input id="serie-editorial" @bind="EditorialSerie" autocomplete="off" />
+                        </label>
+                    </div>
+                    @if (ErrorSerie is not null)
+                    {
+                        <p class="aviso error" role="alert">@ErrorSerie</p>
+                    }
                     <div class="acciones">
-                        <button class="boton boton-secundario" disabled="@Operando"
-                                @onclick="() => AbrirAltaTomo(serie.Id)">Añadir tomo</button>
-                        @if (ConfirmarBorradoSerie == serie.Id)
+                        <button type="submit" class="boton" disabled="@GuardandoSerie">Añadir serie</button>
+                    </div>
+                </form>
+            </section>
+
+            <input class="buscador"
+                   type="search"
+                   placeholder="Buscar por serie o editorial"
+                   aria-label="Buscar por serie o editorial"
+                   @bind="Filtro"
+                   @bind:event="oninput" />
+
+            @if (Mensaje is not null)
+            {
+                <p class="aviso exito" role="status">@Mensaje</p>
+            }
+
+            @if (ErrorAccion is not null)
+            {
+                <p class="aviso error" role="alert">@ErrorAccion</p>
+            }
+
+            <ul class="lista">
+                @foreach (var serie in Filtradas)
+                {
+                    <li class="ficha" @key="serie.Id">
+                        <div class="ficha-datos">
+                            <span class="titulo">@serie.Titulo</span>
+                            <span class="editorial">@serie.Editorial</span>
+                            <span class="tomos">@Texto(serie)</span>
+                        </div>
+
+                        @if (serie.Tomos.Length > 0)
                         {
-                            <span class="confirmar">¿Borrar la serie y sus tomos?</span>
-                            <button class="boton boton-peligro" disabled="@Operando"
-                                    @onclick="() => BorrarSerieAsync(serie)">Sí, borrar</button>
-                            <button class="boton boton-secundario" disabled="@Operando"
-                                    @onclick="() => ConfirmarBorradoSerie = null">Cancelar</button>
+                            <ul class="tomos-lista" aria-label="Tomos de @serie.Titulo">
+                                @foreach (var tomo in serie.Tomos)
+                                {
+                                    <li class="tomo" @key="tomo.Id">
+                                        <span class="tomo-datos">@EtiquetaTomo(tomo)</span>
+                                        @if (ConfirmarBorradoTomo == tomo.Id)
+                                        {
+                                            <span class="confirmar">¿Borrar?</span>
+                                            <button class="boton boton-peligro" disabled="@Operando"
+                                                    @onclick="() => BorrarTomoAsync(serie, tomo)">Sí</button>
+                                            <button class="boton boton-secundario" disabled="@Operando"
+                                                    @onclick="() => ConfirmarBorradoTomo = null">No</button>
+                                        }
+                                        else
+                                        {
+                                            <button class="boton boton-secundario" disabled="@Operando"
+                                                    aria-label="Borrar @EtiquetaTomo(tomo) de @serie.Titulo"
+                                                    @onclick="() => ConfirmarBorradoTomo = tomo.Id">Borrar</button>
+                                        }
+                                    </li>
+                                }
+                            </ul>
+                        }
+
+                        @if (SerieConAltaTomo == serie.Id)
+                        {
+                            <form class="formulario formulario-tomo" @onsubmit="() => AgregarTomoAsync(serie)" @onsubmit:preventDefault>
+                                <p class="subtitulo">Nuevo tomo</p>
+                                <div class="campos">
+                                    <label class="campo" for="tomo-numero">
+                                        Número (vacío si es único)
+                                        <input id="tomo-numero" inputmode="numeric" @bind="NumeroTomo" />
+                                    </label>
+                                    <label class="campo" for="tomo-edicion">
+                                        Edición
+                                        <input id="tomo-edicion" @bind="EdicionTomo" />
+                                    </label>
+                                </div>
+                                @if (ErrorTomo is not null)
+                                {
+                                    <p class="aviso error" role="alert">@ErrorTomo</p>
+                                }
+                                <div class="acciones">
+                                    <button type="submit" class="boton" disabled="@GuardandoTomo">Añadir tomo</button>
+                                    <button type="button" class="boton boton-secundario"
+                                            @onclick="() => SerieConAltaTomo = null">Cancelar</button>
+                                </div>
+                            </form>
                         }
                         else
                         {
-                            <button class="boton boton-peligro" disabled="@Operando"
-                                    @onclick="() => ConfirmarBorradoSerie = serie.Id">Borrar serie</button>
+                            <div class="acciones">
+                                <button class="boton boton-secundario" disabled="@Operando"
+                                        @onclick="() => AbrirAltaTomo(serie.Id)">Añadir tomo</button>
+                                @if (ConfirmarBorradoSerie == serie.Id)
+                                {
+                                    <span class="confirmar">¿Borrar la serie y sus tomos?</span>
+                                    <button class="boton boton-peligro" disabled="@Operando"
+                                            @onclick="() => BorrarSerieAsync(serie)">Sí, borrar</button>
+                                    <button class="boton boton-secundario" disabled="@Operando"
+                                            @onclick="() => ConfirmarBorradoSerie = null">Cancelar</button>
+                                }
+                                else
+                                {
+                                    <button class="boton boton-peligro" disabled="@Operando"
+                                            @onclick="() => ConfirmarBorradoSerie = serie.Id">Borrar serie</button>
+                                }
+                            </div>
                         }
-                    </div>
+                    </li>
                 }
-            </li>
-        }
-    </ul>
+            </ul>
 
-    @if (Filtradas.Count == 0)
-    {
-        <p class="aviso">
-            @(string.IsNullOrWhiteSpace(Filtro) ? "No hay series todavía." : $"Ninguna serie coincide con «{Filtro}».")
-        </p>
-    }
-}
+            @if (Filtradas.Count == 0)
+            {
+                <p class="aviso">
+                    @(string.IsNullOrWhiteSpace(Filtro) ? "No hay series todavía." : $"Ninguna serie coincide con «{Filtro}».")
+                </p>
+            }
+        }
+</Authorized>
+</AuthorizeView>
 
 @code {
     private const int TituloMaximo = 200;
@@ -180,7 +193,6 @@ else
 
     private List<SerieDto> Series { get; set; } = [];
     private bool Cargando { get; set; } = true;
-    private bool SinSesion { get; set; }
     private string? Error { get; set; }
     private string? Mensaje { get; set; }
     private string? ErrorAccion { get; set; }
@@ -222,11 +234,18 @@ else
         }
 
         Cargando = false;
-        SinSesion = true;
+    }
+
+    private async Task ReintentarAsync()
+    {
+        Cargando = true;
+        await CargarAsync();
     }
 
     private async Task CargarAsync()
     {
+        Error = null;
+
         try
         {
             Series = await Http.GetFromJsonAsync<List<SerieDto>>("api/series") ?? [];
