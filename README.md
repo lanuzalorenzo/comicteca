@@ -4,7 +4,7 @@
 
 Comicteca es mi lista de cómics. Funciona como el índice de una biblioteca: no guarda los tebeos, dice cuáles tengo, de qué editorial y en qué número. La empecé porque seguía las novedades en una web de pago y solo necesitaba una cosa de ella: saber cuándo sale el siguiente tomo de las series que leo.
 
-> **Estado:** Parcial (2026-11-22). La carga, el listado y la escritura desde la web y por API funcionan en local con el conjunto de demostración: 20 series y 65 filas. La sesión con Entra ID sigue parcial contra el tenant real —falta el alta con esa cuenta—, aunque el cierre de sesión ya vacía la caché de MSAL; el despliegue está pendiente y los avisos de novedades, en diseño.
+> **Estado:** Parcial (2026-11-28). La carga y el listado funcionan en local y en la dirección publicada con el conjunto de demostración: 20 series y 65 filas; la escritura, solo en local hasta la prueba de sesión real. La web está publicada en Static Web Apps y medida (19 comprobaciones); la API responde sana y la base está migrada. La sesión con Entra ID sigue parcial contra el tenant real —falta el alta con esa cuenta—, aunque el cierre de sesión ya vacía la caché de MSAL; faltan la prueba de sesión real y la factura. Los avisos de novedades, en diseño.
 
 Es la aplicación principal del portfolio público: los paquetes compartidos `LL.*` llegan aquí después de estar en verde en el banco de pruebas, [`lab-api-local-azure`](https://github.com/lanuzalorenzo/lab-api-local-azure). Los controles propios, como la CSP y el perfil HTTPS, nacen aquí y suben a la plataforma cuando se generalizan.
 
@@ -53,7 +53,7 @@ La web queda en `http://localhost:5077` y la API en `http://localhost:5094`, con
 | `src/Comicteca.Infrastructure.SqlServer` | Las migraciones de Azure SQL |
 | `src/Comicteca.Api` | La puerta por la que pregunta la web |
 | `src/Comicteca.Web` | La pantalla que uso |
-| `infra/` | La infraestructura de la fase 2 en Bicep, sin desplegar |
+| `infra/` | La infraestructura de la fase 2 en Bicep, desplegada en `rg-comicteca-dev` el 2026-11-28 |
 | `tests/` | Las pruebas |
 
 ## Documentación

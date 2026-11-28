@@ -1,7 +1,7 @@
 # 0011 — Rastro de cada escritura y copia que se puede restaurar
 
 **Fecha:** 18 de noviembre de 2026
-**Estado:** Aceptada (implementada y probada en local y en el ensayo con SQL Server el 18 de noviembre de 2026; la copia programada y la parte de Azure SQL, pendientes)
+**Estado:** Aceptada (implementada y probada en local y en el ensayo con SQL Server el 18 de noviembre de 2026; el `DENY` validado en Azure SQL el 28 de noviembre de 2026; la copia programada y la automática siguen pendientes)
 
 ## De qué iba
 
@@ -52,13 +52,13 @@ Pierdo, y lo dejo escrito:
 
 ## Cómo se comprueba
 
-Ejecutado en local el 18 de noviembre de 2026 con 97 pruebas en la suite, y el `DENY` sobre la tabla en el ensayo con SQL Server. La parte de Azure SQL sigue **Pendiente**.
+Ejecutado en local el 18 de noviembre de 2026 con 97 pruebas en la suite, y el `DENY` sobre la tabla en el ensayo con SQL Server. En Azure SQL, el `DENY` se validó el 28 de noviembre de 2026; la copia automática sigue **Pendiente**.
 
 - **Pruebas de la suite:** un alta deja una fila con `Operacion`, `FechaUtc` y la cuenta de la sesión de prueba; una baja deja la suya; el borrado de una serie con tomos guarda el recuento; la siembra del CSV deja filas con `Origen = sistema` y sin cuenta; y una escritura que falla no deja fila.
 - **Prueba de la copia:** sobre una base temporal, sembrar, copiar con la API de respaldo, restaurar en un archivo nuevo, abrir con el `DbContext` y comprobar que están las mismas series y tomos y que `integrity_check` da `ok`.
 - **Ensayo en contenedor:** con `comicteca_app`, `DELETE FROM Auditoria` y `UPDATE Auditoria` fallan por permisos, igual que el `CREATE TABLE` que ya se prueba.
 - **Contrato:** `GET /api/auditoria` sin token responde 401 y con la cuenta permitida devuelve las filas de la más reciente a la más antigua, con el tope aplicado.
-- **En Azure:** restauración de la copia automática en una base nueva durante el ensayo en Azure SQL de la fase 2 y consulta de recuento. Sin eso, la parte Azure sigue **Pendiente**.
+- **En Azure:** restauración de la copia automática en una base nueva durante el ensayo en Azure SQL de la fase 2 y consulta de recuento. Sin eso, la copia automática sigue **Pendiente**.
 
 ## Qué queda abierto
 

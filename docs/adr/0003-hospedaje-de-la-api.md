@@ -1,7 +1,7 @@
 # 0003 — Por qué la API va en un contenedor y el aviso en Functions
 
 **Fecha:** 3 de noviembre de 2026
-**Estado:** Aceptada (decisión de diseño; el despliegue sigue Pendiente)
+**Estado:** Aceptada (decisión de diseño; desplegada el 2026-11-28)
 
 ## De qué iba
 
@@ -62,4 +62,4 @@ Las concesiones de Functions solo aplican a suscripciones de pago por uso, no a 
 2. Tamaño de la imagen y tiempo de arranque en frío.
 3. Consumo real de vCore-s de la base con la agrupación desactivada.
 
-La decisión estará **validada** cuando la dirección privada sirva el conjunto de demostración con la factura del mes en 0 €. Hasta entonces, el despliegue sigue **Pendiente** y no se presenta como hecho.
+La decisión estará **validada** cuando la dirección privada sirva el conjunto de demostración con la factura del mes en 0 €. La dirección sirve el conjunto desde el 28 de noviembre de 2026; quedan la prueba de sesión real y la factura del mes.

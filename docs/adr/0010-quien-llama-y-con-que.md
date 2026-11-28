@@ -1,7 +1,7 @@
 # 0010 — Quién llama y con qué: la identidad del servicio y la del usuario
 
 **Fecha:** 18 de noviembre de 2026
-**Estado:** Aceptada en local (implementada y probada; el ensayo con identidad gestionada en Azure SQL, pendiente)
+**Estado:** Aceptada (implementada y probada en local; validada en Azure SQL el 28 de noviembre de 2026 con identidad gestionada)
 
 ## De qué iba
 
@@ -39,9 +39,9 @@ Gano que la configuración de despliegue pueda publicarse sin secretos, que el s
 
 Pierdo, y lo dejo escrito:
 
-- **La identidad gestionada no se puede probar en local.** El ensayo local prueba la cadena sin contraseña con una sesión de Entra; la identidad gestionada solo se valida con un recurso que la tenga, que es el de cómputo previsto en el [ADR 0003](0003-hospedaje-de-la-api.md). Hasta entonces el ítem está **Parcial**, no Validado.
+- **La identidad gestionada no se puede probar en local.** El ensayo local prueba la cadena sin contraseña con una sesión de Entra; la identidad gestionada solo se valida con un recurso que la tenga, que es el de cómputo previsto en el [ADR 0003](0003-hospedaje-de-la-api.md). El 28 de noviembre de 2026 la pila arrancó con identidad gestionada en Azure SQL, así que el ítem pasa a **Validado**.
 - **`DefaultAzureCredential` tiene un orden de búsqueda.** En una máquina con varias sesiones puede tomar una credencial que no se espera; se resuelve con el orden documentado y no con un atajo en código.
-- **La prueba de configuración vigila lo versionado.** No puede impedir que alguien ponga la contraseña en una variable de entorno del servicio, fuera del repositorio. Eso se comprobará en el despliegue, con un comando que todavía no existe: el despliegue está **Pendiente**.
+- **La prueba de configuración vigila lo versionado.** No puede impedir que alguien ponga la contraseña en una variable de entorno del servicio, fuera del repositorio. Eso se comprobó en el despliegue el 28 de noviembre de 2026: la API arranca sin contraseñas.
 
 ## Cómo se comprueba
 
