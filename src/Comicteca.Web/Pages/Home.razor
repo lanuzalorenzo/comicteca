@@ -3,6 +3,7 @@
 @inject HttpClient Http
 @inject NavigationManager Navegacion
 @inject AuthenticationStateProvider EstadoDeAutenticacion
+@inject IJSRuntime JS
 
 <PageTitle>Comicteca</PageTitle>
 
@@ -26,15 +27,7 @@
         </section>
     </NotAuthorized>
     <Authorized>
-        <p class="sesion">
-            <span>@context.User.Identity?.Name</span>
-            <button type="button" class="boton boton-secundario" @onclick="CerrarSesion">Cerrar sesión</button>
-        </p>
-
-        @if (!Cargando && Error is null)
-        {
-            <p class="resumen">@Series.Count series · @TotalTomos tomos</p>
-        }
+        <h1 class="sr-only">La colección</h1>
 
         @if (Cargando)
         {
@@ -47,9 +40,89 @@
         }
         else
         {
-            <section class="alta" aria-labelledby="titulo-alta-serie">
-                <h2 id="titulo-alta-serie">Nueva serie</h2>
-                <form class="formulario" @onsubmit="CrearSerieAsync" @onsubmit:preventDefault>
+            <div class="barra-coleccion">
+                <p class="resumen">@Series.Count series · @TotalTomos tomos</p>
+                <div class="barra-acciones">
+                    <button type="button" class="boton" @onclick="AbrirDialogoSerie">Nueva serie</button>
+                    <button type="button" class="boton boton-secundario"
+                            aria-expanded="@(FiltrosVisibles ? "true" : "false")" aria-controls="panel-filtros"
+                            @onclick="() => FiltrosVisibles = !FiltrosVisibles">
+                        @(FiltrosVisibles ? "Ocultar filtros" : "Filtros")
+                    </button>
+                </div>
+            </div>
+
+            <div class="coleccion @(FiltrosVisibles ? "" : "compacta")">
+                <aside class="panel-filtros" id="panel-filtros" aria-labelledby="titulo-filtros" hidden="@(FiltrosVisibles ? null : "hidden")">
+                    <h2 class="panel-titulo" id="titulo-filtros">Filtros</h2>
+                    <label class="campo" for="filtro-texto">
+                        Buscar por serie o editorial
+                        <input id="filtro-texto"
+                               class="buscador"
+                               type="search"
+                               placeholder="Título o editorial"
+                               @bind="Filtro"
+                               @bind:event="oninput"
+                               @bind:after="ReiniciarPagina" />
+                    </label>
+                    <label class="campo" for="filtro-editorial">
+                        Filtrar por editorial
+                        <select id="filtro-editorial" class="filtro" @bind="EditorialFiltro" @bind:after="ReiniciarPagina">
+                            <option value="">Todas las editoriales</option>
+                            @foreach (var editorial in Editoriales)
+                            {
+                                <option value="@editorial">@editorial</option>
+                            }
+                        </select>
+                    </label>
+                    @if (!string.IsNullOrEmpty(Filtro) || !string.IsNullOrEmpty(EditorialFiltro))
+                    {
+                        <button type="button" class="boton boton-secundario" @onclick="LimpiarFiltros">Limpiar filtros</button>
+                    }
+                </aside>
+
+                <div class="coleccion-lista">
+                    @if (Mensaje is not null)
+                    {
+                        <p class="aviso exito" role="status">@Mensaje</p>
+                    }
+
+                    <ul class="lista">
+                        @foreach (var serie in PaginaActual)
+                        {
+                            <li class="ficha" @key="serie.Id">
+                                <a class="ficha-enlace" href="serie/@serie.Id">
+                                    <span class="titulo">@serie.Titulo</span>
+                                    <span class="editorial">@serie.Editorial</span>
+                                    <span class="tomos">@Formato.Texto(serie)</span>
+                                </a>
+                            </li>
+                        }
+                    </ul>
+
+                    @if (Filtradas.Count > 0)
+                    {
+                        <nav class="paginado" aria-label="Páginas de la colección">
+                            <button type="button" class="boton boton-secundario" disabled="@(Pagina <= 1)"
+                                    @onclick="PaginaAnterior">Anterior</button>
+                            <span>Página @Pagina de @TotalPaginas · @Mostrando</span>
+                            <button type="button" class="boton boton-secundario" disabled="@(Pagina >= TotalPaginas)"
+                                    @onclick="PaginaSiguiente">Siguiente</button>
+                        </nav>
+                    }
+
+                    @if (Filtradas.Count == 0)
+                    {
+                        <p class="aviso">
+                            @(string.IsNullOrWhiteSpace(Filtro) ? "No hay series todavía." : $"Ninguna serie coincide con «{Filtro}».")
+                        </p>
+                    }
+                </div>
+            </div>
+
+            <dialog id="dialogo-serie" class="dialogo" aria-labelledby="titulo-dialogo-serie">
+                <form @onsubmit="CrearSerieAsync" @onsubmit:preventDefault>
+                    <h2 id="titulo-dialogo-serie">Nueva serie</h2>
                     <div class="campos">
                         <label class="campo" for="serie-titulo">
                             Título
@@ -65,63 +138,11 @@
                         <p class="aviso error" role="alert">@ErrorSerie</p>
                     }
                     <div class="acciones">
+                        <button type="button" class="boton boton-secundario" @onclick="CerrarDialogoSerie">Cancelar</button>
                         <button type="submit" class="boton" disabled="@GuardandoSerie">Añadir serie</button>
                     </div>
                 </form>
-            </section>
-
-            <div class="filtros">
-                <input class="buscador"
-                       type="search"
-                       placeholder="Buscar por serie o editorial"
-                       aria-label="Buscar por serie o editorial"
-                       @bind="Filtro"
-                       @bind:event="oninput"
-                       @bind:after="ReiniciarPagina" />
-                <select class="filtro" @bind="EditorialFiltro" @bind:after="ReiniciarPagina" aria-label="Filtrar por editorial">
-                    <option value="">Todas las editoriales</option>
-                    @foreach (var editorial in Editoriales)
-                    {
-                        <option value="@editorial">@editorial</option>
-                    }
-                </select>
-            </div>
-
-            @if (Mensaje is not null)
-            {
-                <p class="aviso exito" role="status">@Mensaje</p>
-            }
-
-            <ul class="lista">
-                @foreach (var serie in PaginaActual)
-                {
-                    <li class="ficha" @key="serie.Id">
-                        <a class="ficha-enlace" href="serie/@serie.Id">
-                            <span class="titulo">@serie.Titulo</span>
-                            <span class="editorial">@serie.Editorial</span>
-                            <span class="tomos">@Formato.Texto(serie)</span>
-                        </a>
-                    </li>
-                }
-            </ul>
-
-            @if (Filtradas.Count > 0)
-            {
-                <nav class="paginado" aria-label="Páginas de la colección">
-                    <button type="button" class="boton boton-secundario" disabled="@(Pagina <= 1)"
-                            @onclick="PaginaAnterior">Anterior</button>
-                    <span>Página @Pagina de @TotalPaginas · @Mostrando</span>
-                    <button type="button" class="boton boton-secundario" disabled="@(Pagina >= TotalPaginas)"
-                            @onclick="PaginaSiguiente">Siguiente</button>
-                </nav>
-            }
-
-            @if (Filtradas.Count == 0)
-            {
-                <p class="aviso">
-                    @(string.IsNullOrWhiteSpace(Filtro) ? "No hay series todavía." : $"Ninguna serie coincide con «{Filtro}».")
-                </p>
-            }
+            </dialog>
         }
 </Authorized>
 </AuthorizeView>
@@ -134,6 +155,7 @@
     private string Filtro { get; set; } = string.Empty;
     private string EditorialFiltro { get; set; } = string.Empty;
     private int Pagina { get; set; } = 1;
+    private bool FiltrosVisibles { get; set; }
 
     private string TituloSerie { get; set; } = string.Empty;
     private string EditorialSerie { get; set; } = string.Empty;
@@ -153,6 +175,13 @@
     private string Mostrando => Listado.Mostrando(Filtradas.Count, Pagina);
 
     private void ReiniciarPagina() => Pagina = 1;
+
+    private void LimpiarFiltros()
+    {
+        Filtro = string.Empty;
+        EditorialFiltro = string.Empty;
+        Pagina = 1;
+    }
 
     private void PaginaAnterior()
     {
@@ -240,6 +269,7 @@
             Mensaje = $"Serie «{TituloSerie.Trim()}» añadida.";
             TituloSerie = string.Empty;
             EditorialSerie = string.Empty;
+            await CerrarDialogo("dialogo-serie");
             await CargarAsync();
         }
         catch (Exception excepcion)
@@ -252,9 +282,26 @@
         }
     }
 
+    private Task AbrirDialogo(string id) =>
+        JS.InvokeVoidAsync("comicteca.abrirDialogo", id).AsTask();
+
+    private Task CerrarDialogo(string id) =>
+        JS.InvokeVoidAsync("comicteca.cerrarDialogo", id).AsTask();
+
+    private async Task AbrirDialogoSerie()
+    {
+        ErrorSerie = null;
+        await AbrirDialogo("dialogo-serie");
+    }
+
+    private Task CerrarDialogoSerie()
+    {
+        TituloSerie = string.Empty;
+        EditorialSerie = string.Empty;
+        ErrorSerie = null;
+        return CerrarDialogo("dialogo-serie");
+    }
+
     private void AbrirSesion() =>
         Navegacion.NavigateToLogin($"{Autenticacion.RutaSesion}/login");
-
-    private void CerrarSesion() =>
-        Navegacion.NavigateToLogout($"{Autenticacion.RutaSesion}/logout");
 }
