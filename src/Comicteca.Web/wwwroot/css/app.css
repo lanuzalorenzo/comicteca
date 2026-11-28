@@ -26,7 +26,7 @@ body {
     color: var(--ink);
     font-family: var(--sans);
     font-size: 15px;
-    line-height: 1.65;
+    line-height: 1.8;
 }
 
 body {
@@ -584,6 +584,30 @@ body {
 .boton-peligro:hover:not(:disabled) {
     border-color: #fde68a;
     color: #fef3c7;
+}
+
+.boton:active:not(:disabled) {
+    border-color: var(--accent-hover);
+}
+
+.boton-secundario:active:not(:disabled) {
+    background: transparent;
+    border-color: var(--accent);
+    color: var(--accent-hover);
+}
+
+.boton-peligro:active:not(:disabled) {
+    background: transparent;
+    border-color: #fef3c7;
+    color: #fef3c7;
+}
+
+.ficha-enlace:active .titulo {
+    color: var(--accent-hover);
+}
+
+.cuenta summary:active {
+    border-color: var(--accent);
 }
 
 .tomos-lista {

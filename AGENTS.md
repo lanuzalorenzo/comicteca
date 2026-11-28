@@ -139,7 +139,7 @@ Un solo tema, oscuro. Valores en línea, sin depender de hojas externas:
 | Acento profundo | `#0369a1` |
 
 - Un único acento. El color de estado no se usa como superficie ni como adorno.
-- La tipografía y la forma siguen la capa de identidad de las webs: Avenir para el texto, cuerpo de 15 px con interlineado 1.65, etiquetas de 11 px en caja alta con interletra y titulares con interletra negativa. Tarjetas, formularios, campos y botones van sin radio; el radio queda para etiquetas, píldoras y círculos.
+- La tipografía y la forma siguen la capa de identidad de las webs: Avenir para el texto, cuerpo de 15 px con interlineado 1.8 sobre fondo oscuro, etiquetas de 11 px en caja alta con interletra y titulares con interletra negativa. Tarjetas, formularios, campos y botones van sin radio; el radio queda para etiquetas, píldoras y círculos.
 - El pie es el de la capa de identidad, copiada en `src/Comicteca.Web/wwwroot/identidad/` desde la etiqueta `identidad-v1.3.0` y comprobada por huellas (`SHA256SUMS`) en el CI: marca, «Volver arriba» y copyright, sin enlace al repositorio ni a la licencia, y declara que es una aplicación personal. No afirma que los datos sean de demostración: el conjunto inventado es el del repositorio, no el de la instancia.
 - Mobile-first: una columna en el móvil; la rejilla crece sola hasta tres columnas en escritorio.
 - Un icono propio para la instalación y el lanzador; la pestaña usa la baldosa de la identidad. Ninguna imagen decorativa más. La tipografía es Avenir y la pila del sistema; no se descargan fuentes.
