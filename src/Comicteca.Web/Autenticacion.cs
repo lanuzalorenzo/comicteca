@@ -118,23 +118,31 @@ public sealed class PortadorDeToken(
     {
         var resultado = await proveedor.RequestAccessToken();
 
-        if (resultado.TryGetToken(out var token))
+        if (!resultado.TryGetToken(out var token))
         {
-            request.Headers.Authorization =
-                new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token.Value);
+            // La primera petición tras el inicio de sesión puede adelantarse al
+            // token; un segundo intento corto lo resuelve sin sacar al usuario.
+            await Task.Delay(400, cancellationToken);
+            resultado = await proveedor.RequestAccessToken();
 
-            return await base.SendAsync(request, cancellationToken);
+            if (!resultado.TryGetToken(out token))
+            {
+                if (resultado.Status == AccessTokenResultStatus.RequiresRedirect
+                    && !string.IsNullOrEmpty(resultado.InteractiveRequestUrl))
+                {
+                    navegacion.NavigateTo(resultado.InteractiveRequestUrl);
+                }
+
+                return new HttpResponseMessage(System.Net.HttpStatusCode.Unauthorized)
+                {
+                    RequestMessage = request,
+                };
+            }
         }
 
-        if (resultado.Status == AccessTokenResultStatus.RequiresRedirect
-            && !string.IsNullOrEmpty(resultado.InteractiveRequestUrl))
-        {
-            navegacion.NavigateTo(resultado.InteractiveRequestUrl);
-        }
+        request.Headers.Authorization =
+            new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", token.Value);
 
-        return new HttpResponseMessage(System.Net.HttpStatusCode.Unauthorized)
-        {
-            RequestMessage = request,
-        };
+        return await base.SendAsync(request, cancellationToken);
     }
 }
