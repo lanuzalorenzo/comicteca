@@ -17,7 +17,9 @@
                     <span class="cuenta-flecha" aria-hidden="true">▾</span>
                 </summary>
                 <div class="cuenta-menu">
-                    <button type="button" class="boton boton-secundario" @onclick="CerrarSesion">Cerrar sesión</button>
+                    <p class="cuenta-menu-etiqueta">Sesión iniciada como</p>
+                    <p class="cuenta-menu-nombre">@context.User.Identity?.Name</p>
+                    <button type="button" class="cuenta-menu-salir" @onclick="CerrarSesion">Cerrar sesión</button>
                 </div>
             </details>
         </Authorized>
