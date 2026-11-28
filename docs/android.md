@@ -7,7 +7,7 @@ El cliente Android es un corte vertical en **Diseño**: compila y se prueba en e
 - Entra y sale con Entra ID mediante MSAL.NET, navegador del sistema y PKCE.
 - El listado general muestra solo series con título, editorial y recuento. Cada una abre su detalle con los tomos, el alta de tomo y el borrado de tomo y de serie, con confirmación. No hay tomos ni formularios de tomo anidados en el listado.
 - Pagina de 24 en 24 y filtra por editorial y texto; cambiar cualquiera de los dos reinicia la página.
-- Cabecera y pie de identidad en todas las pantallas: marca, nombre, sesión y cierre; pie con marca, código, licencia MIT y copyright.
+- Cabecera y pie de identidad en todas las pantallas: marca, nombre, sesión y cierre; pie con marca, nombre y copyright.
 - Mismos estados y mensajes que la web: carga, error con reintento, serie o tomo que ya no existe, vacío, validaciones y confirmaciones.
 - Nada de género: el modelo no lo tiene y la exportación tampoco. El filtro es editorial y texto.
 - Guarda el token en SecureStorage y lo renueva en silencio.
@@ -96,19 +96,11 @@ dotnet build src/Comicteca.App/Comicteca.App.csproj -c Release -f net10.0-androi
   -p:AndroidClientId=00000000-0000-0000-0000-000000000000
 ```
 
-El 28 de noviembre de 2026 el entorno local no tenía Android SDK. El intento local se detiene antes de compilar C# y XAML:
-
-```text
-error XA5300: No se encontró el directorio Android SDK.
-error XA5300: Para usar una ruta de acceso de SDK personalizada para una compilación
-de línea de comandos, establezca la propiedad "AndroidSdkDirectory".
-```
-
-El build verificable es el del workflow de Android: el runner de GitHub trae el SDK y el JDK. El SDK se instala en el runner, no en el entorno local.
+El 28 de noviembre de 2026 se instaló el SDK de Android en `$HOME/Android` (herramientas de línea de comandos, `platform-tools`, `emulator` y la imagen de API 35) y el emulador arrancó. La compilación local de C# y XAML con `dotnet build -f net10.0-android` no se ha repetido en este equipo después de instalar el SDK: el build verificable sigue siendo el del workflow de Android, que trae el SDK y el JDK y compila en cada PR. El APK firmado de la release se instaló y abrió en el emulador con `adb install -r`.
 
 ## Firmar y publicar
 
-El binario **no se distribuye desde el repositorio público ni desde sus artefactos**. El workflow compila, comprueba que el APK existe y lo borra al terminar. La copia firmada se genera en el equipo del propietario y se publica en su canal privado; ese canal no se nombra ni se enlaza desde aquí.
+El binario **no se distribuye desde el repositorio público ni desde los artefactos del run**. En una pull request el workflow compila con una clave efímera, comprueba que el APK existe y lo borra. En un push a `main` lo firma con la clave del propietario (`ANDROID_KEYSTORE_BASE64`) y lo publica en la release del canal privado, que se lee del secreto `APK_DIST_REPO`; el token de publicación es `APK_DIST_TOKEN`. Ese canal no se nombra ni se enlaza desde aquí.
 
 1. Crea el keystore fuera del repositorio, una sola vez:
 
@@ -139,7 +131,7 @@ El binario **no se distribuye desde el repositorio público ni desde sus artefac
 
    El archivo queda en `src/Comicteca.App/bin/Release/net10.0-android/publish/com.lanuzalorenzo.comicteca-Signed.apk`. El keystore y las contraseñas viven fuera de Git y del CI público.
 
-4. Lleva el APK a tu canal privado de distribución. No lo subas a GitHub Releases, a un artefacto del workflow ni a una carpeta del repositorio público.
+4. El APK no va al repositorio público ni a los artefactos del run: el workflow lo publica en la release privada. Si lo generas en local, llévalo a ese mismo canal; los secretos `APK_DIST_TOKEN` y `APK_DIST_REPO` guardan el destino y la credencial.
 
 ## Instalar
 
@@ -153,9 +145,83 @@ También se puede copiar el APK al móvil, abrirlo desde el explorador de archiv
 
 La primera vez, el cliente abre el navegador del sistema para entrar con Entra ID. Si el móvil no vuelve a la aplicación, revisa que la URI `msal<client-id>://auth` esté registrada y que el APK se compiló con el mismo client ID en `Android.props`.
 
+## Probar en el emulador (Ubuntu)
+
+El emulador sirve para comprobar la instalación, el arranque, el listado, el detalle y los estados de error sin depender de un móvil. No sustituye la prueba en el móvil real.
+
+**Estado de esta sesión (2026-11-28):** ejecutado. El SDK se instaló en `$HOME/Android` con `cmdline-tools`, `platform-tools`, `emulator` y la imagen `system-images;android-35;google_apis;x86_64`. El AVD `comicteca` (Pixel 6, Android 15) arrancó con KVM en unos 20 s, el APK firmado de la release privada se instaló con `adb install -r` y la app abrió en la pantalla de acceso. `adb shell dumpsys window` muestra `FLAG_SECURE` en la ventana de Comicteca, así que una captura sale en negro por diseño; el contenido se comprobó con `uiautomator dump`. Falta entrar con la cuenta real, que necesita las credenciales del propietario.
+
+### Requisito: KVM
+
+La imagen `x86_64` necesita virtualización por hardware. Comprueba que el dispositivo existe y que tu usuario puede abrirlo:
+
+```bash
+ls -l /dev/kvm
+id -nG | tr ' ' '\n' | grep -x kvm
+```
+
+Si `/dev/kvm` no existe, habilita la virtualización en la BIOS y carga el módulo (`kvm_intel` o `kvm_amd`). Si existe pero el usuario no está en el grupo `kvm`, añádelo y vuelve a iniciar sesión:
+
+```bash
+sudo usermod -aG kvm "$USER"
+```
+
+Sin KVM, el emulador x86_64 no arranca con aceleración o lo hace con un rendimiento que no sirve para probar la interfaz.
+
+### Paquetes de Android
+
+Con el SDK de Android instalado y `sdkmanager` en el `PATH` (el mismo `AndroidSdkDirectory` de §Requisitos):
+
+```bash
+sdkmanager --licenses
+sdkmanager "platform-tools" "emulator" "system-images;android-35;google_apis;x86_64"
+```
+
+`platform-tools` aporta `adb` y el paquete `emulator` aporta el binario `emulator`. `avdmanager` viene con las herramientas de línea de comandos (`cmdline-tools`), igual que `sdkmanager`. La imagen es API 35 con servicios de Google, la que trae navegador para el inicio de sesión.
+
+### Crear el AVD y arrancarlo
+
+```bash
+avdmanager create avd -n comicteca \
+  -k "system-images;android-35;google_apis;x86_64" \
+  -d pixel_6
+emulator -avd comicteca
+```
+
+En otra terminal, espera a que termine el arranque:
+
+```bash
+adb wait-for-device shell getprop sys.boot_completed
+```
+
+La respuesta `1` indica que el sistema está listo.
+
+### Instalar el APK
+
+El APK sale del canal privado del propietario o de una compilación local con los pasos de §Firmar y publicar. Una vez descargado o generado:
+
+```bash
+adb install -r <ruta-al-apk>
+```
+
+El APK compilado en local queda en `src/Comicteca.App/bin/Release/net10.0-android/publish/com.lanuzalorenzo.comicteca-Signed.apk`.
+
+### API local y sesión
+
+Desde el emulador, `10.0.2.2` es el equipo anfitrión. La validación de configuración admite `http://10.0.2.2:5094` como base de la API, pero el manifiesto fija `android:usesCleartextTraffic="false"` y `networkSecurityConfig` bloquea el tráfico en claro también en Debug: la dirección pasa la validación y el sistema corta la conexión. Hoy no hay excepción de depuración. Para probar contra la API local hace falta HTTPS con un certificado que el emulador acepte, lo que exige un almacén de confianza del sistema; la vía directa es la API desplegada, que ya es HTTPS.
+
+El inicio de sesión abre el navegador del sistema. La imagen `google_apis` trae uno; la imagen `default` (AOSP) puede no traerlo y entonces el flujo de MSAL no se puede completar. La URI de vuelta sigue siendo `msal<client-id>://auth`, con el client ID de `Android.props` y el registro de `docs/entra-id.md`.
+
+### Límites del emulador
+
+- No acredita el comportamiento en un móvil real: el rendimiento, la pantalla táctil, el conmutador de aplicaciones con `FLAG_SECURE` y el retorno desde el navegador se comprueban en el dispositivo.
+- El emulador no valida la firma de distribución ni el canal privado; eso se prueba instalando el APK firmado en el móvil.
+- La prueba con la cuenta real sigue pendiente: el emulador no la sustituye.
+
 ## Seguridad
 
 - Cliente público con PKCE y sin secreto. El token se guarda en SecureStorage y el cierre de sesión borra la caché de MSAL y las claves `comicteca.token`, `comicteca.cuenta` y `comicteca.expira`.
+- La ventana lleva `FLAG_SECURE`: el sistema la excluye de capturas y de la vista previa del conmutador de aplicaciones.
 - `android:allowBackup="false"`, `fullBackupContent="false"` y reglas de extracción que excluyen la copia y la transferencia.
 - `android:usesCleartextTraffic="false"` y `networkSecurityConfig` con `cleartextTrafficPermitted="false"` para todas las configuraciones, también Debug.
 - Solo el permiso `INTERNET`.
@@ -187,6 +253,7 @@ Cubre 126 pruebas: validación y formato compartidos, DTOs, filtro y paginación
 ## Límites
 
 - No se ha probado en un móvil real: ni el login, ni la instalación, ni el listado paginado, ni el detalle con sus acciones, ni el flujo con la cuenta del propietario.
-- No se ha instalado un APK firmado con la clave de distribución.
+- El emulador arrancó y la app se instaló y abrió en la pantalla de acceso el 2026-11-28 (Android 15, API 35); falta entrar con la cuenta real y la prueba en un móvil físico.
+- No se ha instalado un APK firmado con la clave de distribución en un móvil real; en el emulador sí se instaló el APK firmado de la release.
 - La pantalla no se ha revisado con lector de pantalla ni en un dispositivo de gama baja.
-- El CI compila con una clave efímera y descarta el APK: lo que se publica en el run es la cobertura y el SBOM, no el binario.
+- En una PR el CI compila con una clave efímera y descarta el APK; en `main` lo firma con la clave del propietario y lo publica en la release privada. Lo que se publica en el run es la cobertura y el SBOM, no el binario.

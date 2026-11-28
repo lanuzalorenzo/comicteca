@@ -1,22 +1,42 @@
 ﻿@inherits LayoutComponentBase
+@inject NavigationManager Navegacion
+
+<a class="skip-link" href="#contenido">Saltar al contenido</a>
 
 <header class="cabecera">
     <a class="marca" href="/" aria-label="Comicteca, inicio">
         <img src="marca-tile.svg" alt="" width="40" height="40" />
         <span>Comicteca</span>
     </a>
+
+    <AuthorizeView>
+        <Authorized>
+            <details class="cuenta">
+                <summary aria-label="Cuenta de @(context.User.Identity?.Name ?? "la cuenta")">
+                    <span class="cuenta-nombre">@context.User.Identity?.Name</span>
+                    <span class="cuenta-flecha" aria-hidden="true">▾</span>
+                </summary>
+                <div class="cuenta-menu">
+                    <button type="button" class="boton boton-secundario" @onclick="CerrarSesion">Cerrar sesión</button>
+                </div>
+            </details>
+        </Authorized>
+    </AuthorizeView>
 </header>
 
-<main class="contenido">
+<main class="contenido" id="contenido" tabindex="-1">
     @Body
 </main>
 
-<footer class="pie">
-    <a class="pie-marca" href="/" aria-label="Comicteca, inicio">
-        <img src="marca-tile.svg" alt="" width="32" height="32" />
-        <span>Comicteca</span>
+<footer class="site-footer">
+    <a class="wordmark" href="/" aria-label="Comicteca, inicio">
+        <img src="marca-tile.svg" alt="" width="40" height="40" />
     </a>
-    <a href="https://github.com/lanuzalorenzo/comicteca">Código</a>
-    <a href="https://github.com/lanuzalorenzo/comicteca/blob/main/LICENSE">Licencia MIT</a>
-    <span>© 2026 Lorenzo Lanuza Arellano · Aplicación personal</span>
+    <a href="#contenido">Volver arriba <span aria-hidden="true">↑</span></a>
+    <span>© 2026 Lorenzo Lanuza · Aplicación personal</span>
 </footer>
+
+@code {
+    private void CerrarSesion() =>
+        Navegacion.NavigateToLogout($"{Autenticacion.RutaSesion}/logout");
+}

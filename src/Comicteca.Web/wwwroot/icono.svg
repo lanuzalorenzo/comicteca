@@ -1,9 +1,15 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-label="Comicteca">
   <title>Comicteca</title>
-  <rect width="1024" height="1024" fill="#07131e" />
-  <path id="c" fill="#38bdf8" d="M797.88 712.18 A349 349 0 1 1 797.88 311.82 L693.03 385.24 A221 221 0 1 0 693.03 638.76 Z" />
-  <mask id="lomo">
-    <use href="#c" fill="#ffffff" />
-  </mask>
-  <rect x="226" y="0" width="22" height="1024" fill="#07131e" mask="url(#lomo)" />
+  <desc>Baldosa de la marca con la C de Comicteca en blanco.</desc>
+  <defs>
+    <linearGradient id="bg-comicteca" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#07131e"/>
+      <stop offset="100%" stop-color="#0e2a47"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" rx="256" fill="url(#bg-comicteca)"/>
+  <rect x="16" y="16" width="992" height="992" rx="240" fill="none" stroke="#38bdf8" stroke-width="32"/>
+  <g transform="translate(160 160) scale(29.3334)" fill="#f8fafc">
+    <path d="M21.8297 18.883 A12 12 0 1 1 21.8297 5.117 L18.2247 7.6415 A7.5989 7.5989 0 1 0 18.2247 16.3585 Z"/>
+  </g>
 </svg>

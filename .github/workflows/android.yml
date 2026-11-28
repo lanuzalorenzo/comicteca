@@ -182,11 +182,21 @@ jobs:
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ secrets.APK_DIST_TOKEN }}
+          APK_DIST_REPO: ${{ secrets.APK_DIST_REPO }}
         run: |
-          apk="$(find src/Comicteca.App/bin/Release/net10.0-android -name '*.apk' -print -quit)"
+          test -n "$APK_DIST_REPO" || { echo "Falta el secreto APK_DIST_REPO" >&2; exit 1; }
+          test -n "$GH_TOKEN" || { echo "Falta el secreto APK_DIST_TOKEN" >&2; exit 1; }
+          apk="$(find src/Comicteca.App/bin/Release/net10.0-android -name '*-Signed.apk' -print -quit)"
           test -n "$apk" || { echo "No se generó el APK firmado" >&2; exit 1; }
-          gh release create "android-${{ github.run_number }}" \
-            --repo lanuzalorenzo/comicteca-android-dist \
-            --title "Comicteca Android ${{ github.run_number }}" \
-            --notes "Compilado desde ${{ github.sha }} con la configuración real." \
-            "$apk"
+          version="0.1.${{ github.run_number }}"
+          asset="$RUNNER_TEMP/comicteca-$version.apk"
+          cp "$apk" "$asset"
+          if gh release view "android-${{ github.run_number }}" --repo "$APK_DIST_REPO" >/dev/null 2>&1; then
+            gh release upload "android-${{ github.run_number }}" "$asset" --repo "$APK_DIST_REPO" --clobber
+          else
+            gh release create "android-${{ github.run_number }}" \
+              --repo "$APK_DIST_REPO" \
+              --title "Comicteca Android $version" \
+              --notes "Compilado desde ${{ github.sha }} con la configuración real." \
+              "$asset"
+          fi

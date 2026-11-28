@@ -1,7 +1,7 @@
 {
   "name": "comicteca-e2e",
   "private": true,
-  "description": "Prueba de interfaz de Comicteca en Chromium a 375 px",
+  "description": "Prueba de interfaz de Comicteca en Chromium: flujo a 375 px y medida de 320 a 1440 px",
   "scripts": {
     "test": "node prueba-web.js",
     "test:cabeceras": "node prueba-cabeceras.js"
