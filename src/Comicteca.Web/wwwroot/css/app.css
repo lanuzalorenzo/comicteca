@@ -9,6 +9,8 @@
     --line: color-mix(in srgb, var(--accent) 16%, var(--paper-deep));
     --line-strong: color-mix(in srgb, var(--accent) 60%, var(--paper-deep));
     --surface: color-mix(in srgb, var(--paper-deep) 72%, var(--paper));
+    --margen: 1rem;
+    --sans: "Avenir Next", Avenir, "Segoe UI", sans-serif;
 }
 
 * {
@@ -19,16 +21,116 @@ html,
 body {
     margin: 0;
     padding: 0;
+    overflow-x: clip;
     background: var(--paper);
     color: var(--ink);
-    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    line-height: 1.5;
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.65;
+}
+
+body {
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+}
+
+#app {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
 }
 
 .contenido {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
     max-width: 78rem;
     margin: 0 auto;
-    padding: 1.5rem 1rem 4rem;
+    padding: 1.5rem var(--margen) 4rem;
+}
+
+.entrada {
+    display: grid;
+    flex: 1;
+    place-items: center;
+    padding: 2rem 1rem;
+}
+
+.entrada-marca {
+    display: grid;
+    justify-items: center;
+    gap: 1rem;
+    max-width: 30rem;
+    text-align: center;
+}
+
+.entrada-etiqueta {
+    margin: 0;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: .15em;
+    text-transform: uppercase;
+}
+
+.entrada h1 {
+    margin: 0;
+    font-size: clamp(2.5rem, 9vw, 3.5rem);
+    font-weight: 760;
+    letter-spacing: -.07em;
+    line-height: 1;
+}
+
+.entrada p {
+    margin: 0;
+    color: var(--muted);
+}
+
+.boton-entrada {
+    min-width: 12rem;
+    min-height: 48px;
+    margin-top: 0.5rem;
+    padding: 0 1.25rem;
+    border-radius: 0;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+}
+
+.pie {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 24px;
+    margin-top: auto;
+    padding: 16px max(var(--margen), calc((100% - 78rem) / 2 + var(--margen)));
+    border-top: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.pie a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    padding: 0 4px;
+    color: var(--muted);
+    text-decoration: underline;
+    text-underline-offset: 2px;
+}
+
+.pie a:hover {
+    color: var(--accent-hover);
+}
+
+.pie-marca {
+    color: var(--ink);
+    font-weight: 700;
+    letter-spacing: -.02em;
 }
 
 .cabecera {
@@ -40,7 +142,8 @@ body {
 .cabecera h1 {
     font-size: 1.75rem;
     margin: 0;
-    letter-spacing: -0.01em;
+    font-weight: 760;
+    letter-spacing: -0.05em;
 }
 
 .cabecera h1:focus {
@@ -58,7 +161,7 @@ body {
     padding: 0.75rem 0.9rem;
     background: var(--surface);
     border: 1px solid var(--line-strong);
-    border-radius: 0.5rem;
+    border-radius: 0;
     color: var(--ink);
     font: inherit;
     margin-bottom: 1.25rem;
@@ -70,7 +173,7 @@ body {
 
 .buscador:focus-visible {
     outline: 2px solid var(--accent);
-    outline-offset: 2px;
+    outline-offset: 4px;
 }
 
 .lista {
@@ -86,10 +189,10 @@ body {
 .ficha {
     display: grid;
     gap: 0.15rem;
-    padding: 0.9rem 1rem;
+    padding: 1rem;
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 0.6rem;
+    border-radius: 0;
 }
 
 .ficha-datos {
@@ -103,7 +206,7 @@ body {
 }
 
 .editorial {
-    color: var(--accent-hover);
+    color: var(--muted);
     font-size: 0.85rem;
     overflow-wrap: anywhere;
 }
@@ -131,7 +234,7 @@ body {
     padding: 1rem;
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 0.6rem;
+    border-radius: 0;
 }
 
 .arranque h2 {
@@ -172,7 +275,7 @@ body {
     margin-bottom: 1.25rem;
     background: var(--surface);
     border: 1px solid var(--line);
-    border-radius: 0.6rem;
+    border-radius: 0;
 }
 
 .formulario .aviso {
@@ -204,7 +307,7 @@ body {
     padding: 0.6rem 0.75rem;
     background: var(--paper);
     border: 1px solid var(--line-strong);
-    border-radius: 0.5rem;
+    border-radius: 0;
     color: var(--ink);
     font: inherit;
     font-size: 1rem;
@@ -212,7 +315,7 @@ body {
 
 .campo input:focus-visible {
     outline: 2px solid var(--accent);
-    outline-offset: 2px;
+    outline-offset: 4px;
 }
 
 .sesion {
@@ -223,6 +326,11 @@ body {
     color: var(--muted);
 }
 
+.sesion span {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
 .acciones {
     display: flex;
     flex-wrap: wrap;
@@ -231,14 +339,17 @@ body {
 }
 
 .boton {
-    min-height: 2.75rem;
-    padding: 0.5rem 0.9rem;
+    min-height: 48px;
+    padding: 0 1rem;
     background: var(--accent);
     border: 1px solid var(--accent);
-    border-radius: 0.5rem;
+    border-radius: 0;
     color: var(--paper);
     font: inherit;
-    font-weight: 600;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
     cursor: pointer;
 }
 
@@ -249,7 +360,7 @@ body {
 
 .boton:focus-visible {
     outline: 2px solid var(--accent);
-    outline-offset: 2px;
+    outline-offset: 4px;
 }
 
 .boton:disabled {
@@ -294,7 +405,7 @@ body {
     gap: 0.5rem;
     padding: 0.4rem 0.5rem;
     border: 1px solid var(--line);
-    border-radius: 0.5rem;
+    border-radius: 0;
     font-size: 0.9rem;
 }
 
@@ -304,9 +415,10 @@ body {
 }
 
 .tomo .boton {
-    min-height: 2.5rem;
-    padding: 0.3rem 0.7rem;
-    font-size: 0.85rem;
+    min-height: 44px;
+    padding: 0 0.6rem;
+    font-size: 11px;
+    letter-spacing: .08em;
 }
 
 .confirmar {
