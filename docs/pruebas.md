@@ -269,22 +269,24 @@ El CI comprueba cuatro casos en «Compilación y pruebas»: sin valores exige el
 
 La prueba automática usa Chromium. Antes de cerrar un cambio de interfaz, repásalo también a mano con las herramientas del navegador en 375 × 812:
 
-1. La lista carga con las 20 series y 65 tomos del conjunto de demostración.
-2. El buscador filtra por título y por editorial.
+1. El listado carga con las 20 series del conjunto de demostración y muestra solo título, editorial y recuento; no hay tomos ni botones de edición en el listado.
+2. El buscador filtra por título y editorial; el filtro de editorial reduce la lista; cambiar cualquiera de los dos vuelve a la página 1.
 3. Sin título o sin editorial, el alta muestra el mensaje y no envía nada.
-4. Una serie nueva aparece arriba de su orden sin recargar y se resume como «Sin tomos».
-5. Un tomo con número y edición aparece bajo su serie.
+4. Una serie nueva aparece en su orden sin recargar y se resume como «Sin tomos».
+5. Abrir la serie lleva a su página de detalle; allí se añade un tomo con número y edición y aparece en su lista.
 6. Repetir título y editorial muestra el conflicto, no un error genérico.
-7. Un número 0 se rechaza con un mensaje claro.
+7. Un número 0 se rechaza en el detalle con un mensaje claro.
 8. Borrar un tomo pide confirmación y lo quita sin recargar.
-9. Borrar una serie pide confirmación y se lleva sus tomos.
-10. No hay scroll horizontal ni controles cortados; el foco se ve al tabular.
+9. Borrar una serie pide confirmación, se lleva sus tomos y vuelve al listado.
+10. La cabecera y el pie son los de la identidad en la entrada, el listado y el detalle; la pestaña usa la baldosa y la instalación conserva el icono de la aplicación.
+11. No hay scroll horizontal ni controles cortados; el foco se ve al tabular.
+12. Con la colección real, el paginado muestra 24 series por página y los controles anterior/siguiente funcionan.
 
 En escritorio, a 1440 × 900:
 
-11. A 1440 px la lista se reparte en tres columnas sobre una columna centrada de 1184 px, con unos 96 px de margen a cada lado; no queda ningún hueco vacío ni una tarjeta estirada.
-12. El formulario de alta cabe en una fila, con los campos a la izquierda y el botón a la derecha, y el buscador ocupa el ancho de la columna.
-13. Al estrechar, la rejilla pasa a dos columnas y luego a una, sin desbordamiento en ningún paso.
+13. A 1440 px la lista se reparte en tres columnas sobre una columna centrada de 1184 px, con unos 96 px de margen a cada lado; no queda ningún hueco vacío ni una tarjeta estirada.
+14. El formulario de alta cabe en una fila, con los campos a la izquierda y el botón a la derecha, y el buscador ocupa el ancho de la columna.
+15. Al estrechar, la rejilla pasa a dos columnas y luego a una, sin desbordamiento en ningún paso.
 
 ## 7. Límites
 

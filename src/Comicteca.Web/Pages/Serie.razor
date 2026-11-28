@@ -1,0 +1,335 @@
+@page "/serie/{Id:guid}"
+@using Comicteca.Web.Models
+@inject HttpClient Http
+@inject NavigationManager Navegacion
+@inject AuthenticationStateProvider EstadoDeAutenticacion
+
+<PageTitle>@(Actual?.Titulo ?? "Serie") — Comicteca</PageTitle>
+
+<AuthorizeView>
+    <Authorizing>
+        <p class="aviso">Cargando…</p>
+    </Authorizing>
+    <NotAuthorized>
+        <section class="entrada" aria-labelledby="titulo-entrada">
+            <div class="entrada-marca">
+                <p class="entrada-etiqueta">Colección personal</p>
+                <h1 id="titulo-entrada">Comicteca</h1>
+                <p>Inicia sesión para ver la serie.</p>
+                <button type="button" class="boton boton-entrada" @onclick="AbrirSesion">Iniciar sesión</button>
+            </div>
+        </section>
+    </NotAuthorized>
+    <Authorized>
+        <p class="sesion">
+            <span>@context.User.Identity?.Name</span>
+            <button type="button" class="boton boton-secundario" @onclick="CerrarSesion">Cerrar sesión</button>
+        </p>
+
+        <a class="volver" href="/">← Colección</a>
+
+        @if (Cargando)
+        {
+            <p class="aviso">Cargando la serie…</p>
+        }
+        else if (Error is not null)
+        {
+            <p class="aviso error" role="alert">@Error</p>
+            <button type="button" class="boton boton-secundario" @onclick="ReintentarAsync">Reintentar</button>
+        }
+        else if (Actual is null)
+        {
+            <p class="aviso">Esa serie no existe o ya no está.</p>
+            <a class="boton boton-secundario" href="/">Volver a la colección</a>
+        }
+        else
+        {
+            <header class="detalle-cabecera">
+                <h1>@Actual.Titulo</h1>
+                <p class="editorial">@Actual.Editorial · @Formato.Texto(Actual)</p>
+            </header>
+
+            @if (Mensaje is not null)
+            {
+                <p class="aviso exito" role="status">@Mensaje</p>
+            }
+
+            @if (ErrorAccion is not null)
+            {
+                <p class="aviso error" role="alert">@ErrorAccion</p>
+            }
+
+            <ul class="tomos-lista" aria-label="Tomos de @Actual.Titulo">
+                @foreach (var tomo in Actual.Tomos)
+                {
+                    <li class="tomo" @key="tomo.Id">
+                        <span class="tomo-datos">@Formato.EtiquetaTomo(tomo)</span>
+                        @if (ConfirmarBorradoTomo == tomo.Id)
+                        {
+                            <span class="confirmar">¿Borrar?</span>
+                            <button class="boton boton-peligro" disabled="@Operando"
+                                    @onclick="() => BorrarTomoAsync(tomo)">Sí</button>
+                            <button class="boton boton-secundario" disabled="@Operando"
+                                    @onclick="() => ConfirmarBorradoTomo = null">No</button>
+                        }
+                        else
+                        {
+                            <button class="boton boton-secundario" disabled="@Operando"
+                                    aria-label="Borrar @Formato.EtiquetaTomo(tomo) de @Actual.Titulo"
+                                    @onclick="() => ConfirmarBorradoTomo = tomo.Id">Borrar</button>
+                        }
+                    </li>
+                }
+            </ul>
+
+            @if (Actual.Total == 0)
+            {
+                <p class="aviso">Todavía no hay tomos en esta serie.</p>
+            }
+
+            <form class="formulario formulario-tomo" @onsubmit="AgregarTomoAsync" @onsubmit:preventDefault>
+                <p class="subtitulo">Nuevo tomo</p>
+                <div class="campos">
+                    <label class="campo" for="tomo-numero">
+                        Número (vacío si es único)
+                        <input id="tomo-numero" inputmode="numeric" @bind="NumeroTomo" />
+                    </label>
+                    <label class="campo" for="tomo-edicion">
+                        Edición
+                        <input id="tomo-edicion" @bind="EdicionTomo" />
+                    </label>
+                </div>
+                @if (ErrorTomo is not null)
+                {
+                    <p class="aviso error" role="alert">@ErrorTomo</p>
+                }
+                <div class="acciones">
+                    <button type="submit" class="boton" disabled="@GuardandoTomo">Añadir tomo</button>
+                </div>
+            </form>
+
+            <div class="acciones">
+                @if (ConfirmarBorradoSerie)
+                {
+                    <span class="confirmar">¿Borrar la serie y sus tomos?</span>
+                    <button class="boton boton-peligro" disabled="@Operando"
+                            @onclick="BorrarSerieAsync">Sí, borrar</button>
+                    <button class="boton boton-secundario" disabled="@Operando"
+                            @onclick="() => ConfirmarBorradoSerie = false">Cancelar</button>
+                }
+                else
+                {
+                    <button class="boton boton-peligro" disabled="@Operando"
+                            @onclick="() => ConfirmarBorradoSerie = true">Borrar serie</button>
+                }
+            </div>
+        }
+    </Authorized>
+</AuthorizeView>
+
+@code {
+    private const int EdicionMaxima = 200;
+
+    private SerieDto? Actual;
+    private bool Cargando { get; set; } = true;
+    private string? Error { get; set; }
+    private string? Mensaje { get; set; }
+    private string? ErrorAccion { get; set; }
+
+    private string NumeroTomo { get; set; } = string.Empty;
+    private string EdicionTomo { get; set; } = string.Empty;
+    private string? ErrorTomo { get; set; }
+    private bool GuardandoTomo { get; set; }
+
+    private Guid? ConfirmarBorradoTomo { get; set; }
+    private bool ConfirmarBorradoSerie { get; set; }
+    private bool Operando { get; set; }
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var estado = await EstadoDeAutenticacion.GetAuthenticationStateAsync();
+        if (estado.User.Identity?.IsAuthenticated == true)
+        {
+            await CargarAsync();
+            return;
+        }
+
+        Cargando = false;
+    }
+
+    private async Task ReintentarAsync()
+    {
+        Cargando = true;
+        await CargarAsync();
+    }
+
+    private async Task CargarAsync(bool reintentar = true)
+    {
+        Error = null;
+
+        try
+        {
+            var series = await Http.GetFromJsonAsync<List<SerieDto>>("api/series") ?? [];
+            Actual = series.FirstOrDefault(serie => serie.Id == Id);
+        }
+        catch (Exception excepcion) when (reintentar && excepcion is HttpRequestException)
+        {
+            await Task.Delay(500);
+            await CargarAsync(false);
+            return;
+        }
+        catch (Exception excepcion)
+        {
+            Error = $"No se pudo cargar la serie: {excepcion.Message}";
+        }
+        finally
+        {
+            Cargando = false;
+        }
+    }
+
+    private async Task AgregarTomoAsync()
+    {
+        int? numero = null;
+        if (!string.IsNullOrWhiteSpace(NumeroTomo))
+        {
+            if (!int.TryParse(NumeroTomo, out var valor))
+            {
+                ErrorTomo = "El número de tomo debe ser un entero positivo.";
+                return;
+            }
+
+            numero = valor;
+        }
+
+        ErrorTomo = ValidarTomo(numero, EdicionTomo);
+        if (ErrorTomo is not null)
+        {
+            return;
+        }
+
+        GuardandoTomo = true;
+        Mensaje = null;
+        ErrorAccion = null;
+
+        try
+        {
+            using var respuesta = await Http.PostAsJsonAsync(
+                $"api/series/{Id}/tomos",
+                new { numero, edicion = EdicionTomo });
+
+            if (!respuesta.IsSuccessStatusCode)
+            {
+                ErrorTomo = respuesta.StatusCode == System.Net.HttpStatusCode.NotFound
+                    ? "La serie ya no existe. Vuelve a la colección."
+                    : await Formato.LeerErrorAsync(respuesta);
+                return;
+            }
+
+            Mensaje = numero is null ? "Tomo único añadido." : $"Tomo {numero} añadido.";
+            NumeroTomo = string.Empty;
+            EdicionTomo = string.Empty;
+            await CargarAsync();
+        }
+        catch (Exception excepcion)
+        {
+            ErrorTomo = $"No se pudo añadir el tomo: {excepcion.Message}";
+        }
+        finally
+        {
+            GuardandoTomo = false;
+        }
+    }
+
+    private async Task BorrarTomoAsync(TomoDto tomo)
+    {
+        Operando = true;
+        Mensaje = null;
+        ErrorAccion = null;
+
+        try
+        {
+            using var respuesta = await Http.DeleteAsync($"api/series/{Id}/tomos/{tomo.Id}");
+            if (respuesta.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                ErrorAccion = "El tomo ya no existe. Se ha actualizado la serie.";
+            }
+            else if (!respuesta.IsSuccessStatusCode)
+            {
+                ErrorAccion = await Formato.LeerErrorAsync(respuesta);
+            }
+            else
+            {
+                Mensaje = $"{Formato.EtiquetaTomo(tomo)} borrado.";
+            }
+
+            ConfirmarBorradoTomo = null;
+            await CargarAsync();
+        }
+        catch (Exception excepcion)
+        {
+            ErrorAccion = $"No se pudo borrar el tomo: {excepcion.Message}";
+        }
+        finally
+        {
+            Operando = false;
+        }
+    }
+
+    private async Task BorrarSerieAsync()
+    {
+        Operando = true;
+        Mensaje = null;
+        ErrorAccion = null;
+
+        try
+        {
+            using var respuesta = await Http.DeleteAsync($"api/series/{Id}");
+            if (respuesta.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                ErrorAccion = "La serie ya no existe.";
+                return;
+            }
+
+            if (!respuesta.IsSuccessStatusCode)
+            {
+                ErrorAccion = await Formato.LeerErrorAsync(respuesta);
+                return;
+            }
+
+            Navegacion.NavigateTo("/");
+        }
+        catch (Exception excepcion)
+        {
+            ErrorAccion = $"No se pudo borrar la serie: {excepcion.Message}";
+        }
+        finally
+        {
+            Operando = false;
+        }
+    }
+
+    private static string? ValidarTomo(int? numero, string edicion)
+    {
+        if (numero is <= 0)
+        {
+            return "El número de tomo debe ser positivo.";
+        }
+
+        if (!string.IsNullOrWhiteSpace(edicion) && edicion.Trim().Length > EdicionMaxima)
+        {
+            return $"La edición no puede superar los {EdicionMaxima} caracteres.";
+        }
+
+        return null;
+    }
+
+    private void AbrirSesion() =>
+        Navegacion.NavigateToLogin($"{Autenticacion.RutaSesion}/login");
+
+    private void CerrarSesion() =>
+        Navegacion.NavigateToLogout($"{Autenticacion.RutaSesion}/logout");
+}
