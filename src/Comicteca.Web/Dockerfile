@@ -5,9 +5,11 @@ COPY global.json ./
 COPY Directory.Build.props ./
 COPY Directory.Packages.props ./
 COPY .editorconfig ./
+COPY src/Comicteca.Client/Comicteca.Client.csproj src/Comicteca.Client/
 COPY src/Comicteca.Web/Comicteca.Web.csproj src/Comicteca.Web/
 RUN dotnet restore src/Comicteca.Web/Comicteca.Web.csproj
 
+COPY src/Comicteca.Client/ src/Comicteca.Client/
 COPY src/Comicteca.Web/ src/Comicteca.Web/
 RUN dotnet publish src/Comicteca.Web/Comicteca.Web.csproj -c Release -o /app/publish --no-restore
 
