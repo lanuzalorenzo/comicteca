@@ -26,6 +26,15 @@ param entorno string = 'dev'
 @description('Región de Azure. Por defecto, la del grupo de recursos.')
 param location string = resourceGroup().location
 
+@description('Región de la Static Web App: el tipo no existe en todas las regiones.')
+param ubicacionWeb string = 'eastus2'
+
+@description('Región del entorno de Container Apps: la suscripción solo admite un entorno de Container Apps.')
+param ubicacionContenedores string = 'eastus2'
+
+@description('Región de Azure SQL: la oferta gratuita no está en todas.')
+param ubicacionSql string = 'centralus'
+
 @description('Imagen de la API, con etiqueta o digest. El registro es público: no lleva credenciales.')
 param imagen string
 
@@ -98,22 +107,23 @@ func abreviaturaRegion(region string) string =>
 func nombre(tipo string, carga string, entorno string, region string) string =>
   '${abreviaturaTipo(tipo)}-${toLower(carga)}-${toLower(entorno)}-${abreviaturaRegion(region)}-${substring(uniqueString(subscription().id, resourceGroup().id), 0, 6)}'
 
-var nombreLogAnalytics = nombre('log', carga, entorno, location)
-var nombreEntornoContenedores = nombre('cae', carga, entorno, location)
-var nombreApi = nombre('ca', carga, entorno, location)
-var nombreServidorSql = nombre('sql', carga, entorno, location)
-var nombreBaseSql = nombre('sqldb', carga, entorno, location)
-var nombreWeb = nombre('stapp', carga, entorno, location)
+var nombreLogAnalytics = nombre('log', carga, entorno, ubicacionContenedores)
+var nombreEntornoContenedores = nombre('cae', carga, entorno, ubicacionContenedores)
+var nombreApi = nombre('ca', carga, entorno, ubicacionContenedores)
+var nombreServidorSql = nombre('sql', carga, entorno, ubicacionSql)
+var nombreBaseSql = nombre('sqldb', carga, entorno, ubicacionSql)
+var nombreWeb = nombre('stapp', carga, entorno, ubicacionWeb)
 var nombreIdentidad = nombre('id', carga, entorno, location)
 var nombrePresupuesto = nombre('bt', carga, entorno, location)
 
 var autoridad = '${environment().authentication.loginEndpoint}${tenantId}/v2.0'
-var origenWeb = 'https://${nombreWeb}.azurestaticapps.net'
-var cadenaAplicacion = 'Server=tcp:${nombreServidorSql}.${environment().suffixes.sqlServerHostname},1433;Database=${nombreBaseSql};Authentication=Active Directory Default;Encrypt=True;TrustServerCertificate=False;Pooling=False'
+var origenWeb = 'https://${web.properties.defaultHostname}'
+var cadenaAplicacion = 'Server=tcp:${nombreServidorSql}${environment().suffixes.sqlServerHostname},1433;Database=${nombreBaseSql};Authentication=Active Directory Default;Encrypt=True;TrustServerCertificate=False;Pooling=False'
+var cadenaMigraciones = 'Server=tcp:${nombreServidorSql}${environment().suffixes.sqlServerHostname},1433;Database=${nombreBaseSql};Authentication=Active Directory Managed Identity;User Id=${identidadMigraciones.properties.clientId};Encrypt=True;TrustServerCertificate=False;Pooling=False'
 
 resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
   name: nombreLogAnalytics
-  location: location
+  location: ubicacionContenedores
   properties: {
     sku: {
       name: 'PerGB2018'
@@ -124,7 +134,7 @@ resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
 
 resource entornoContenedores 'Microsoft.App/managedEnvironments@2024-03-01' = {
   name: nombreEntornoContenedores
-  location: location
+  location: ubicacionContenedores
   properties: {
     appLogsConfiguration: {
       destination: 'log-analytics'
@@ -141,13 +151,23 @@ resource identidad 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31'
   location: location
 }
 
+// Identidad aparte para las migraciones: es la única que recibe DDL. La API
+// lleva su cadena y la usa al arrancar, no en las peticiones.
+// El nombre pone `mig` en la posición de entorno para no chocar con la
+// identidad de la aplicación; la excepción está en infra/README.md.
+resource identidadMigraciones 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
+  name: nombre('id', carga, 'mig', location)
+  location: location
+}
+
 resource api 'Microsoft.App/containerApps@2024-03-01' = {
   name: nombreApi
-  location: location
+  location: ubicacionContenedores
   identity: {
     type: 'UserAssigned'
     userAssignedIdentities: {
       '${identidad.id}': {}
+      '${identidadMigraciones.id}': {}
     }
   }
   properties: {
@@ -182,6 +202,10 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
             {
               name: 'ConnectionStrings__Comicteca'
               value: cadenaAplicacion
+            }
+            {
+              name: 'ConnectionStrings__ComictecaMigraciones'
+              value: cadenaMigraciones
             }
             {
               name: 'AZURE_CLIENT_ID'
@@ -251,10 +275,10 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
 
 resource servidorSql 'Microsoft.Sql/servers@2023-08-01-preview' = {
   name: nombreServidorSql
-  location: location
+  location: ubicacionSql
   properties: {
     minimalTlsVersion: '1.2'
-    publicNetworkAccess: 'Disabled'
+    publicNetworkAccess: 'Enabled'
     administrators: {
       administratorType: 'ActiveDirectory'
       principalType: 'User'
@@ -262,6 +286,16 @@ resource servidorSql 'Microsoft.Sql/servers@2023-08-01-preview' = {
       sid: administradorSqlObjectId
       tenantId: tenantId
       azureADOnlyAuthentication: true
+    }
+  }
+
+  // El acceso público queda limitado a servicios de Azure. Con Entra ID
+  // obligatorio y sin contraseñas, la regla no abre la base a anónimos.
+  resource firewallAzure 'firewallRules' = {
+    name: 'AllowAzureServices'
+    properties: {
+      startIpAddress: '0.0.0.0'
+      endIpAddress: '0.0.0.0'
     }
   }
 
@@ -288,7 +322,7 @@ resource servidorSql 'Microsoft.Sql/servers@2023-08-01-preview' = {
 resource baseSql 'Microsoft.Sql/servers/databases@2023-08-01-preview' = {
   parent: servidorSql
   name: nombreBaseSql
-  location: location
+  location: ubicacionSql
   sku: {
     name: 'GP_S_Gen5_2'
     tier: 'GeneralPurpose'
@@ -309,7 +343,7 @@ resource baseSql 'Microsoft.Sql/servers/databases@2023-08-01-preview' = {
 
 resource web 'Microsoft.Web/staticSites@2022-03-01' = {
   name: nombreWeb
-  location: location
+  location: ubicacionWeb
   sku: {
     name: 'Free'
     tier: 'Free'

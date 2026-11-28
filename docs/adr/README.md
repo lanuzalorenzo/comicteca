@@ -10,9 +10,9 @@ Aquí guardo las decisiones que van a durar: qué elegí, qué otras opciones te
 | [Consumir los controles compartidos, no extraer paquetes](0004-controles-compartidos.md) | Aceptada (implementada; CI verde y Compose validado en local) |
 | [Compilación y paquetes centralizados](0005-compilacion-y-paquetes-centralizados.md) | Aceptada |
 | [La autenticación no se apaga nunca](0006-autenticacion-siempre.md) | Aceptada (implementada; CI en verde el 14 de noviembre de 2026) |
-| [De dónde salen los valores de sesión en el despliegue](0007-valores-de-sesion-en-el-despliegue.md) | Aceptada (implementada en el publish; sin desplegar) |
+| [De dónde salen los valores de sesión en el despliegue](0007-valores-de-sesion-en-el-despliegue.md) | Aceptada (implementada en el publish; desplegada el 2026-11-28) |
 | [Política de versiones de la plataforma](0008-politica-de-versiones.md) | Aceptada (SDK fijado en `global.json`; sin migración ejecutada) |
-| [La base con dos identidades](0009-dos-identidades-en-la-base.md) | Aceptada (validada con SQL Server en contenedor; en Azure SQL, pendiente) |
-| [Quién llama y con qué: la identidad del servicio y la del usuario](0010-quien-llama-y-con-que.md) | Aceptada (implementada en local; identidad gestionada pendiente del ensayo en Azure SQL) |
-| [Rastro de cada escritura y copia que se puede restaurar](0011-auditoria-y-respaldo.md) | Aceptada (implementada y probada en local; en Azure SQL, pendiente) |
-| [Publicar las imágenes con SBOM y firma](0012-publicacion-de-imagenes.md) | Aceptada (validada con el run 45436507329 del 24 de noviembre de 2026; sin desplegar) |
+| [La base con dos identidades](0009-dos-identidades-en-la-base.md) | Aceptada (validada con SQL Server en contenedor y en Azure SQL el 2026-11-28) |
+| [Quién llama y con qué: la identidad del servicio y la del usuario](0010-quien-llama-y-con-que.md) | Aceptada (implementada y validada en Azure SQL el 2026-11-28) |
+| [Rastro de cada escritura y copia que se puede restaurar](0011-auditoria-y-respaldo.md) | Aceptada (implementada y probada en local; en Azure SQL, validada el 2026-11-28; la copia automática sigue pendiente) |
+| [Publicar las imágenes con SBOM y firma](0012-publicacion-de-imagenes.md) | Aceptada (validada con el run 45436507329 del 24 de noviembre de 2026; desplegada el 2026-11-28) |

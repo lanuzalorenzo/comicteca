@@ -47,4 +47,4 @@ Pierdo comodidad local: ya no hay `dotnet run` a secas. La API necesita `Autenti
 - No hay varios usuarios: sigue siendo una cuenta permitida y una política por defecto que la exige. La autorización por objeto (BOLA/IDOR) queda fuera hasta la fase 4.
 - El endpoint `/health` sigue siendo anónimo y no devuelve datos.
 - La web no referencia capas del servidor y no guarda secretos: MSAL usa PKCE como cliente público.
-- Los valores del registro de aplicación no se versionan. `publish-sesion` —dónde viven los valores del despliegue— sigue pendiente y es decisión del propietario.
+- Los valores del registro de aplicación no se versionan. `publish-sesion` —dónde viven los valores del despliegue— se resolvió en el ADR 0007 y hoy viven en el entorno `swa` de GitHub; cambiarlos sigue siendo decisión del propietario.
