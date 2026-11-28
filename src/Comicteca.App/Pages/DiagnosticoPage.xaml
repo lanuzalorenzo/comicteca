@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:Comicteca.App.Core;assembly=Comicteca.App.Core"
+             xmlns:views="clr-namespace:Comicteca.App.Views"
+             x:Class="Comicteca.App.Pages.DiagnosticoPage"
+             x:DataType="vm:DiagnosticoViewModel"
+             Title="Diagnóstico"
+             NavigationPage.HasNavigationBar="False">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+        <views:CabeceraApp x:Name="Cabecera" Grid.Row="0" />
+        <ScrollView Grid.Row="1">
+        <VerticalStackLayout Padding="16" Spacing="12">
+            <Button Text="← Volver"
+                    Clicked="AlVolver"
+                    Style="{StaticResource BotonSecundario}"
+                    HorizontalOptions="Start" />
+            <Label Text="Diagnóstico"
+                   FontSize="22"
+                   FontAttributes="Bold" />
+            <Label Text="Datos locales para comprobar la conexión. No incluye tokens, cuentas ni datos de la colección."
+                   TextColor="{StaticResource Muted}"
+                   FontSize="13" />
+
+            <Border Style="{StaticResource Tarjeta}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="{Binding Version}" FontAttributes="Bold" />
+                    <Label Text="{Binding ApiBase}"
+                           TextColor="{StaticResource AccentHover}"
+                           FontSize="13" />
+
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" RowSpacing="6">
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Label Grid.Row="0" Grid.Column="0" Text="Estado" TextColor="{StaticResource Muted}" FontSize="13" />
+                        <Label Grid.Row="0" Grid.Column="1" Text="{Binding EstadoApi}" FontSize="13" />
+
+                        <Label Grid.Row="1" Grid.Column="0" Text="Latencia" TextColor="{StaticResource Muted}" FontSize="13" />
+                        <Label Grid.Row="1" Grid.Column="1" Text="{Binding Latencia}" FontSize="13" />
+
+                        <Label Grid.Row="2" Grid.Column="0" Text="Conectividad" TextColor="{StaticResource Muted}" FontSize="13" />
+                        <Label Grid.Row="2" Grid.Column="1" Text="{Binding Conectividad}" FontSize="13" />
+
+                        <Label Grid.Row="3" Grid.Column="0" Text="Token" TextColor="{StaticResource Muted}" FontSize="13" />
+                        <Label Grid.Row="3" Grid.Column="1" Text="{Binding CaducidadToken}" FontSize="13" />
+
+                        <Label Grid.Row="4" Grid.Column="0" Text="Comprobado" TextColor="{StaticResource Muted}" FontSize="13" />
+                        <Label Grid.Row="4" Grid.Column="1" Text="{Binding Comprobado}" FontSize="13" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
+            <Button Text="Comprobar ahora"
+                    Command="{Binding ComprobarCommand}"
+                    IsEnabled="{Binding PuedeComprobar}" />
+            <Button Text="Copiar diagnóstico"
+                    Command="{Binding CopiarCommand}"
+                    Style="{StaticResource BotonSecundario}" />
+        </VerticalStackLayout>
+        </ScrollView>
+        <views:PieApp Grid.Row="2" />
+    </Grid>
+</ContentPage>

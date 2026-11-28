@@ -1,0 +1,90 @@
+using Comicteca.App.Core;
+using Comicteca.App.Pages;
+using Comicteca.App.Servicios;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using OpenTelemetry;
+using OpenTelemetry.Metrics;
+using OpenTelemetry.Resources;
+using OpenTelemetry.Trace;
+using Serilog;
+
+namespace Comicteca.App;
+
+public static class MauiProgram
+{
+    public static MauiApp CreateMauiApp()
+    {
+        var builder = MauiApp.CreateBuilder();
+        builder.UseMauiApp<App>();
+
+        using var baseJson = Recurso("appsettings.json")
+            ?? throw new InvalidOperationException("Falta el recurso embebido appsettings.json.");
+        using var localJson = Recurso("appsettings.Local.json");
+
+        var cargada = ConfiguracionApp.Cargar(baseJson, localJson);
+
+        var registro = Registro.Crear(Path.Combine(FileSystem.Current.AppDataDirectory, "registro"));
+        builder.Logging.ClearProviders();
+        builder.Logging.AddSerilog(registro, dispose: true);
+
+        builder.Services.AddTransient<PantallaSinConfiguracionPage>();
+
+        if (cargada.Faltan.Count > 0)
+        {
+            builder.Services.AddSingleton(new ConfiguracionAusente(cargada.Faltan));
+            return builder.Build();
+        }
+
+        ConfiguracionApp configuracion;
+        try
+        {
+            configuracion = ConfiguracionApp.Desde(cargada.Configuracion);
+        }
+        catch (ConfiguracionInvalidaException ex)
+        {
+            builder.Services.AddSingleton(new ConfiguracionAusente([ex.Message]));
+            return builder.Build();
+        }
+
+        builder.Services.AddSingleton(configuracion);
+        builder.Services.AddSingleton<IAlmacenSeguro, AlmacenSeguro>();
+        builder.Services.AddSingleton<IAutenticacion, AutenticacionMsal>();
+        builder.Services.AddSingleton<ServicioSesion>();
+        builder.Services.AddSingleton<IVersionApp, VersionApp>();
+        builder.Services.AgregarComicteca(configuracion);
+
+        builder.Services.AddTransient<InicioPage>();
+        builder.Services.AddTransient<SeriePage>();
+        builder.Services.AddTransient<DiagnosticoPage>();
+
+        if (configuracion.OtlpEndpoint is not null)
+        {
+            builder.Services.AddSingleton(CrearTelemetria(configuracion.OtlpEndpoint));
+        }
+
+        return builder.Build();
+    }
+
+    private static Stream? Recurso(string nombre) =>
+        typeof(MauiProgram).Assembly.GetManifestResourceStream($"Comicteca.App.{nombre}");
+
+    private static ProveedoresTelemetria CrearTelemetria(string endpoint)
+    {
+        var recurso = ResourceBuilder.CreateDefault().AddService("comicteca-android");
+
+        var trazas = Sdk.CreateTracerProviderBuilder()
+            .SetResourceBuilder(recurso)
+            .AddSource(TelemetriaApi.NombreFuente)
+            .AddOtlpExporter(opciones => opciones.Endpoint = new Uri(endpoint))
+            .Build();
+
+        var metricas = Sdk.CreateMeterProviderBuilder()
+            .SetResourceBuilder(recurso)
+            .AddMeter(TelemetriaApi.NombreMedidor)
+            .AddOtlpExporter(opciones => opciones.Endpoint = new Uri(endpoint))
+            .Build();
+
+        return new ProveedoresTelemetria(trazas, metricas);
+    }
+}

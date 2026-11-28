@@ -1,0 +1,135 @@
+using System.Net;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Http.Resilience;
+using Polly;
+using Polly.Timeout;
+
+namespace Comicteca.App.Core;
+
+/// <summary>
+/// Registro del núcleo: HttpClient con SocketsHttpHandler, autorización,
+/// registro y telemetría, más la resiliencia de Microsoft.Extensions.Http.
+/// La aplicación Android añade MSAL, SecureStorage y la interfaz.
+/// </summary>
+public static class ServiciosApp
+{
+    private static readonly TimeSpan VidaConexion = TimeSpan.FromMinutes(5);
+    private static readonly TimeSpan TiempoConexion = TimeSpan.FromSeconds(10);
+    private static readonly TimeSpan TiempoTotal = TimeSpan.FromSeconds(20);
+    private static readonly TimeSpan TiempoSalud = TimeSpan.FromSeconds(6);
+
+    public static IServiceCollection AgregarComicteca(
+        this IServiceCollection servicios,
+        ConfiguracionApp configuracion)
+    {
+        ArgumentNullException.ThrowIfNull(servicios);
+        ArgumentNullException.ThrowIfNull(configuracion);
+
+        servicios.AddSingleton(configuracion);
+
+        if (!servicios.Any(descriptor => descriptor.ServiceType == typeof(TimeProvider)))
+        {
+            servicios.AddSingleton(TimeProvider.System);
+        }
+
+        servicios.AddTransient<ManejadorDeAutorizacion>();
+        servicios.AddTransient<ManejadorDeRegistro>();
+        servicios.AddTransient<ManejadorDeTelemetria>();
+
+        servicios
+            .AddHttpClient<ClienteApi>(http =>
+            {
+                http.BaseAddress = new Uri(configuracion.ApiBaseUrlConBarra, UriKind.Absolute);
+                http.Timeout = Timeout.InfiniteTimeSpan;
+                http.DefaultRequestHeaders.Accept.Add(new("application/json"));
+            })
+            .ConfigurePrimaryHttpMessageHandler(CrearHandler)
+            .AddHttpMessageHandler<ManejadorDeTelemetria>()
+            .AddHttpMessageHandler<ManejadorDeAutorizacion>()
+            .AddHttpMessageHandler<ManejadorDeRegistro>()
+            .AddResilienceHandler("api", ConstruirResiliencia);
+
+        servicios
+            .AddHttpClient("salud", http =>
+            {
+                http.BaseAddress = new Uri(configuracion.ApiBaseUrlConBarra, UriKind.Absolute);
+                http.Timeout = Timeout.InfiniteTimeSpan;
+            })
+            .ConfigurePrimaryHttpMessageHandler(CrearHandler)
+            .AddResilienceHandler("salud", pipeline => pipeline.AddTimeout(TiempoSalud));
+
+        servicios.AddTransient(proveedor => new ComprobadorDeSalud(
+            proveedor.GetRequiredService<IHttpClientFactory>().CreateClient("salud"),
+            proveedor.GetRequiredService<TimeProvider>()));
+
+        servicios.AddTransient<InicioViewModel>();
+        servicios.AddTransient<SerieViewModel>();
+        servicios.AddTransient<DiagnosticoViewModel>();
+
+        return servicios;
+    }
+
+    private static SocketsHttpHandler CrearHandler() => new()
+    {
+        PooledConnectionLifetime = VidaConexion,
+        ConnectTimeout = TiempoConexion,
+        AutomaticDecompression = DecompressionMethods.All,
+        AllowAutoRedirect = false,
+        UseCookies = false,
+        MaxConnectionsPerServer = 4,
+    };
+
+    private static void ConstruirResiliencia(ResiliencePipelineBuilder<HttpResponseMessage> pipeline)
+    {
+        // El timeout es el más externo: cubre también los reintentos.
+        pipeline.AddTimeout(TiempoTotal);
+
+        pipeline.AddRetry(new HttpRetryStrategyOptions
+        {
+            MaxRetryAttempts = 2,
+            Delay = TimeSpan.FromMilliseconds(300),
+            MaxDelay = TimeSpan.FromSeconds(3),
+            BackoffType = DelayBackoffType.Exponential,
+            UseJitter = true,
+            ShouldHandle = argumentos => ValueTask.FromResult(SePuedeReintentar(argumentos.Outcome)),
+        });
+
+        pipeline.AddCircuitBreaker(new HttpCircuitBreakerStrategyOptions
+        {
+            FailureRatio = 0.5,
+            SamplingDuration = TimeSpan.FromSeconds(30),
+            MinimumThroughput = 8,
+            BreakDuration = TimeSpan.FromSeconds(15),
+            ShouldHandle = argumentos => ValueTask.FromResult(EsFallo(argumentos.Outcome)),
+        });
+    }
+
+    /// <summary>
+    /// Un POST no se reintenta: la respuesta puede perderse después de crear la
+    /// serie y el reintento daría un 409 o, peor, un duplicado lógico.
+    /// </summary>
+    private static bool SePuedeReintentar(Outcome<HttpResponseMessage> resultado)
+    {
+        if (resultado.Exception is HttpRequestException or TimeoutRejectedException)
+        {
+            return true;
+        }
+
+        if (resultado.Result is not { } respuesta)
+        {
+            return false;
+        }
+
+        if (respuesta.RequestMessage?.Method == HttpMethod.Post)
+        {
+            return false;
+        }
+
+        return respuesta.StatusCode is HttpStatusCode.RequestTimeout
+            or HttpStatusCode.TooManyRequests
+            or >= HttpStatusCode.InternalServerError;
+    }
+
+    private static bool EsFallo(Outcome<HttpResponseMessage> resultado) =>
+        resultado.Exception is not null || resultado.Result is { IsSuccessStatusCode: false };
+}

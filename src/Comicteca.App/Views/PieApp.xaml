@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             x:Class="Comicteca.App.Views.PieApp">
+
+    <VerticalStackLayout Spacing="4" Padding="16,12">
+        <BoxView HeightRequest="1" Color="{StaticResource Line}" Margin="0,0,0,8" />
+        <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+            <Image Source="marca_tile.png"
+                   WidthRequest="32"
+                   HeightRequest="32"
+                   SemanticProperties.Description="Comicteca" />
+            <Label Text="Comicteca"
+                   FontAttributes="Bold"
+                   VerticalOptions="Center" />
+        </HorizontalStackLayout>
+        <HorizontalStackLayout Spacing="16">
+            <Label x:Name="Codigo"
+                   Text="Código"
+                   TextColor="{StaticResource Muted}"
+                   TextDecorations="Underline"
+                   FontSize="12" />
+            <Label x:Name="Licencia"
+                   Text="Licencia MIT"
+                   TextColor="{StaticResource Muted}"
+                   TextDecorations="Underline"
+                   FontSize="12" />
+        </HorizontalStackLayout>
+        <Label Text="© 2026 Lorenzo Lanuza Arellano · Aplicación personal"
+               TextColor="{StaticResource Muted}"
+               FontSize="12"
+               LineBreakMode="WordWrap" />
+    </VerticalStackLayout>
+</ContentView>

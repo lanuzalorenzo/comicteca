@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
+
+    <!-- Misma paleta que la web. Un solo acento; el color de estado no se usa
+         como superficie ni como adorno. -->
+    <Color x:Key="Paper">#07131e</Color>
+    <Color x:Key="PaperDeep">#0e2a47</Color>
+    <Color x:Key="Ink">#f8fafc</Color>
+    <Color x:Key="Muted">#a3b8c9</Color>
+    <Color x:Key="Accent">#38bdf8</Color>
+    <Color x:Key="AccentHover">#7dd3fc</Color>
+    <Color x:Key="AccentDark">#0369a1</Color>
+    <Color x:Key="Line">#154263</Color>
+    <Color x:Key="LineStrong">#2782b1</Color>
+    <Color x:Key="Surface">#0c243c</Color>
+    <Color x:Key="Warning">#fde68a</Color>
+    <Color x:Key="WarningBright">#fef3c7</Color>
+
+</ResourceDictionary>

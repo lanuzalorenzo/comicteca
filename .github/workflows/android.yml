@@ -1,0 +1,148 @@
+name: Android
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'src/Comicteca.App/**'
+      - 'src/Comicteca.App.Core/**'
+      - 'tests/Comicteca.App.Tests/**'
+      - 'Directory.Build.props'
+      - 'global.json'
+      - 'NuGet.config'
+      - '.github/workflows/android.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'src/Comicteca.App/**'
+      - 'src/Comicteca.App.Core/**'
+      - 'tests/Comicteca.App.Tests/**'
+      - 'Directory.Build.props'
+      - 'global.json'
+      - 'NuGet.config'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    name: Núcleo y pruebas (net10.0)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v7
+
+      - name: Configurar .NET 10 SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Restaurar con auditoría
+        run: dotnet restore tests/Comicteca.App.Tests/Comicteca.App.Tests.csproj
+
+      - name: Informe de dependencias vulnerables
+        run: |
+          dotnet list src/Comicteca.App.Core/Comicteca.App.Core.csproj package --vulnerable --include-transitive
+          dotnet list tests/Comicteca.App.Tests/Comicteca.App.Tests.csproj package --vulnerable --include-transitive
+
+      # El umbral es de línea sobre Core. El SDK falla el paso si no se alcanza.
+      - name: Probar el núcleo con cobertura
+        run: |
+          mkdir -p cobertura
+          dotnet test tests/Comicteca.App.Tests/Comicteca.App.Tests.csproj \
+            -c Release --no-restore \
+            /p:CollectCoverage=true \
+            /p:CoverletOutput="$PWD/cobertura/" \
+            /p:CoverletOutputFormat=cobertura \
+            /p:Include="[Comicteca.App.Core]*" \
+            /p:Threshold=70 /p:ThresholdType=line /p:ThresholdStat=total
+
+      # La cobertura no lleva APK ni secretos: se puede publicar.
+      - name: Subir la cobertura
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: cobertura-core
+          path: cobertura/**
+          if-no-files-found: ignore
+
+  android:
+    name: Compilar Android (verifica y descarta el APK)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v7
+
+      - name: Configurar .NET 10 SDK
+        uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Configurar JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Instalar el workload de Android
+        run: dotnet workload install maui-android
+
+      - name: Restaurar el cliente
+        run: dotnet restore src/Comicteca.App/Comicteca.App.csproj
+
+      - name: Informe de dependencias vulnerables del cliente
+        run: dotnet list src/Comicteca.App/Comicteca.App.csproj package --vulnerable --include-transitive
+
+      - name: Generar el SBOM CycloneDX
+        run: |
+          dotnet tool install --global CycloneDX --version 6.3.2
+          export PATH="$PATH:$HOME/.dotnet/tools"
+          dotnet CycloneDX src/Comicteca.App/Comicteca.App.csproj -o sbom
+
+      # El SBOM describe paquetes; no contiene el APK ni secretos.
+      - name: Subir el SBOM
+        uses: actions/upload-artifact@v7
+        with:
+          name: sbom-android
+          path: sbom/**
+          if-no-files-found: error
+
+      # Clave efímera solo para comprobar que el pipeline de firma funciona.
+      # No es la clave del propietario y el APK no sale del run.
+      - name: Preparar una firma desechable
+        run: |
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          echo "AndroidSigningKeyPass=$password" >> "$GITHUB_ENV"
+          echo "AndroidSigningStorePass=$password" >> "$GITHUB_ENV"
+          keytool -genkeypair \
+            -keystore "$RUNNER_TEMP/ci.jks" \
+            -storetype PKCS12 \
+            -alias ci \
+            -keyalg RSA -keysize 2048 -validity 1 \
+            -storepass "$password" -keypass "$password" \
+            -dname "CN=Comicteca CI, O=Comicteca, C=ES"
+
+      - name: Compilar Release y verificar el APK
+        run: |
+          dotnet publish src/Comicteca.App/Comicteca.App.csproj \
+            -c Release -f net10.0-android --no-restore \
+            -p:AndroidClientId=00000000-0000-0000-0000-000000000000 \
+            -p:AndroidKeyStore=true \
+            -p:AndroidSigningKeyStore="$RUNNER_TEMP/ci.jks" \
+            -p:AndroidSigningKeyAlias=ci
+
+          apk="$(find src/Comicteca.App/bin/Release/net10.0-android -name '*.apk' -print -quit)"
+          test -n "$apk" || { echo "No se generó el APK firmado" >&2; exit 1; }
+          ls -lh "$apk"
+
+          # Un artefacto de un repo público lo descarga cualquiera. El binario
+          # se queda en el runner: no se sube ni se empaqueta.
+          rm -rf src/Comicteca.App/bin/Release/net10.0-android/publish
+          echo "APK verificado y descartado; no se publica como artefacto."

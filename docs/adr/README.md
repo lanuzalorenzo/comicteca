@@ -16,3 +16,4 @@ Aquí guardo las decisiones que van a durar: qué elegí, qué otras opciones te
 | [Quién llama y con qué: la identidad del servicio y la del usuario](0010-quien-llama-y-con-que.md) | Aceptada (implementada y validada en Azure SQL el 2026-11-28) |
 | [Rastro de cada escritura y copia que se puede restaurar](0011-auditoria-y-respaldo.md) | Aceptada (implementada y probada en local; en Azure SQL, validada el 2026-11-28; la copia automática sigue pendiente) |
 | [Publicar las imágenes con SBOM y firma](0012-publicacion-de-imagenes.md) | Aceptada (validada con el run 45436507329 del 24 de noviembre de 2026; desplegada el 2026-11-28) |
+| [Cliente Android con MAUI, contrato compartido y distribución privada](0013-cliente-android.md) | Aceptada (implementada; CI de Android pendiente; cliente en Diseño) |

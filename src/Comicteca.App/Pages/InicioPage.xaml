@@ -1,0 +1,181 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:modelos="clr-namespace:Comicteca.App.Core;assembly=Comicteca.App.Core"
+             xmlns:vm="clr-namespace:Comicteca.App.Core;assembly=Comicteca.App.Core"
+             xmlns:views="clr-namespace:Comicteca.App.Views"
+             x:Class="Comicteca.App.Pages.InicioPage"
+             x:DataType="vm:InicioViewModel"
+             Title="Comicteca"
+             NavigationPage.HasNavigationBar="False">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <views:CabeceraApp x:Name="Cabecera" Grid.Row="0" />
+
+        <Grid Grid.Row="1">
+
+            <VerticalStackLayout IsVisible="{Binding Cargando}"
+                                 VerticalOptions="Center"
+                                 HorizontalOptions="Center"
+                                 Spacing="12">
+                <ActivityIndicator IsRunning="{Binding Cargando}"
+                                   Color="{StaticResource Accent}" />
+                <Label Text="Cargando la colección…"
+                       TextColor="{StaticResource Muted}" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout IsVisible="{Binding SinSesion}"
+                                 Padding="24"
+                                 Spacing="8">
+                <Label Text="Inicia sesión para ver la colección."
+                       FontSize="16" />
+                <Label Text="La sesión se abre en el navegador del sistema; el token se guarda cifrado en el dispositivo."
+                       TextColor="{StaticResource Muted}" />
+            </VerticalStackLayout>
+
+            <ScrollView IsVisible="{Binding HayError}">
+                <VerticalStackLayout Padding="24" Spacing="12">
+                    <Label Text="{Binding Error}"
+                           TextColor="{StaticResource Warning}" />
+                    <Button Text="Reintentar"
+                            Command="{Binding ReintentarCommand}"
+                            Style="{StaticResource BotonSecundario}" />
+                </VerticalStackLayout>
+            </ScrollView>
+
+            <CollectionView x:Name="Coleccion"
+                            IsVisible="{Binding MostrarLista}"
+                            ItemsSource="{Binding SeriesVisibles}"
+                            SelectionMode="None"
+                            ItemSizingStrategy="MeasureAllItems"
+                            Margin="16,8,16,0">
+
+                <CollectionView.Header>
+                    <VerticalStackLayout Spacing="12" Padding="0,4,0,8">
+
+                        <Label Text="{Binding Resumen}"
+                               FontSize="13"
+                               TextColor="{StaticResource Muted}" />
+
+                        <Border Style="{StaticResource Tarjeta}">
+                            <VerticalStackLayout Spacing="8">
+                                <Label Text="Nueva serie"
+                                       FontSize="16"
+                                       FontAttributes="Bold" />
+
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="Título"
+                                           FontSize="12"
+                                           TextColor="{StaticResource Muted}" />
+                                    <Border Style="{StaticResource Caja}">
+                                        <Entry Placeholder="Título de la serie"
+                                               Text="{Binding TituloSerie, Mode=TwoWay}"
+                                               Focused="AlEnfocar"
+                                               Unfocused="AlDesenfocar" />
+                                    </Border>
+                                </VerticalStackLayout>
+
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="Editorial"
+                                           FontSize="12"
+                                           TextColor="{StaticResource Muted}" />
+                                    <Border Style="{StaticResource Caja}">
+                                        <Entry Placeholder="Editorial"
+                                               Text="{Binding EditorialSerie, Mode=TwoWay}"
+                                               Focused="AlEnfocar"
+                                               Unfocused="AlDesenfocar" />
+                                    </Border>
+                                </VerticalStackLayout>
+
+                                <Label Text="{Binding ErrorSerie}"
+                                       IsVisible="{Binding HayErrorSerie}"
+                                       TextColor="{StaticResource Warning}"
+                                       FontSize="13" />
+
+                                <Button Text="Añadir serie"
+                                        Command="{Binding CrearSerieCommand}"
+                                        IsEnabled="{Binding PuedeGuardarSerie}" />
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <Border Style="{StaticResource Caja}">
+                            <Entry Placeholder="Buscar por serie o editorial"
+                                   Text="{Binding Filtro, Mode=TwoWay}"
+                                   Focused="AlEnfocar"
+                                   Unfocused="AlDesenfocar" />
+                        </Border>
+
+                        <Border Style="{StaticResource Caja}">
+                            <Picker Title="Filtrar por editorial"
+                                    ItemsSource="{Binding Editoriales}"
+                                    SelectedItem="{Binding EditorialFiltro, Mode=TwoWay}"
+                                    TextColor="{StaticResource Ink}"
+                                    TitleColor="{StaticResource Muted}"
+                                    BackgroundColor="Transparent"
+                                    HeightRequest="44"
+                                    Focused="AlEnfocar"
+                                    Unfocused="AlDesenfocar" />
+                        </Border>
+
+                        <Button Text="Diagnóstico"
+                                Clicked="AlAbrirDiagnostico"
+                                Style="{StaticResource BotonSecundario}"
+                                HorizontalOptions="End" />
+
+                        <Label Text="{Binding Aviso}"
+                               IsVisible="{Binding HayAviso}"
+                               TextColor="{StaticResource AccentHover}" />
+                        <Label Text="{Binding ErrorAccion}"
+                               IsVisible="{Binding HayErrorAccion}"
+                               TextColor="{StaticResource Warning}" />
+                    </VerticalStackLayout>
+                </CollectionView.Header>
+
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="modelos:SerieVista">
+                        <Border Style="{StaticResource Tarjeta}" Margin="0,0,0,8">
+                            <Border.GestureRecognizers>
+                                <TapGestureRecognizer Command="{Binding AbrirDetalleCommand}" />
+                            </Border.GestureRecognizers>
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="{Binding Titulo}"
+                                       FontSize="16"
+                                       FontAttributes="Bold" />
+                                <Label Text="{Binding Editorial}"
+                                       FontSize="12"
+                                       TextColor="{StaticResource AccentHover}" />
+                                <Label Text="{Binding Resumen}"
+                                       FontSize="12"
+                                       TextColor="{StaticResource Muted}" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+
+                <CollectionView.Footer>
+                    <VerticalStackLayout IsVisible="{Binding HayPaginacion}"
+                                         Spacing="8"
+                                         Padding="0,8,0,16">
+                        <Label Text="{Binding PaginaTexto}"
+                               TextColor="{StaticResource Muted}"
+                               FontSize="12"
+                               HorizontalTextAlignment="Center" />
+                        <HorizontalStackLayout Spacing="8" HorizontalOptions="Center">
+                            <Button Text="Anterior"
+                                    Command="{Binding PaginaAnteriorCommand}"
+                                    IsEnabled="{Binding PuedeIrAnterior}"
+                                    Style="{StaticResource BotonSecundario}" />
+                            <Button Text="Siguiente"
+                                    Command="{Binding PaginaSiguienteCommand}"
+                                    IsEnabled="{Binding PuedeIrSiguiente}"
+                                    Style="{StaticResource BotonSecundario}" />
+                        </HorizontalStackLayout>
+                    </VerticalStackLayout>
+                </CollectionView.Footer>
+            </CollectionView>
+        </Grid>
+
+        <views:PieApp Grid.Row="2" />
+    </Grid>
+</ContentPage>
