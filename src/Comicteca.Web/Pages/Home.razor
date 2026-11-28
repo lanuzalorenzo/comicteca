@@ -215,7 +215,7 @@
         {
             Series = await Http.GetFromJsonAsync<List<SerieDto>>("api/series") ?? [];
         }
-        catch (Exception excepcion) when (reintentar && excepcion is HttpRequestException)
+        catch (HttpRequestException excepcion) when (reintentar && (excepcion.StatusCode is null || (int)excepcion.StatusCode.Value >= 500))
         {
             // La primera petición tras el inicio de sesión puede adelantarse al
             // token o a un contenedor frío: un segundo intento lo resuelve.

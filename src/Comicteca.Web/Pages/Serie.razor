@@ -175,7 +175,7 @@
             var series = await Http.GetFromJsonAsync<List<SerieDto>>("api/series") ?? [];
             Actual = series.FirstOrDefault(serie => serie.Id == Id);
         }
-        catch (Exception excepcion) when (reintentar && excepcion is HttpRequestException)
+        catch (HttpRequestException excepcion) when (reintentar && (excepcion.StatusCode is null || (int)excepcion.StatusCode.Value >= 500))
         {
             await Task.Delay(500);
             await CargarAsync(false);

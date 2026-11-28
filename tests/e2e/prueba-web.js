@@ -166,6 +166,19 @@ async function leerAlmacenamiento(pagina) {
     const seriesIniciales = await pagina.locator('.ficha').count();
     check(seriesIniciales > 0, `la lista carga con ${seriesIniciales} series`);
 
+    check(await pagina.locator('.lista li.tomo').count() === 0, 'el listado no anida tomos');
+    check(await pagina.getByLabel('Filtrar por editorial').count() === 1, 'el listado filtra por editorial');
+    const editoriales = await pagina.getByLabel('Filtrar por editorial').locator('option').allTextContents();
+    const editorial = editoriales.map((e) => e.trim()).find((e) => e && e !== 'Todas las editoriales');
+    await pagina.getByLabel('Filtrar por editorial').selectOption(editorial);
+    check(await pagina.locator('.ficha').count() > 0 && await pagina.locator('.ficha').count() < seriesIniciales,
+      'el filtro reduce la lista');
+    await pagina.getByLabel('Filtrar por editorial').selectOption('');
+    check(await pagina.getByRole('navigation', { name: 'Páginas de la colección' }).count() === 1,
+      'el listado tiene paginado');
+    check(await pagina.getByRole('button', { name: 'Siguiente' }).isDisabled(),
+      'con 20 series no hay segunda página');
+
     await pagina.getByRole('button', { name: 'Añadir serie' }).click();
     await pagina.getByText('El título es obligatorio.').waitFor();
     check(true, 'el alta sin título muestra la validación local');
