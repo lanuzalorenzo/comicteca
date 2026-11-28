@@ -1,0 +1,43 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:Comicteca.App.Core;assembly=Comicteca.App.Core"
+             x:Class="Comicteca.App.Views.CabeceraApp"
+             x:DataType="vm:SesionPagina">
+
+    <VerticalStackLayout Spacing="4" Padding="16,10">
+        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+            <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
+                <Image Source="marca_tile.png"
+                       WidthRequest="40"
+                       HeightRequest="40"
+                       SemanticProperties.Description="Comicteca" />
+                <Label Text="Comicteca"
+                       FontSize="20"
+                       FontAttributes="Bold"
+                       VerticalOptions="Center" />
+            </HorizontalStackLayout>
+
+            <HorizontalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Center">
+                <Label Text="{Binding NombreCuenta}"
+                       IsVisible="{Binding HaySesion}"
+                       TextColor="{StaticResource Muted}"
+                       FontSize="12"
+                       VerticalOptions="Center" />
+                <Button Text="{Binding TextoBotonSesion}"
+                        Command="{Binding AlternarSesionCommand}"
+                        IsEnabled="{Binding PuedeAlternarSesion}"
+                        Style="{StaticResource BotonSecundario}" />
+            </HorizontalStackLayout>
+        </Grid>
+
+        <Label Text="{Binding ErrorSesion}"
+               IsVisible="{Binding HayErrorSesion}"
+               TextColor="{StaticResource Warning}"
+               FontSize="12" />
+        <Label Text="{Binding AvisoSesion}"
+               IsVisible="{Binding HayAvisoSesion}"
+               TextColor="{StaticResource AccentHover}"
+               FontSize="12" />
+    </VerticalStackLayout>
+</ContentView>

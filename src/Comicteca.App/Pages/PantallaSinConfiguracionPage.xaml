@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:views="clr-namespace:Comicteca.App.Views"
+             x:Class="Comicteca.App.Pages.PantallaSinConfiguracionPage"
+             Title="Comicteca">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+        <VerticalStackLayout Grid.Row="0" Padding="16,10" Spacing="4">
+            <HorizontalStackLayout Spacing="8">
+                <Image Source="marca_tile.png" WidthRequest="40" HeightRequest="40" />
+                <Label Text="Comicteca" FontSize="20" FontAttributes="Bold" VerticalOptions="Center" />
+            </HorizontalStackLayout>
+        </VerticalStackLayout>
+        <ScrollView Grid.Row="1">
+        <VerticalStackLayout Padding="16" Spacing="12">
+            <Label Text="Falta configurar la sesión"
+                   FontSize="24"
+                   FontAttributes="Bold" />
+            <Label Text="La aplicación no puede mostrar la colección sin los valores de Entra ID y la dirección de la API."
+                   TextColor="{StaticResource Muted}" />
+
+            <Border Style="{StaticResource Tarjeta}">
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Faltan estos valores"
+                           FontSize="16"
+                           FontAttributes="Bold" />
+                    <VerticalStackLayout x:Name="Claves" Spacing="4" />
+                    <Label Text="En local se escriben en src/Comicteca.App/appsettings.Local.json, que Git ignora, y el client ID también en Android.props. Los valores del registro están en docs/android.md."
+                           TextColor="{StaticResource Muted}"
+                           FontSize="13" />
+                    <Label Text="Después de escribirlos hay que volver a compilar: el archivo se incrusta en el binario."
+                           TextColor="{StaticResource Muted}"
+                           FontSize="13" />
+                </VerticalStackLayout>
+            </Border>
+        </VerticalStackLayout>
+        </ScrollView>
+        <views:PieApp Grid.Row="2" />
+    </Grid>
+</ContentPage>

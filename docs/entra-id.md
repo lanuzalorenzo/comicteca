@@ -53,6 +53,33 @@ en WebAssembly no se puede guardar, así que no se crea ni se configura.
    → permiso delegado `acceso` → **Grant admin consent**.
 4. No crees **Certificates & secrets**: no hay ninguno que usar.
 
+## 3 bis. Registro del cliente Android
+
+El cliente Android es otro cliente **público** de la misma API: no lleva secreto y usa PKCE con el navegador del sistema.
+
+1. **New registration**: nombre `Comicteca Android`, cuentas *solo de este
+   directorio*.
+2. **Authentication** → **Add a platform** → **Android** → URI de redirección
+   `msal<client-id-del-cliente-android>://auth`. El esquema lleva el client ID:
+   tiene que coincidir con `AndroidClientId` de `src/Comicteca.App/Android.props`
+   y con `Autenticacion:ClientId` de `appsettings.Local.json`, los dos ignorados
+   por Git.
+3. **API permissions** → **Add a permission** → **My APIs** → `Comicteca API`
+   → permiso delegado `acceso` → **Grant admin consent**.
+4. No crees **Certificates & secrets**.
+
+Valores locales, nunca versionados:
+
+| Clave | Valor |
+|---|---|
+| `Autenticacion:Authority` | `https://login.microsoftonline.com/<tenant-id>/v2.0` |
+| `Autenticacion:ClientId` | client ID de `Comicteca Android` |
+| `Autenticacion:ApiScope` | `api://comicteca-api/acceso` |
+| `Api:BaseUrl` | URL https de la API |
+
+El procedimiento de compilación, firma e instalación está en
+[`android.md`](android.md).
+
 ## 4. Valores y dónde se escriben
 
 Ningún valor va al repositorio.

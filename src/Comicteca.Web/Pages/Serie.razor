@@ -1,5 +1,5 @@
 @page "/serie/{Id:guid}"
-@using Comicteca.Web.Models
+@using Comicteca.Client
 @inject HttpClient Http
 @inject NavigationManager Navegacion
 @inject AuthenticationStateProvider EstadoDeAutenticacion
@@ -128,8 +128,6 @@
 </AuthorizeView>
 
 @code {
-    private const int EdicionMaxima = 200;
-
     private SerieDto? Actual;
     private bool Cargando { get; set; } = true;
     private string? Error { get; set; }
@@ -172,7 +170,7 @@
 
         try
         {
-            var series = await Http.GetFromJsonAsync<List<SerieDto>>("api/series") ?? [];
+            var series = await Http.GetFromJsonAsync(ApiRutas.Series, Formato.ListaDeSeries) ?? [];
             Actual = series.FirstOrDefault(serie => serie.Id == Id);
         }
         catch (Exception excepcion) when (reintentar && excepcion is HttpRequestException)
@@ -193,19 +191,12 @@
 
     private async Task AgregarTomoAsync()
     {
-        int? numero = null;
-        if (!string.IsNullOrWhiteSpace(NumeroTomo))
+        ErrorTomo = Validacion.LeerNumero(NumeroTomo, out var numero);
+        if (ErrorTomo is null)
         {
-            if (!int.TryParse(NumeroTomo, out var valor))
-            {
-                ErrorTomo = "El número de tomo debe ser un entero positivo.";
-                return;
-            }
-
-            numero = valor;
+            ErrorTomo = Validacion.ValidarTomo(numero, EdicionTomo);
         }
 
-        ErrorTomo = ValidarTomo(numero, EdicionTomo);
         if (ErrorTomo is not null)
         {
             return;
@@ -218,8 +209,8 @@
         try
         {
             using var respuesta = await Http.PostAsJsonAsync(
-                $"api/series/{Id}/tomos",
-                new { numero, edicion = EdicionTomo });
+                ApiRutas.Tomos(Id),
+                new PeticionTomo(numero, EdicionTomo));
 
             if (!respuesta.IsSuccessStatusCode)
             {
@@ -252,7 +243,7 @@
 
         try
         {
-            using var respuesta = await Http.DeleteAsync($"api/series/{Id}/tomos/{tomo.Id}");
+            using var respuesta = await Http.DeleteAsync(ApiRutas.Tomo(Id, tomo.Id));
             if (respuesta.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
                 ErrorAccion = "El tomo ya no existe. Se ha actualizado la serie.";
@@ -287,7 +278,7 @@
 
         try
         {
-            using var respuesta = await Http.DeleteAsync($"api/series/{Id}");
+            using var respuesta = await Http.DeleteAsync(ApiRutas.Serie(Id));
             if (respuesta.StatusCode == System.Net.HttpStatusCode.NotFound)
             {
                 ErrorAccion = "La serie ya no existe.";
@@ -310,21 +301,6 @@
         {
             Operando = false;
         }
-    }
-
-    private static string? ValidarTomo(int? numero, string edicion)
-    {
-        if (numero is <= 0)
-        {
-            return "El número de tomo debe ser positivo.";
-        }
-
-        if (!string.IsNullOrWhiteSpace(edicion) && edicion.Trim().Length > EdicionMaxima)
-        {
-            return $"La edición no puede superar los {EdicionMaxima} caracteres.";
-        }
-
-        return null;
     }
 
     private void AbrirSesion() =>

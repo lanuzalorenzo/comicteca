@@ -1,0 +1,9 @@
+<Project>
+  <!-- Copia este archivo como Android.props y pon el client ID del registro
+       Android. Android.props está ignorado por Git: el identificador real no
+       se versiona. El valor debe coincidir con ClientId de appsettings.Local.json;
+       el esquema de la URI de vuelta se genera a partir de él. -->
+  <PropertyGroup>
+    <AndroidClientId>00000000-0000-0000-0000-000000000000</AndroidClientId>
+  </PropertyGroup>
+</Project>
