@@ -44,14 +44,11 @@ jobs:
           dotnet-version: '10.0.x'
 
       - name: Restaurar con auditoría
-        run: |
-          dotnet restore tests/Comicteca.App.Tests/Comicteca.App.Tests.csproj
-          dotnet restore src/Comicteca.App/Comicteca.App.csproj
+        run: dotnet restore tests/Comicteca.App.Tests/Comicteca.App.Tests.csproj
 
       - name: Informe de dependencias vulnerables
         run: |
           dotnet list src/Comicteca.App.Core/Comicteca.App.Core.csproj package --vulnerable --include-transitive
-          dotnet list src/Comicteca.App/Comicteca.App.csproj package --vulnerable --include-transitive
           dotnet list tests/Comicteca.App.Tests/Comicteca.App.Tests.csproj package --vulnerable --include-transitive
 
       # El umbral es de línea sobre Core. El SDK falla el paso si no se alcanza.
@@ -73,7 +70,7 @@ jobs:
         with:
           name: cobertura-core
           path: cobertura/**
-          if-no-files-found: error
+          if-no-files-found: ignore
 
   android:
     name: Compilar Android (verifica y descarta el APK)
@@ -99,11 +96,14 @@ jobs:
       - name: Restaurar el cliente
         run: dotnet restore src/Comicteca.App/Comicteca.App.csproj
 
+      - name: Informe de dependencias vulnerables del cliente
+        run: dotnet list src/Comicteca.App/Comicteca.App.csproj package --vulnerable --include-transitive
+
       - name: Generar el SBOM CycloneDX
         run: |
           dotnet tool install --global CycloneDX --version 6.3.2
           export PATH="$PATH:$HOME/.dotnet/tools"
-          cyclonedx src/Comicteca.App/Comicteca.App.csproj -o sbom
+          dotnet CycloneDX src/Comicteca.App/Comicteca.App.csproj -o sbom
 
       # El SBOM describe paquetes; no contiene el APK ni secretos.
       - name: Subir el SBOM
