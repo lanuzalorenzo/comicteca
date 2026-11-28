@@ -188,6 +188,12 @@ avdmanager create avd -n comicteca \
 emulator -avd comicteca
 ```
 
+Si el teclado físico no llega a la aplicación, comprueba que el AVD tiene `hw.keyboard = yes` en `~/.android/avd/comicteca.avd/config.ini`. Con teclado físico, Android puede ocultar el de pantalla; se deja disponible con:
+
+```bash
+adb shell settings put secure show_ime_with_hard_keyboard 1
+```
+
 En otra terminal, espera a que termine el arranque:
 
 ```bash
