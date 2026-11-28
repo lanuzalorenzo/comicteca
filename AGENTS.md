@@ -46,6 +46,24 @@ dotnet ef migrations add Nombre --project src/Comicteca.Infrastructure.SqlServer
 
 La API elige el proveedor con `Datos:Proveedor` (`Sqlite` por defecto, o `SqlServer` con la cadena `Comicteca`).
 
+## Dos clientes, un contrato
+
+La web y el cliente Android son dos clientes del mismo API. El contrato, el modelo y las reglas de interfaz son uno solo.
+
+- Todo cambio de modelo, endpoint, validación, mensaje o patrón de pantalla se aplica a la web y a la app en el mismo lote; un ítem no se cierra con uno solo. Si uno queda pendiente, el estado lo dice y no se marca Validado.
+- El listado general, el detalle por serie, la cabecera y el pie, los estados de carga y error y las confirmaciones se mantienen equivalentes. Las diferencias son solo de plataforma: Razor frente a XAML, MSAL de WebAssembly frente a MSAL nativo.
+- Los DTOs, las rutas, el formato y la validación compartidos viven en una biblioteca cliente (`Comicteca.Client`), que referencian la web y `Comicteca.App.Core`; no se duplican. Lo específico de plataforma se queda en su proyecto.
+- Un control general que falte se resuelve en `shared-dotnet` o en las acciones de `core`, como el resto; no se copia. Los paquetes estándar —MSAL, resiliencia, Serilog, OpenTelemetry— se usan por versión fijada y pasan por el CI.
+- La documentación de estados distingue web y Android cuando no estén al mismo nivel.
+
+## Interfaz
+
+- La pantalla principal es un listado de series: título, editorial y recuento. Cada serie abre `/serie/{id}` con sus tomos y sus acciones. No se anidan tomos, formularios ni borrados en el listado.
+- El listado pagina de 24 en 24 y filtra por editorial y texto; cambiar el filtro reinicia la página.
+- Las acciones destructivas viven en el detalle y piden confirmación.
+- La cabecera es la de identidad: marca y sesión, sin navegación hasta que exista; el pie, marca, código, licencia y copyright.
+- El género no está en el modelo ni en la exportación. No se inventa en la interfaz: se decide con la fuente del catálogo y entra cuando el modelo lo tenga.
+
 ## Documentación
 
 | Documento | Qué contiene |
@@ -116,7 +134,7 @@ Un solo tema, oscuro. Valores en línea, sin depender de hojas externas:
 - La tipografía y la forma siguen la capa de identidad de las webs: Avenir para el texto, cuerpo de 15 px con interlineado 1.65, etiquetas de 11 px en caja alta con interletra y titulares con interletra negativa. Tarjetas, formularios, campos y botones van sin radio; el radio queda para etiquetas, píldoras y círculos.
 - El pie de página lleva el copyright, el enlace al código y la licencia MIT, y declara que es una aplicación personal. No afirma que los datos sean de demostración: el conjunto inventado es el del repositorio, no el de la instancia.
 - Mobile-first: una columna en el móvil; la rejilla crece sola hasta tres columnas en escritorio.
-- Un icono propio para la pestaña, la instalación como aplicación y el lanzador; ninguna imagen decorativa más. La tipografía es Avenir y la pila del sistema; no se descargan fuentes.
+- Un icono propio para la instalación y el lanzador; la pestaña usa la baldosa de la identidad. Ninguna imagen decorativa más. La tipografía es Avenir y la pila del sistema; no se descargan fuentes.
 - Todo control tiene un borde de 3:1 como mínimo y foco visible; el objetivo táctil mide 44 px y ningún texto informativo baja de 11 px.
 
 ## Verificación
@@ -215,3 +233,5 @@ Estas las decide el propietario, no el agente:
 - **Serie con dos editoriales:** hoy se parte en dos series. Se unifica cuando aparezca el caso.
 - **Huecos:** se calculan al mostrar; no se guardan.
 - **Colección real en el despliegue:** decidido y hecho el 2026-11-28. La instancia usa la colección real del propietario y el repositorio, el conjunto inventado. No se publican cifras ni nombres; el pie declara que es una aplicación personal.
+- **Género:** no está en el modelo ni en la exportación. Se decide con la fuente del catálogo; hasta entonces el listado filtra por editorial y texto, no por género.
+- **Alta por ISBN o catálogo:** el ISBN identifica un tomo o una edición, no una serie; muchos cómics españoles llevan EAN o ISSN, no ISBN. Requiere fuente externa, confirmación del usuario y un lector de códigos en la app. Es Diseño, no está implementado.
