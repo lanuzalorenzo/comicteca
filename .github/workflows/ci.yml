@@ -31,6 +31,12 @@ jobs:
       - name: Comprobar la versión de plataforma
         uses: lanuzalorenzo/core/actions/check-platform@v1.9
 
+      # La capa de identidad se consume por versión: la copia no se retoca.
+      - name: Comprobar la copia de identidad
+        run: |
+          cd src/Comicteca.Web/wwwroot/identidad
+          sha256sum -c SHA256SUMS
+
       - name: Compilar, verificar el formato y probar
         uses: lanuzalorenzo/core/actions/dotnet@v1.9
         with:

@@ -14,19 +14,7 @@
                    FontAttributes="Bold"
                    VerticalOptions="Center" />
         </HorizontalStackLayout>
-        <HorizontalStackLayout Spacing="16">
-            <Label x:Name="Codigo"
-                   Text="Código"
-                   TextColor="{StaticResource Muted}"
-                   TextDecorations="Underline"
-                   FontSize="12" />
-            <Label x:Name="Licencia"
-                   Text="Licencia MIT"
-                   TextColor="{StaticResource Muted}"
-                   TextDecorations="Underline"
-                   FontSize="12" />
-        </HorizontalStackLayout>
-        <Label Text="© 2026 Lorenzo Lanuza Arellano · Aplicación personal"
+        <Label Text="© 2026 Lorenzo Lanuza · Aplicación personal"
                TextColor="{StaticResource Muted}"
                FontSize="12"
                LineBreakMode="WordWrap" />
