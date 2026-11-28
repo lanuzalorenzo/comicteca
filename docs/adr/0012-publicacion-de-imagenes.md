@@ -1,7 +1,7 @@
 # 0012 — Publicar las imágenes con SBOM y firma
 
 **Fecha:** 24 de noviembre de 2026
-**Estado:** Aceptada (implementada y validada en el run 45436507329 de `main` el 24 de noviembre de 2026; el despliegue en Azure sigue Pendiente)
+**Estado:** Aceptada (implementada y validada en el run 45436507329 de `main` el 24 de noviembre de 2026; desplegada el 2026-11-28)
 
 ## De qué iba
 
