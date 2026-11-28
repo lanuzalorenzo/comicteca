@@ -22,7 +22,7 @@ Cuatro fases, como montar una tienda: primero el género, luego el local, despu�
 - Migraciones en lugar de crear la base de golpe: el conjunto de SQLite ya está y el de Azure SQL también, en su propio proyecto; al desplegar se aplican.
 - Entrada con Entra ID.
 - Prueba: la captura de facturación del mes y esta matriz actualizada.
-- La IaC está en [`infra/`](../infra/README.md): se compila y se escanea en el CI y está desplegada en `rg-comicteca-dev` desde el 28 de noviembre de 2026; queda la prueba de sesión real.
+- La IaC está en [`infra/`](../infra/README.md): se compila y se escanea en el CI y está desplegada en `rg-comicteca-dev` desde el 28 de noviembre de 2026; la base tiene la colección real del propietario desde ese día y quedan la prueba de sesión real y la factura.
 - Antes de desplegar, lo pido y lo autorizo yo.
 
 La decisión y sus números están en el [ADR 0003](adr/0003-hospedaje-de-la-api.md).

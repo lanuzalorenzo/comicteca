@@ -103,4 +103,6 @@ los datos del tenant. El archivo
 real, `infra/main.parameters.json`, está ignorado por Git. Los datos del tenant,
 la cuenta permitida, el administrador de SQL, el correo de aviso y las tres
 ubicaciones se pasan en el despliegue y no se versionan. La imagen debe ser pública: el registro es GHCR y
-no se guardan credenciales de registro.
+no se guardan credenciales de registro. `apiAudience` es el client ID (GUID) de
+`Comicteca API`, no su Application ID URI: con tokens v2, `aud` es el GUID y
+`api://…` da 401 (ver `../docs/entra-id.md`, apartados 4 y 6).

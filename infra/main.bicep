@@ -41,7 +41,7 @@ param imagen string
 @description('Identificador del tenant de Microsoft Entra ID.')
 param tenantId string
 
-@description('Audiencia que espera la API, por ejemplo api://<client-id>.')
+@description('Client ID (GUID) de la API que espera la audiencia. Con tokens v2 no es su Application ID URI: api:// da 401.')
 param apiAudience string
 
 @description('oid de la cuenta que puede usar la aplicación.')

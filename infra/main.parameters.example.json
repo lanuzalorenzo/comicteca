@@ -27,7 +27,7 @@
       "value": "<tenant-id>"
     },
     "apiAudience": {
-      "value": "api://<client-id>"
+      "value": "<client-id-de-la-api>"
     },
     "cuentaPermitida": {
       "value": "<object-id-de-la-cuenta>"
