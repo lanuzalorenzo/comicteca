@@ -274,7 +274,7 @@ La prueba automática usa Chromium. Antes de cerrar un cambio de interfaz, repá
 2. El buscador filtra por título y editorial; el filtro de editorial reduce la lista; cambiar cualquiera de los dos vuelve a la página 1.
 3. Sin título o sin editorial, el alta muestra el mensaje y no envía nada.
 4. Una serie nueva aparece en su orden sin recargar y se resume como «Sin tomos».
-5. Abrir la serie lleva a su página de detalle; allí el botón «Nuevo tomo» abre un diálogo nativo `<dialog>` y, al enviar número y edición, el tomo aparece en su lista.
+5. Abrir la serie lleva a su página de detalle; allí el botón «Nuevo tomo» abre un diálogo nativo `<dialog>` y, al enviar número y edición, el tomo aparece en su lista. Si la serie tiene un solo tomo sin número, la edición va en la cabecera, no se pinta la lista de tomos y el borrado del tomo queda en la barra de acciones.
 6. Repetir título y editorial muestra el conflicto, no un error genérico.
 7. Un número 0 se rechaza dentro del diálogo de tomo con un mensaje claro.
 8. Borrar un tomo abre el diálogo de confirmación y, al confirmar, lo quita sin recargar.
