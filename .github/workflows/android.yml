@@ -115,7 +115,8 @@ jobs:
 
       # Clave efímera solo para comprobar que el pipeline de firma funciona.
       # No es la clave del propietario y el APK no sale del run.
-      - name: Preparar una firma desechable
+      - name: Preparar una firma desechable (PR)
+        if: github.event_name != 'push' || github.ref != 'refs/heads/main'
         run: |
           password="$(openssl rand -hex 24)"
           echo "::add-mask::$password"
@@ -129,14 +130,44 @@ jobs:
             -storepass "$password" -keypass "$password" \
             -dname "CN=Comicteca CI, O=Comicteca, C=ES"
 
+      - name: Preparar la firma de release (main)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "::add-mask::$ANDROID_KEYSTORE_PASSWORD"
+          echo "AndroidSigningKeyPass=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "AndroidSigningStorePass=$ANDROID_KEYSTORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "AndroidSigningKeyStore=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          echo "AndroidSigningKeyAlias=comicteca" >> "$GITHUB_ENV"
+
+      - name: Escribir la configuración real de la app (main)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          cat > src/Comicteca.App/appsettings.Local.json <<JSON
+          {
+            "Autenticacion": {
+              "Authority": "https://login.microsoftonline.com/${{ secrets.ANDROID_TENANT_ID }}/v2.0",
+              "ClientId": "${{ secrets.ANDROID_CLIENT_ID }}",
+              "ApiScope": "${{ secrets.ANDROID_API_SCOPE }}"
+            },
+            "Api": { "BaseUrl": "${{ secrets.ANDROID_API_URL }}" },
+            "Telemetria": { "OtlpEndpoint": "" }
+          }
+          JSON
+
       - name: Compilar Release y verificar el APK
         run: |
           dotnet publish src/Comicteca.App/Comicteca.App.csproj \
             -c Release -f net10.0-android --no-restore \
-            -p:AndroidClientId=00000000-0000-0000-0000-000000000000 \
+            -p:AndroidClientId=${{ github.ref == 'refs/heads/main' && github.event_name == 'push' && secrets.ANDROID_CLIENT_ID || '00000000-0000-0000-0000-000000000000' }} \
             -p:AndroidKeyStore=true \
-            -p:AndroidSigningKeyStore="$RUNNER_TEMP/ci.jks" \
-            -p:AndroidSigningKeyAlias=ci
+            -p:AndroidSigningKeyStore="${AndroidSigningKeyStore:-$RUNNER_TEMP/ci.jks}" \
+            -p:AndroidSigningKeyAlias="${AndroidSigningKeyAlias:-ci}" \
+            -p:ApplicationVersion=${{ github.run_number }} \
+            -p:ApplicationDisplayVersion=0.1.${{ github.run_number }}
 
           apk="$(find src/Comicteca.App/bin/Release/net10.0-android -name '*.apk' -print -quit)"
           test -n "$apk" || { echo "No se generó el APK firmado" >&2; exit 1; }
@@ -145,4 +176,17 @@ jobs:
           # Un artefacto de un repo público lo descarga cualquiera. El binario
           # se queda en el runner: no se sube ni se empaqueta.
           rm -rf src/Comicteca.App/bin/Release/net10.0-android/publish
-          echo "APK verificado y descartado; no se publica como artefacto."
+          echo "APK verificado; el binario no se publica como artefacto."
+
+      - name: Publicar el APK en la release privada (main)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ secrets.APK_DIST_TOKEN }}
+        run: |
+          apk="$(find src/Comicteca.App/bin/Release/net10.0-android -name '*.apk' -print -quit)"
+          test -n "$apk" || { echo "No se generó el APK firmado" >&2; exit 1; }
+          gh release create "android-${{ github.run_number }}" \
+            --repo lanuzalorenzo/comicteca-android-dist \
+            --title "Comicteca Android ${{ github.run_number }}" \
+            --notes "Compilado desde ${{ github.sha }} con la configuración real." \
+            "$apk"

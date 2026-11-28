@@ -164,6 +164,7 @@ body {
 .marca {
     display: inline-flex;
     align-items: center;
+    min-height: 44px;
     gap: 0.6rem;
     color: var(--ink);
     font-size: 1.25rem;
@@ -182,8 +183,22 @@ body {
     color: var(--accent-hover);
 }
 
-.cabecera .sesion {
+.cabecera-documento {
+    position: static;
+    display: block;
+    min-height: 0;
+    padding: 0 0 1rem;
+    background: none;
+    border-bottom: 1px solid var(--line);
+    backdrop-filter: none;
+    margin-bottom: 1.5rem;
+}
+
+.cabecera-documento h1 {
     margin: 0;
+    font-size: 1.75rem;
+    font-weight: 760;
+    letter-spacing: -0.05em;
 }
 
 .resumen {
