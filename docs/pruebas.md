@@ -12,7 +12,7 @@ Esta guía reúne lo que hay que ejecutar antes de dar un cambio por bueno y có
 | Configuración de despliegue | `tests/Comicteca.Tests/ConfiguracionDespliegueTests.cs` | 9 pruebas: reconoce los `compose`, `.env` y `appsettings` que se vigilan, no confunde otros nombres, y recorre los archivos versionados fallando si una cadena lleva contraseña | `dotnet test` |
 | Web publicada | `scripts/comprobar-web-publicada.sh`, `.github/workflows/ci.yml` | 7 comprobaciones con valores y 6 en la publicación vacía: los dos `appsettings` solo llevan claves del registro, ninguno nombra credenciales, los tres valores están y no vienen vacíos cuando la publicación los lleva, no se publicó el de desarrollo y `wwwroot` no trae llaves privadas por cabecera ni por extensión | `dotnet publish` y el script; en el CI, tras las dos publicaciones |
 | Autenticación | `tests/Comicteca.Tests/AutenticacionTests.cs` | 14 pruebas: 10 de contrato con emisor de prueba y 4 de arranque, que falla si falta `Authority`, `Audience`, `CuentaPermitida` o los tres. No hay interruptor que la desactive | `dotnet test` |
-| Interfaz | `tests/e2e/prueba-web.js` | 27 comprobaciones en Chromium a 375 px con sesión: la API rechaza la lectura sin token, sin sesión la web no llama a la API, sin valores de sesión la pantalla nombra lo que falta, la entrada por el emisor de prueba, alta y baja de serie y tomo, duplicado, validación, refresco sin recargar, el cierre de sesión que vuelve al inicio y vacía de tokens el almacenamiento, desbordamiento horizontal y excepciones de JavaScript no capturadas | `npm test` con el emisor y la pila arrancados con `start.sh` |
+| Interfaz | `tests/e2e/prueba-web.js` | 35 llamadas a `check(` —41 comprobaciones ejecutadas, porque una llamada recorre en bucle los cinco anchos y otra las tres claves de la pantalla sin sesión— en Chromium con sesión: la API rechaza la lectura sin token, sin sesión la web no llama a la API, sin valores de sesión la pantalla nombra lo que falta, la entrada por el emisor de prueba, alta y baja de serie y tomo, duplicado, validación, refresco sin recargar, el panel de filtros que se abre y se pliega con su botón, la rejilla de tres columnas a 1440 px, sin desbordamiento horizontal en 320, 375, 768, 1024 y 1440 px, el cierre de sesión que vuelve al inicio y vacía de tokens el almacenamiento y excepciones de JavaScript no capturadas | `npm test` con el emisor y la pila arrancados con `start.sh` |
 | Cabeceras y CSP | `tests/e2e/prueba-cabeceras.js` | 36 comprobaciones en el ensayo local y 46 sobre HTTPS —las mismas más HSTS en tres respuestas, el 301 del HTTP y dos de `connect-src` que el perfil local no necesita—: cabeceras de seguridad y CSP en la web, en `/_framework/` y en la API, el nonce del importmap contra el de la cabecera, el 401 de la API sin token y Blazor arrancando a 375 px sin violaciones de CSP | `npm run test:cabeceras` con la pila en contenedores |
 | Contenedores | `compose.yaml`, `compose.prod.yaml`, `compose.imagen.yaml` | Puertos, healthchecks, reinicio automático y volumen de la base; el perfil de producción añade TLS, el proxy de la API y el 301 del HTTP; el de la imagen arranca la publicada por digest, sin construir | Manual, con Docker |
 | Análisis estático | `.github/workflows/ci.yml` | CodeQL con `security-extended` sobre C# y SARIF publicado | Trabajo «Análisis estático (CodeQL)» del CI |
@@ -97,7 +97,7 @@ RUNNER_TEMP=/tmp bash start.sh &  # emisor, API y web; corta con kill al termina
 npm test
 ```
 
-Qué hace: comprueba que la API responde 401 sin token, que sin sesión la web pide entrar y no llama a la API, y que al entrar por el emisor de prueba aparece el nombre de la cuenta; después, que no hay desbordamiento horizontal a 375 px, da de alta una serie, comprueba que aparece sin recargar, le añade un tomo, repite la serie para ver el 409, prueba un número 0, borra el tomo y la serie, y verifica que la lista vuelve al estado inicial y que la página no se ha recargado. Antes de salir retiene el token de la API del almacenamiento y comprueba que responde 200; tras el cierre de sesión verifica que vuelve al inicio, que no queda ningún token en `localStorage` ni en `sessionStorage` y que nada de lo que quede obtiene un 200. El CI añade esta auditoría y la prueba a la suite de .NET.
+Qué hace: comprueba que la API responde 401 sin token, que sin sesión la web pide entrar y no llama a la API, y que al entrar por el emisor de prueba aparece el nombre de la cuenta; después, que no hay desbordamiento horizontal en 320, 375, 768, 1024 y 1440 px, que a 1440 la rejilla usa tres columnas y que el panel de filtros se abre y se pliega con su botón; da de alta una serie, comprueba que aparece sin recargar, le añade un tomo, repite la serie para ver el 409, prueba un número 0, borra el tomo y la serie, y verifica que la lista vuelve al estado inicial y que la página no se ha recargado. Antes de salir retiene el token de la API del almacenamiento y comprueba que responde 200; tras el cierre de sesión verifica que vuelve al inicio, que no queda ningún token en `localStorage` ni en `sessionStorage` y que nada de lo que quede obtiene un 200. El CI añade esta auditoría y la prueba a la suite de .NET.
 
 Se puede apuntar a otra dirección con `COMICTECA_WEB` y `COMICTECA_API`, pero solo cambia lo que usa el guion para esperar: la dirección de la API que consume la aplicación llega en el `appsettings` interceptado. Los valores del emisor —autoridad, audiencia, ámbito, cuenta y nombre— están en `tests/e2e/emisor.json`, que leen el emisor, `start.sh` y la prueba.
 
@@ -268,26 +268,27 @@ El CI comprueba cuatro casos en «Compilación y pruebas»: sin valores exige el
 
 ## 6. Checklist manual
 
-La prueba automática usa Chromium. Antes de cerrar un cambio de interfaz, repásalo también a mano con las herramientas del navegador en 375 × 812:
+La prueba automática usa Chromium. Antes de cerrar un cambio de interfaz, repásalo también a mano con las herramientas del navegador en los cinco anchos —320, 375, 768, 1024 y 1440 px—:
 
 1. El listado carga con las 20 series del conjunto de demostración y muestra solo título, editorial y recuento; no hay tomos ni botones de edición en el listado.
 2. El buscador filtra por título y editorial; el filtro de editorial reduce la lista; cambiar cualquiera de los dos vuelve a la página 1.
 3. Sin título o sin editorial, el alta muestra el mensaje y no envía nada.
 4. Una serie nueva aparece en su orden sin recargar y se resume como «Sin tomos».
-5. Abrir la serie lleva a su página de detalle; allí se añade un tomo con número y edición y aparece en su lista.
+5. Abrir la serie lleva a su página de detalle; allí el botón «Nuevo tomo» abre un diálogo nativo `<dialog>` y, al enviar número y edición, el tomo aparece en su lista.
 6. Repetir título y editorial muestra el conflicto, no un error genérico.
-7. Un número 0 se rechaza en el detalle con un mensaje claro.
-8. Borrar un tomo pide confirmación y lo quita sin recargar.
-9. Borrar una serie pide confirmación, se lleva sus tomos y vuelve al listado.
-10. La cabecera y el pie son los de la identidad en la entrada, el listado y el detalle; la pestaña usa la baldosa y la instalación conserva el icono de la aplicación.
-11. No hay scroll horizontal ni controles cortados; el foco se ve al tabular.
-12. Con la colección real, el paginado muestra 24 series por página y los controles anterior/siguiente funcionan.
+7. Un número 0 se rechaza dentro del diálogo de tomo con un mensaje claro.
+8. Borrar un tomo abre el diálogo de confirmación y, al confirmar, lo quita sin recargar.
+9. Borrar una serie abre su diálogo de confirmación y, al confirmar, se lleva sus tomos y vuelve al listado.
+10. La cabecera lleva la marca y la cuenta en un menú desplegable con el cierre de sesión; el pie es el de la identidad —marca, «Volver arriba» y copyright— en la entrada, el listado y el detalle. La pestaña usa la baldosa y la instalación conserva el icono de la aplicación.
+11. No hay scroll horizontal ni controles cortados en ninguno de los cinco anchos; el foco se ve al tabular.
+12. El panel de filtros se pliega con su botón y, con la colección real, el paginado muestra 24 series por página con los controles anterior/siguiente.
+13. El pie no enlaza al repositorio ni a la licencia: solo lleva la marca, «Volver arriba», el copyright y la nota de aplicación personal.
 
 En escritorio, a 1440 × 900:
 
-13. A 1440 px la lista se reparte en tres columnas sobre una columna centrada de 1184 px, con unos 96 px de margen a cada lado; no queda ningún hueco vacío ni una tarjeta estirada.
-14. El formulario de alta cabe en una fila, con los campos a la izquierda y el botón a la derecha, y el buscador ocupa el ancho de la columna.
-15. Al estrechar, la rejilla pasa a dos columnas y luego a una, sin desbordamiento en ningún paso.
+14. A 1440 px la lista se reparte en tres columnas sobre una columna centrada de 1184 px, con unos 96 px de margen a cada lado; no queda ningún hueco vacío ni una tarjeta estirada.
+15. El formulario de alta cabe en una fila, con los campos a la izquierda y el botón a la derecha, y el buscador ocupa el ancho de la columna.
+16. Al estrechar, la rejilla pasa a dos columnas y luego a una; el panel de filtros pasa a ocupar el ancho y se pliega, sin desbordamiento en ningún paso.
 
 ## 7. Límites
 

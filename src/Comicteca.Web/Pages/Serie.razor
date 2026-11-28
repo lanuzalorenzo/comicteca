@@ -3,6 +3,7 @@
 @inject HttpClient Http
 @inject NavigationManager Navegacion
 @inject AuthenticationStateProvider EstadoDeAutenticacion
+@inject IJSRuntime JS
 
 <PageTitle>@(Actual?.Titulo ?? "Serie") — Comicteca</PageTitle>
 
@@ -21,11 +22,6 @@
         </section>
     </NotAuthorized>
     <Authorized>
-        <p class="sesion">
-            <span>@context.User.Identity?.Name</span>
-            <button type="button" class="boton boton-secundario" @onclick="CerrarSesion">Cerrar sesión</button>
-        </p>
-
         <a class="volver" href="/">← Colección</a>
 
         @if (Cargando)
@@ -64,20 +60,9 @@
                 {
                     <li class="tomo" @key="tomo.Id">
                         <span class="tomo-datos">@Formato.EtiquetaTomo(tomo)</span>
-                        @if (ConfirmarBorradoTomo == tomo.Id)
-                        {
-                            <span class="confirmar">¿Borrar?</span>
-                            <button class="boton boton-peligro" disabled="@Operando"
-                                    @onclick="() => BorrarTomoAsync(tomo)">Sí</button>
-                            <button class="boton boton-secundario" disabled="@Operando"
-                                    @onclick="() => ConfirmarBorradoTomo = null">No</button>
-                        }
-                        else
-                        {
-                            <button class="boton boton-secundario" disabled="@Operando"
-                                    aria-label="Borrar @Formato.EtiquetaTomo(tomo) de @Actual.Titulo"
-                                    @onclick="() => ConfirmarBorradoTomo = tomo.Id">Borrar</button>
-                        }
+                        <button class="boton boton-secundario" disabled="@Operando"
+                                aria-label="Borrar @Formato.EtiquetaTomo(tomo) de @Actual.Titulo"
+                                @onclick="() => AbrirDialogoBorrarTomo(tomo)">Borrar</button>
                     </li>
                 }
             </ul>
@@ -87,42 +72,61 @@
                 <p class="aviso">Todavía no hay tomos en esta serie.</p>
             }
 
-            <form class="formulario formulario-tomo" @onsubmit="AgregarTomoAsync" @onsubmit:preventDefault>
-                <p class="subtitulo">Nuevo tomo</p>
-                <div class="campos">
-                    <label class="campo" for="tomo-numero">
-                        Número (vacío si es único)
-                        <input id="tomo-numero" inputmode="numeric" @bind="NumeroTomo" />
-                    </label>
-                    <label class="campo" for="tomo-edicion">
-                        Edición
-                        <input id="tomo-edicion" @bind="EdicionTomo" />
-                    </label>
-                </div>
-                @if (ErrorTomo is not null)
-                {
-                    <p class="aviso error" role="alert">@ErrorTomo</p>
-                }
-                <div class="acciones">
-                    <button type="submit" class="boton" disabled="@GuardandoTomo">Añadir tomo</button>
-                </div>
-            </form>
-
-            <div class="acciones">
-                @if (ConfirmarBorradoSerie)
-                {
-                    <span class="confirmar">¿Borrar la serie y sus tomos?</span>
-                    <button class="boton boton-peligro" disabled="@Operando"
-                            @onclick="BorrarSerieAsync">Sí, borrar</button>
-                    <button class="boton boton-secundario" disabled="@Operando"
-                            @onclick="() => ConfirmarBorradoSerie = false">Cancelar</button>
-                }
-                else
-                {
-                    <button class="boton boton-peligro" disabled="@Operando"
-                            @onclick="() => ConfirmarBorradoSerie = true">Borrar serie</button>
-                }
+            <div class="barra-acciones">
+                <button type="button" class="boton" @onclick="AbrirDialogoTomo">Nuevo tomo</button>
+                <button type="button" class="boton boton-peligro" @onclick="AbrirDialogoBorrarSerie">Borrar serie</button>
             </div>
+
+            <dialog id="dialogo-tomo" class="dialogo" aria-labelledby="titulo-dialogo-tomo">
+                <form @onsubmit="AgregarTomoAsync" @onsubmit:preventDefault>
+                    <h2 id="titulo-dialogo-tomo">Nuevo tomo</h2>
+                    <p class="dialogo-texto">@Actual.Titulo · @Actual.Editorial</p>
+                    <div class="campos">
+                        <label class="campo" for="tomo-numero">
+                            Número (vacío si es único)
+                            <input id="tomo-numero" inputmode="numeric" @bind="NumeroTomo" />
+                        </label>
+                        <label class="campo" for="tomo-edicion">
+                            Edición
+                            <input id="tomo-edicion" @bind="EdicionTomo" />
+                        </label>
+                    </div>
+                    @if (ErrorTomo is not null)
+                    {
+                        <p class="aviso error" role="alert">@ErrorTomo</p>
+                    }
+                    <div class="acciones">
+                        <button type="button" class="boton boton-secundario" @onclick="CerrarDialogoTomo">Cancelar</button>
+                        <button type="submit" class="boton" disabled="@GuardandoTomo">Añadir tomo</button>
+                    </div>
+                </form>
+            </dialog>
+
+            <dialog id="dialogo-borrar-tomo" class="dialogo" aria-labelledby="titulo-dialogo-borrar-tomo">
+                <h2 id="titulo-dialogo-borrar-tomo">Borrar tomo</h2>
+                <p class="dialogo-texto">
+                    ¿Borrar «@(TomoParaBorrar is null ? "este tomo" : Formato.EtiquetaTomo(TomoParaBorrar))» de
+                    «@Actual.Titulo»? No se puede deshacer.
+                </p>
+                <div class="acciones">
+                    <button type="button" class="boton boton-secundario" @onclick="CerrarDialogoBorrarTomo">Cancelar</button>
+                    <button type="button" class="boton boton-peligro" disabled="@Operando"
+                            @onclick="BorrarTomoAsync">Borrar tomo</button>
+                </div>
+            </dialog>
+
+            <dialog id="dialogo-borrar-serie" class="dialogo" aria-labelledby="titulo-dialogo-borrar-serie">
+                <h2 id="titulo-dialogo-borrar-serie">Borrar serie</h2>
+                <p class="dialogo-texto">
+                    ¿Borrar «@Actual.Titulo» y @(Actual.Total == 1 ? "su tomo" : $"sus {Actual.Total} tomos")?
+                    No se puede deshacer.
+                </p>
+                <div class="acciones">
+                    <button type="button" class="boton boton-secundario" @onclick="CerrarDialogoBorrarSerie">Cancelar</button>
+                    <button type="button" class="boton boton-peligro" disabled="@Operando"
+                            @onclick="BorrarSerieAsync">Sí, borrar serie</button>
+                </div>
+            </dialog>
         }
     </Authorized>
 </AuthorizeView>
@@ -139,8 +143,7 @@
     private string? ErrorTomo { get; set; }
     private bool GuardandoTomo { get; set; }
 
-    private Guid? ConfirmarBorradoTomo { get; set; }
-    private bool ConfirmarBorradoSerie { get; set; }
+    private TomoDto? TomoParaBorrar { get; set; }
     private bool Operando { get; set; }
 
     [Parameter]
@@ -223,6 +226,7 @@
             Mensaje = numero is null ? "Tomo único añadido." : $"Tomo {numero} añadido.";
             NumeroTomo = string.Empty;
             EdicionTomo = string.Empty;
+            await CerrarDialogo("dialogo-tomo");
             await CargarAsync();
         }
         catch (Exception excepcion)
@@ -235,8 +239,15 @@
         }
     }
 
-    private async Task BorrarTomoAsync(TomoDto tomo)
+    private async Task BorrarTomoAsync()
     {
+        if (TomoParaBorrar is null)
+        {
+            return;
+        }
+
+        var tomo = TomoParaBorrar;
+        await CerrarDialogo("dialogo-borrar-tomo");
         Operando = true;
         Mensaje = null;
         ErrorAccion = null;
@@ -257,7 +268,7 @@
                 Mensaje = $"{Formato.EtiquetaTomo(tomo)} borrado.";
             }
 
-            ConfirmarBorradoTomo = null;
+            TomoParaBorrar = null;
             await CargarAsync();
         }
         catch (Exception excepcion)
@@ -272,6 +283,7 @@
 
     private async Task BorrarSerieAsync()
     {
+        await CerrarDialogo("dialogo-borrar-serie");
         Operando = true;
         Mensaje = null;
         ErrorAccion = null;
@@ -303,9 +315,38 @@
         }
     }
 
+    private Task AbrirDialogo(string id) =>
+        JS.InvokeVoidAsync("comicteca.abrirDialogo", id).AsTask();
+
+    private Task CerrarDialogo(string id) =>
+        JS.InvokeVoidAsync("comicteca.cerrarDialogo", id).AsTask();
+
+    private async Task AbrirDialogoTomo()
+    {
+        ErrorTomo = null;
+        await AbrirDialogo("dialogo-tomo");
+    }
+
+    private Task CerrarDialogoTomo() => CerrarDialogo("dialogo-tomo");
+
+    private async Task AbrirDialogoBorrarTomo(TomoDto tomo)
+    {
+        TomoParaBorrar = tomo;
+        StateHasChanged();
+        await Task.Yield();
+        await AbrirDialogo("dialogo-borrar-tomo");
+    }
+
+    private Task CerrarDialogoBorrarTomo()
+    {
+        TomoParaBorrar = null;
+        return CerrarDialogo("dialogo-borrar-tomo");
+    }
+
+    private Task AbrirDialogoBorrarSerie() => AbrirDialogo("dialogo-borrar-serie");
+
+    private Task CerrarDialogoBorrarSerie() => CerrarDialogo("dialogo-borrar-serie");
+
     private void AbrirSesion() =>
         Navegacion.NavigateToLogin($"{Autenticacion.RutaSesion}/login");
-
-    private void CerrarSesion() =>
-        Navegacion.NavigateToLogout($"{Autenticacion.RutaSesion}/logout");
 }

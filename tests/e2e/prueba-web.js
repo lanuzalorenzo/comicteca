@@ -154,7 +154,7 @@ async function leerAlmacenamiento(pagina) {
     check(true, 'sin sesión la web pide entrar y no llama a la API');
 
     await pagina.getByRole('button', { name: 'Iniciar sesión' }).click();
-    await pagina.getByRole('heading', { name: 'Nueva serie' }).waitFor({ timeout: 60000 });
+    await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor({ timeout: 60000 });
     await pagina.locator('.ficha').first().waitFor({ timeout: 30000 });
     check(await pagina.getByText(emisor.nombre).count() === 1,
       'la sesión del emisor de prueba llega a la interfaz');
@@ -167,6 +167,7 @@ async function leerAlmacenamiento(pagina) {
     check(seriesIniciales > 0, `la lista carga con ${seriesIniciales} series`);
 
     check(await pagina.locator('.lista li.tomo').count() === 0, 'el listado no anida tomos');
+    await pagina.getByRole('button', { name: 'Filtros' }).click();
     check(await pagina.getByLabel('Filtrar por editorial').count() === 1, 'el listado filtra por editorial');
     const editoriales = await pagina.getByLabel('Filtrar por editorial').locator('option').allTextContents();
     const editorial = editoriales.map((e) => e.trim()).find((e) => e && e !== 'Todas las editoriales');
@@ -177,8 +178,9 @@ async function leerAlmacenamiento(pagina) {
     check(await pagina.getByRole('navigation', { name: 'Páginas de la colección' }).count() === 1,
       'el listado tiene paginado');
     check(await pagina.getByRole('button', { name: 'Siguiente' }).isDisabled(),
-      'con 20 series no hay segunda página');
+      'con menos de 24 series no hay segunda página');
 
+    await pagina.getByRole('button', { name: 'Nueva serie' }).click();
     await pagina.getByRole('button', { name: 'Añadir serie' }).click();
     await pagina.getByText('El título es obligatorio.').waitFor();
     check(true, 'el alta sin título muestra la validación local');
@@ -188,7 +190,7 @@ async function leerAlmacenamiento(pagina) {
     await pagina.getByRole('button', { name: 'Añadir serie' }).click();
     await pagina.getByText(`Serie «${TITULO}» añadida.`).waitFor();
 
-    await pagina.getByPlaceholder('Buscar por serie o editorial').fill(TITULO);
+    await pagina.getByLabel('Buscar por serie o editorial').fill(TITULO);
     const ficha = pagina.locator('.ficha', { hasText: TITULO });
     await ficha.waitFor();
     check(await ficha.count() === 1, 'la serie nueva aparece sin recargar');
@@ -198,6 +200,7 @@ async function leerAlmacenamiento(pagina) {
     await pagina.getByRole('heading', { name: TITULO }).waitFor();
     check(true, 'la serie abre su propia página de detalle');
 
+    await pagina.getByRole('button', { name: 'Nuevo tomo' }).click();
     await pagina.locator('#tomo-numero').fill('7');
     await pagina.locator('#tomo-edicion').fill('Cartoné');
     await pagina.getByRole('button', { name: 'Añadir tomo' }).click();
@@ -208,36 +211,65 @@ async function leerAlmacenamiento(pagina) {
     check((await filaTomo.innerText()).includes('Cartoné'), 'el tomo nuevo aparece con su edición');
 
     await pagina.getByRole('link', { name: /Colección/ }).click();
-    await pagina.getByRole('heading', { name: 'Nueva serie' }).waitFor();
-    await pagina.getByPlaceholder('Buscar por serie o editorial').fill(TITULO);
+    await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor();
+    await pagina.getByRole('button', { name: 'Filtros' }).click();
+    await pagina.getByLabel('Buscar por serie o editorial').fill(TITULO);
 
+    await pagina.getByRole('button', { name: 'Nueva serie' }).click();
     await pagina.locator('#serie-titulo').fill(TITULO);
     await pagina.locator('#serie-editorial').fill(EDITORIAL);
     await pagina.getByRole('button', { name: 'Añadir serie' }).click();
     await pagina.getByText('Ya existe una serie con ese título y editorial.').waitFor();
     check(true, 'el duplicado muestra el conflicto de la API');
+    await pagina.getByRole('button', { name: 'Cancelar' }).click();
 
     await pagina.locator('.ficha', { hasText: TITULO }).locator('a.ficha-enlace').click();
     await pagina.getByRole('heading', { name: TITULO }).waitFor();
+    await pagina.getByRole('button', { name: 'Nuevo tomo' }).click();
     await pagina.locator('#tomo-numero').fill('0');
     await pagina.getByRole('button', { name: 'Añadir tomo' }).click();
     await pagina.getByText('El número de tomo debe ser positivo.').waitFor();
     check(true, 'el número cero muestra la validación');
+    await pagina.getByRole('button', { name: 'Cancelar' }).click();
 
     await filaTomo.getByRole('button', { name: 'Borrar' }).click();
-    await filaTomo.getByRole('button', { name: 'Sí', exact: true }).click();
+    await pagina.locator('#dialogo-borrar-tomo').getByRole('button', { name: 'Borrar tomo', exact: true }).click();
     await pagina.getByText('Tomo 7 · Cartoné borrado.').waitFor();
     check(await pagina.locator('li.tomo', { hasText: 'Tomo 7' }).count() === 0,
       'el tomo se borra desde el navegador');
 
     await pagina.getByRole('button', { name: 'Borrar serie' }).click();
-    await pagina.getByRole('button', { name: 'Sí, borrar' }).click();
-    await pagina.getByRole('heading', { name: 'Nueva serie' }).waitFor();
+    await pagina.getByRole('button', { name: 'Sí, borrar serie' }).click();
+    await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor();
     check(await pagina.locator('.ficha', { hasText: TITULO }).count() === 0,
       'la serie se borra desde el navegador');
 
     check(await pagina.locator('.ficha').count() === seriesIniciales, 'la lista vuelve al estado inicial');
     check(await pagina.evaluate(() => window.__sinRecarga === true), 'ninguna acción recargó la página');
+
+    // El panel de filtros arranca plegado y se abre y se pliega con su botón.
+    await pagina.getByRole('button', { name: 'Filtros' }).click();
+    check(await pagina.locator('#panel-filtros').isVisible(), 'el panel de filtros se abre');
+    await pagina.getByRole('button', { name: 'Ocultar filtros' }).click();
+    check(!(await pagina.locator('#panel-filtros').isVisible()), 'el panel de filtros se pliega');
+
+    // Los cinco anchos de la regla de interfaz: sin desbordamiento.
+    for (const ancho of [320, 375, 768, 1024, 1440]) {
+      await pagina.setViewportSize({ width: ancho, height: 900 });
+      await pagina.waitForTimeout(150);
+      check(await pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        `sin desbordamiento horizontal a ${ancho} px`);
+    }
+
+    await pagina.setViewportSize({ width: 1440, height: 900 });
+    await pagina.waitForTimeout(150);
+    const columnas = await pagina.evaluate(() =>
+      getComputedStyle(document.querySelector('.lista')).gridTemplateColumns.split(' ').length);
+    check(columnas === 3, `la rejilla usa tres columnas a 1440 px (${columnas})`);
+    await pagina.screenshot({ path: path.join(ARTIFACTS, 'listado-1440.png'), fullPage: true });
+    await pagina.setViewportSize({ width: 375, height: 900 });
+    await pagina.waitForTimeout(150);
+    await pagina.screenshot({ path: path.join(ARTIFACTS, 'listado-375.png'), fullPage: true });
 
     // El cierre de sesión limpia y vuelve al inicio: sin sesión no queda
     // llamada que rebote al emisor ni vista colgada. Antes de pulsarlo se
@@ -255,6 +287,7 @@ async function leerAlmacenamiento(pagina) {
     });
     check(conToken.status === 200, 'el token guardado vale contra la API con la sesión abierta');
 
+    await pagina.locator('.cuenta summary').click();
     await pagina.getByRole('button', { name: 'Cerrar sesión' }).click();
     await pagina.getByText('Inicia sesión para ver la colección.').waitFor({ timeout: 30000 });
     check(await pagina.locator('.ficha').count() === 0,
@@ -322,7 +355,7 @@ async function leerAlmacenamiento(pagina) {
     check(erroresVacios.length === 0, 'la pantalla sin sesión no lanza excepciones de JavaScript');
     await contextoVacio.close();
 
-    console.log('PRUEBA DE INTERFAZ A 375 px CON SESIÓN: OK');
+    console.log('PRUEBA DE INTERFAZ CON SESIÓN: OK');
   } catch (error) {
     if (pagina) {
       fs.mkdirSync(ARTIFACTS, { recursive: true });
