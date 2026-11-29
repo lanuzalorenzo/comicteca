@@ -5,7 +5,7 @@ guarda los valores del directorio: la API los lee de configuración y la web de
 un `appsettings` local que no se versiona. Este documento es el runbook para
 crear el registro y rellenarlos. Los pasos de portal se ejecutaron contra un tenant
 real el 12 de noviembre de 2026 y el resultado se comprobó con la CLI (apartado 9);
-la sesión de la web sigue **Parcial** hasta el alta con la cuenta real desde la interfaz; la baja y el cierre de sesión ya están cubiertos por el e2e con el emisor de prueba.
+la sesión de la web quedó **Validado** el 29 de noviembre de 2026 con el alta y la baja desde la interfaz y la cuenta real; la prueba automatizada sigue siendo el e2e con el emisor de prueba.
 
 ## 1. Qué hace falta
 
@@ -142,8 +142,8 @@ cómo—; no se pega en servicios de terceros.
    `Authorization`. Sin esa cabecera el navegador bloquea la escritura aunque
    el token sea válido.
 
-El paso 3 es el que falta contra el tenant real: la fila de
-`docs/capacidades.md` sigue **Parcial** hasta el alta con esa cuenta.
+El paso 3 quedó cubierto contra el tenant real el 29 de noviembre de 2026:
+alta y baja desde la web publicada con la cuenta permitida.
 
 ## 6. Errores típicos
 
@@ -189,16 +189,18 @@ locales del propietario.
 | 5. Sin sesión | `curl -i http://localhost:5094/api/series` → 401 | La API exige token |
 | 5. Con la cuenta permitida | Captura de la lista cargada y del alta de una serie desde la interfaz | La sesión sirve para leer y escribir |
 | 5. Con otra cuenta | Captura del 403 | La lista de uno se aplica |
-| 5. Interfaz | `npm test` a 375 px en verde con el emisor de prueba y sesión | La interfaz sin token falla: la API devuelve 401 |
+| 5. Interfaz | e2e a 375 px en verde con el emisor de prueba y sesión; se toma la del CI (run 46196344191), porque en local falla el emisor de prueba | La interfaz sin token falla: la API devuelve 401 |
 | 5. Preflight | Salida del `curl -i -X OPTIONS` del apartado 5 | El navegador puede mandar `Authorization` |
 
-Con todo eso, y solo entonces, la sesión pasa a **Validado** y la entrada de
-bitácora cita las capturas. El 12 de noviembre de 2026 quedaron en verde el 401 sin
-token, el 403 con una cuenta no permitida, el preflight de CORS con `Authorization` y
-la lista con sesión. El alta y la baja desde el botón y el cierre de sesión que vuelve al
-inicio se validaron con el emisor de prueba el 14 y el 22 de noviembre de 2026; contra el
-tenant real queda repetir el alta con esa cuenta y guardar las capturas: por eso sigue
-**Parcial**.
+Con todo eso la sesión pasa a **Validado**; la e2e a 375 px se toma del CI, porque la
+ejecución local falla en el emisor de prueba. El 12 de noviembre de 2026 quedaron en
+verde el 401 sin token, el 403 con una cuenta no permitida, el preflight de CORS con
+`Authorization` y la lista con sesión. El alta y la baja desde el botón y el cierre de
+sesión que vuelve al inicio se validaron con el emisor de prueba el 14 y el 22 de
+noviembre de 2026. El 29 de noviembre de 2026 se repitió contra el tenant real desde la
+web publicada: alta de serie y de tomo con **201**, las dos bajas con **204** y la
+auditoría con la cuenta, comprobada a mano. Las capturas de la lista, el alta y la red se
+conservan fuera del repositorio porque llevan la cuenta y el recuento de la colección.
 
 ## 9. Comprobar el registro sin el portal
 
