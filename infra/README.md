@@ -1,10 +1,11 @@
 # Infraestructura
 
-> **Estado:** Parcial (2026-11-28). La pila de la fase 2 está desplegada en
+> **Estado:** Parcial (2026-11-29). La pila de la fase 2 está desplegada en
 > `rg-comicteca-dev`: Static Web App, Log Analytics, entorno de Container Apps,
 > API, identidades, servidor SQL con la base gratuita y presupuesto de 1 €. La
-> web está publicada y medida; falta la prueba de sesión real. Crear recursos
-> exige autorización explícita del propietario.
+> web está publicada y medida; la sesión real quedó probada el 29 de noviembre
+> de 2026 y falta la factura. Crear recursos exige autorización explícita del
+> propietario.
 
 Plantillas Bicep de la fase 2.
 
