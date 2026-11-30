@@ -52,9 +52,11 @@ jobs:
           -c Release --no-restore -p:ExigirSesion=true -o publicado
 
       - name: Inyectar la API y los hashes de la CSP
+        env:
+          API_ORIGIN: ${{ inputs.api_url || vars.SWA_API_URL }}
         run: >
           python3 scripts/preparar-swa.py
-          --publicado publicado --api-origin "${{ inputs.api_url || vars.SWA_API_URL }}"
+          --publicado publicado --api-origin "$API_ORIGIN"
 
       - name: Comprobar el artefacto antes de desplegar
         run: |
