@@ -15,7 +15,7 @@ Cuatro fases, como montar una tienda: primero el género, luego el local, despu�
 **Se cierra cuando** una dirección privada sirve la aplicación con los mismos datos y el coste medido del mes no tiene gasto de la aplicación: el único gasto aceptado es el puntual de verificar la copia del respaldo.
 
 - La pantalla en Static Web Apps, en su plan gratuito.
-- La web tiene su `staticwebapp.config.json`, el preparador y el workflow `SWA`, que publica en cada push a `main` tras aprobar el entorno `swa`; la aprobación se configuró y se ejercitó el 30 de noviembre de 2026 ([run 46409776663](https://github.com/lanuzalorenzo/comicteca/actions/runs/46409776663)). La web está publicada el 28 de noviembre de 2026 y medida el 29.
+- La web tiene su `staticwebapp.config.json`, el preparador y el workflow `SWA`, que publica de forma automática en cada fusión a `main`; el entorno solo admite despliegues desde `main`. La web está publicada el 28 de noviembre de 2026 y medida el 29.
 - La API en un contenedor sobre Container Apps y la base en Azure SQL, en la oferta gratuita, con auto-pausado al agotar la cuota.
 - El ensayo sin coste en local con Docker está hecho: el mismo código y los mismos estáticos, con los datos en un volumen. Tras adoptar los controles compartidos se repitió el 6 de noviembre de 2026 con un token con `read:packages`: API y web en healthy, `/health` sano, web 200 y 20 series. El ensayo con los valores del tenant sigue **Parcial**.
 - Agrupación de conexiones desactivada, para que la base pueda auto-pausar en lugar de gastar la cuota en dos días.
@@ -23,7 +23,7 @@ Cuatro fases, como montar una tienda: primero el género, luego el local, despu�
 - Entrada con Entra ID.
 - Prueba: la consulta de Cost Management del mes —0 € de aplicación y 0,06 € de vCore el 29 de noviembre de 2026, día de las restauraciones— y esta matriz actualizada. La factura no es accesible con los permisos de la cuenta.
 - La IaC está en [`infra/`](../infra/README.md): se compila y se escanea en el CI y está desplegada en `rg-comicteca-dev` desde el 28 de noviembre de 2026; la base tiene la colección real del propietario desde ese día, la prueba de sesión real quedó hecha el 29 de noviembre de 2026, ese mismo día se restauró la copia automática de la base y se comprobó con el mismo recuento, y el gasto medido del mes fue de 0 € de aplicación más 0,06 € puntuales atribuidos a la verificación de la copia.
-- Antes de desplegar, lo pido y lo autorizo yo.
+- La publicación de la web la desencadena cada fusión en `main`, por decisión mía; crear recursos nuevos o desplegar piezas que no sean la web sigue exigiendo mi autorización explícita.
 
 La decisión y sus números están en el [ADR 0003](adr/0003-hospedaje-de-la-api.md).
 

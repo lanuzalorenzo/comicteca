@@ -6,8 +6,9 @@
 > web está publicada y medida; la sesión real quedó probada el 29 de noviembre
 > de 2026, la copia automática de la base se restauró y se comprobó ese mismo
 > día, y el gasto medido del mes fue de 0 € de aplicación más 0,06 € puntuales
-> atribuidos a la verificación de la copia. Crear recursos exige autorización explícita
-> del propietario.
+> atribuidos a la verificación de la copia. Crear o cambiar recursos exige
+> autorización explícita del propietario; la web se publica sola al fusionar en
+> `main`.
 >
 > **Evidencia:** el despliegue, la restauración de la copia automática y el gasto
 > medido están en [`docs/plan.md`](../docs/plan.md).
@@ -39,16 +40,13 @@ coincide con esta plantilla.
 ## Publicación de la web
 
 El recurso `web` y su origen en `Cors__AllowedOrigins__0` ya están en
-`main.bicep`. El workflow `SWA` publica en cada push a `main`, previa aprobación
-del entorno `swa`, con `scripts/preparar-swa.py` y el secreto
+`main.bicep`. El workflow `SWA` publica de forma automática en cada fusión a
+`main`, con `scripts/preparar-swa.py` y el secreto
 `AZURE_STATIC_WEB_APPS_API_TOKEN`. El origen de la API sale de `inputs.api_url`
-en el disparo manual o de la variable `SWA_API_URL` en el push. El entorno exige
-la aprobación del propietario —la única cuenta, que puede aprobar su propio
-despliegue—, no admite que el administrador la omita y solo acepta despliegues
-desde la rama `main`; la política está puesta y se ejercitó el 30 de noviembre
-de 2026, con el propietario aprobando el despliegue de este mismo cambio
-([run 46409776663](https://github.com/lanuzalorenzo/comicteca/actions/runs/46409776663)). Lleva
-las variables `AUTENTICACION_AUTHORITY`,
+en el disparo manual o de la variable `SWA_API_URL` en el push. El entorno solo
+acepta despliegues desde la rama `main`; la barrera es el ruleset de `main`, no
+una aprobación por despliegue. Lleva las
+variables `AUTENTICACION_AUTHORITY`,
 `AUTENTICACION_CLIENT_ID` y `AUTENTICACION_API_SCOPE`; las dos URI de retorno del
 host están en el registro `Comicteca Web`.
 
@@ -57,7 +55,9 @@ host están en el registro `Comicteca Web`.
 `scripts/comprobar-swa.sh` mide 19 comprobaciones, 0 fallos, sobre la dirección
 publicada. La API responde en `https://ca-comicteca-dev-eus2-ynl2xg.delightfulriver-5251b26a.eastus2.azurecontainerapps.io`
 y la base tiene la colección del propietario migrada (recuento no publicado). Bitácoras
-`2026-11-28-swa-recurso-y-entorno.md` y `2026-11-30-proteccion-swa.md`.
+[`2026-11-28-swa-recurso-y-entorno.md`](../bitacora/2026-11-28-swa-recurso-y-entorno.md),
+[`2026-11-30-proteccion-swa.md`](../bitacora/2026-11-30-proteccion-swa.md) y
+[`2026-11-30-despliegue-automatico.md`](../bitacora/2026-11-30-despliegue-automatico.md).
 
 Regiones, por las restricciones de la suscripción: la web y el cómputo en
 `eastus2`; el servidor SQL y la base en `centralus`; las identidades en
