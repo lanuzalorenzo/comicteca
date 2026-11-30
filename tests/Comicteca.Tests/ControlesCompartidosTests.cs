@@ -104,6 +104,9 @@ public sealed class ProblemDetailsTests
     {
         public Task<IReadOnlyList<SerieDto>> ListarAsync(CancellationToken cancellationToken = default) =>
             Task.FromException<IReadOnlyList<SerieDto>>(new InvalidOperationException("Fallo de prueba."));
+
+        public Task<SerieDto?> ObtenerAsync(Guid id, CancellationToken cancellationToken = default) =>
+            Task.FromException<SerieDto?>(new InvalidOperationException("Fallo de prueba."));
     }
 }
 

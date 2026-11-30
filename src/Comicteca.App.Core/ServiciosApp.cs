@@ -95,7 +95,19 @@ public static class ServiciosApp
             MaxDelay = TimeSpan.FromSeconds(3),
             BackoffType = DelayBackoffType.Exponential,
             UseJitter = true,
-            ShouldHandle = argumentos => ValueTask.FromResult(SePuedeReintentar(argumentos.Outcome)),
+            ShouldHandle = argumentos =>
+            {
+                // Un POST no se reintenta nunca: la respuesta puede perderse
+                // después de crear la serie y el reintento daría un 409 o,
+                // peor, un duplicado lógico. Se mira antes que la excepción
+                // porque un fallo de red también llega sin respuesta.
+                if (argumentos.Context.GetRequestMessage()?.Method == HttpMethod.Post)
+                {
+                    return ValueTask.FromResult(false);
+                }
+
+                return ValueTask.FromResult(SePuedeReintentar(argumentos.Outcome));
+            },
         });
 
         pipeline.AddCircuitBreaker(new HttpCircuitBreakerStrategyOptions

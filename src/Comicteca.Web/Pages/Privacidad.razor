@@ -1,0 +1,60 @@
+@page "/privacidad"
+@using Comicteca.Client
+
+<PageTitle>Privacidad — Comicteca</PageTitle>
+
+<a class="volver" href="/">← Colección</a>
+
+<header class="detalle-cabecera">
+    <h1>Privacidad</h1>
+    <p class="editorial">Qué datos guarda esta aplicación y para qué.</p>
+</header>
+
+<section class="texto-largo" aria-labelledby="datos">
+    <h2 id="datos">Qué se guarda</h2>
+    <p>
+        Comicteca es una aplicación personal del propietario, no un servicio
+        abierto. Guarda la colección de cómics: título de la serie, editorial,
+        número de tomo y edición. No guarda fechas de compra o lectura, datos
+        de pago, contactos ni identificadores de terceros.
+    </p>
+    <p>
+        Cada alta y cada baja deja un registro con la fecha, la operación y el
+        identificador de la cuenta que la hizo. Ese registro existe para poder
+        reconstruir qué cambió y cuándo.
+    </p>
+</section>
+
+<section class="texto-largo" aria-labelledby="sesion">
+    <h2 id="sesion">La sesión</h2>
+    <p>
+        El inicio de sesión lo gestiona Microsoft Entra ID. La aplicación no ve
+        ni guarda la contraseña. Mientras la pestaña está abierta, el navegador
+        conserva el token de acceso en el almacenamiento de la sesión; al
+        cerrar sesión se vacía. El token no se envía a ningún sitio que no sea
+        la API de la propia aplicación.
+    </p>
+    <p>
+        Solo la cuenta autorizada puede entrar. Cualquier otra cuenta recibe un
+        rechazo, aunque haya iniciado sesión correctamente en Microsoft.
+    </p>
+</section>
+
+<section class="texto-largo" aria-labelledby="terceros">
+    <h2 id="terceros">Terceros y seguimiento</h2>
+    <p>
+        No hay analítica, publicidad, píxeles de seguimiento ni scripts de
+        terceros. La única conexión externa es la de Microsoft para iniciar
+        sesión. La colección vive en una base de datos de Azure del
+        propietario; no se comparte ni se publica.
+    </p>
+</section>
+
+<section class="texto-largo" aria-labelledby="contacto">
+    <h2 id="contacto">Contacto</h2>
+    <p>
+        Para avisar de un problema de seguridad, usa el aviso de seguridad del
+        repositorio público del proyecto. No incluyas datos de la colección en
+        el aviso.
+    </p>
+</section>

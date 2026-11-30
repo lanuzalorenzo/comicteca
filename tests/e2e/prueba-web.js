@@ -284,6 +284,8 @@ async function leerAlmacenamiento(pagina) {
       .find((token) => audienciaDelToken(token) === emisor.audience);
     check(Boolean(tokenDeApi),
       'con sesión MSAL deja el token de la API en el almacenamiento del navegador');
+    check(!almacenConSesion.local.includes(tokenDeApi),
+      'el token de la API no queda en localStorage: vive en la sesión de la pestaña');
     console.log(`observado - el token de la API vive en ${
       almacenConSesion.local.includes(tokenDeApi) ? 'localStorage' : 'sessionStorage'}`);
     const conToken = await fetch(`${API}/api/series`, {

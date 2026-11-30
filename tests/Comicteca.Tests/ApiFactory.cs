@@ -18,6 +18,8 @@ public class ApiFactory : WebApplicationFactory<Program>
     public const string Audience = "api://comicteca";
     public const string CuentaPermitida = "11111111-1111-1111-1111-111111111111";
     public const string OtraCuenta = "22222222-2222-2222-2222-222222222222";
+    public const string ClientePermitido = "33333333-3333-3333-3333-333333333333";
+    public const string OtroCliente = "44444444-4444-4444-4444-444444444444";
 
     private readonly string _baseDatos = Path.Combine(Path.GetTempPath(), $"comicteca-{Guid.NewGuid():N}.db");
     private readonly string _csv = Path.Combine(Path.GetTempPath(), $"comicteca-{Guid.NewGuid():N}.csv");
@@ -31,6 +33,7 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Autenticacion:Authority", Authority);
         builder.UseSetting("Autenticacion:Audience", Audience);
         builder.UseSetting("Autenticacion:CuentaPermitida", CuentaPermitida);
+        builder.UseSetting("Autenticacion:ClientePermitido", ClientePermitido);
         // Las migraciones ya no pasan por el contexto del servicio: van por su
         // propia cadena, así que el arnés fija la cadena y no sustituye el
         // registro de EF. Así el camino de las pruebas es el de producción.
@@ -88,14 +91,21 @@ public class ApiFactory : WebApplicationFactory<Program>
         string cuenta,
         string? emisor = null,
         string? audiencia = null,
+        string? cliente = ClientePermitido,
         DateTime? desde = null,
         DateTime? caduca = null,
         RSA? firmante = null)
     {
+        var claims = new List<Claim> { new("oid", cuenta) };
+        if (cliente is not null)
+        {
+            claims.Add(new Claim("azp", cliente));
+        }
+
         var token = new JwtSecurityToken(
             issuer: emisor ?? Authority,
             audience: audiencia ?? Audience,
-            claims: [new Claim("oid", cuenta)],
+            claims: claims,
             notBefore: desde ?? DateTime.UtcNow.AddMinutes(-1),
             expires: caduca ?? DateTime.UtcNow.AddMinutes(5),
             signingCredentials: new SigningCredentials(

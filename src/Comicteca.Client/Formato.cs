@@ -108,4 +108,7 @@ public static class Formato
 
     /// <summary>Lista con la serialización de origen compartida.</summary>
     public static JsonTypeInfo<List<SerieDto>> ListaDeSeries => ContextoJson.Default.ListSerieDto;
+
+    /// <summary>Una serie con la serialización de origen compartida.</summary>
+    public static JsonTypeInfo<SerieDto> SerieUnica => ContextoJson.Default.SerieDto;
 }

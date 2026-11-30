@@ -21,6 +21,20 @@ public sealed class ClienteApi(HttpClient http)
         return await respuesta.Content.ReadFromJsonAsync(ContextoJson.Default.ListSerieDto, ct) ?? [];
     }
 
+    /// <summary>Una serie por identificador; <c>null</c> si ya no existe.</summary>
+    public async Task<SerieDto?> ObtenerSerieAsync(Guid id, CancellationToken ct = default)
+    {
+        try
+        {
+            using var respuesta = await EnviarAsync(HttpMethod.Get, ApiRutas.Serie(id), null, ct);
+            return await respuesta.Content.ReadFromJsonAsync(ContextoJson.Default.SerieDto, ct);
+        }
+        catch (ErrorApiException ex) when (ex.Estado == 404)
+        {
+            return null;
+        }
+    }
+
     public async Task<Guid> CrearSerieAsync(string titulo, string editorial, CancellationToken ct = default)
     {
         using var contenido = JsonContent.Create(

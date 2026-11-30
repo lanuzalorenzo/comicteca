@@ -9,6 +9,7 @@
     <Project Path="src/Comicteca.Web/Comicteca.Web.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Comicteca.Client.Tests/Comicteca.Client.Tests.csproj" />
     <Project Path="tests/Comicteca.Tests/Comicteca.Tests.csproj" />
   </Folder>
 </Solution>

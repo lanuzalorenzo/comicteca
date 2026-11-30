@@ -14,6 +14,9 @@ public static class Autenticacion
     /// <summary>Claim de Entra ID que identifica la cuenta (object id).</summary>
     public const string ClaimCuenta = "oid";
 
+    /// <summary>Claim de Entra ID con la aplicación que pidió el token (authorized party).</summary>
+    public const string ClaimCliente = "azp";
+
     /// <summary>
     /// Registra JWT con firma, emisor, audiencia y vigencia, y una política por
     /// defecto que exige la cuenta permitida. Lanza si falta algún valor: un
@@ -26,6 +29,7 @@ public static class Autenticacion
         var authority = configuracion["Autenticacion:Authority"];
         var audience = configuracion["Autenticacion:Audience"];
         var cuenta = configuracion["Autenticacion:CuentaPermitida"];
+        var cliente = configuracion["Autenticacion:ClientePermitido"];
 
         if (string.IsNullOrWhiteSpace(authority)
             || string.IsNullOrWhiteSpace(audience)
@@ -48,10 +52,19 @@ public static class Autenticacion
             JwtBearerDefaults.AuthenticationScheme,
             opciones => opciones.MapInboundClaims = false);
 
-        servicios.AddAuthorizationBuilder()
-            .SetFallbackPolicy(new AuthorizationPolicyBuilder()
-                .RequireAuthenticatedUser()
-                .RequireClaim(ClaimCuenta, cuenta)
-                .Build());
+        var politica = new AuthorizationPolicyBuilder()
+            .RequireAuthenticatedUser()
+            .RequireClaim(ClaimCuenta, cuenta);
+
+        // Opcional: si se fija el cliente, un token emitido a otra aplicación
+        // del mismo tenant no sirve aunque lleve el oid permitido. Sin el
+        // valor la puerta sigue cerrada por la cuenta; se deja opcional para
+        // no romper un despliegue que aún no lo tenga configurado.
+        if (!string.IsNullOrWhiteSpace(cliente))
+        {
+            politica.RequireClaim(ClaimCliente, cliente);
+        }
+
+        servicios.AddAuthorizationBuilder().SetFallbackPolicy(politica.Build());
     }
 }
