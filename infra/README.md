@@ -8,6 +8,9 @@
 > día, y el gasto medido del mes fue de 0 € de aplicación más 0,06 € puntuales
 > atribuidos a la verificación de la copia. Crear recursos exige autorización explícita
 > del propietario.
+>
+> **Evidencia:** el despliegue, la restauración de la copia automática y el gasto
+> medido están en [`docs/plan.md`](../docs/plan.md).
 
 Plantillas Bicep de la fase 2.
 
