@@ -42,6 +42,21 @@ jobs:
         with:
           solution: Comicteca.slnx
 
+      # El umbral del contrato compartido se mide aparte: la acción shared
+      # publica el resultado de la suite, no la cobertura de una biblioteca.
+      - name: Cobertura del contrato compartido
+        run: >
+          dotnet test tests/Comicteca.Client.Tests/Comicteca.Client.Tests.csproj
+          -c Release --no-restore
+          /p:CollectCoverage=true
+          /p:CoverletOutputFormat=cobertura
+          /p:Include="[Comicteca.Client]*"
+          /p:Exclude="[Comicteca.Client]Comicteca.Client.ContextoJson"
+          "/p:ExcludeByAttribute=GeneratedCodeAttribute%2CCompilerGeneratedAttribute"
+          /p:Threshold=80
+          /p:ThresholdType=line
+          /p:ThresholdStat=total
+
       # La web publicada no lleva valores en el repositorio: se escriben al
       # publicar (ADR 0007). Se comprueban las cuatro caras, porque un cambio en
       # el .csproj puede dejarlas en verde sin que nadie mire.

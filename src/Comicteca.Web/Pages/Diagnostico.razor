@@ -1,0 +1,99 @@
+@page "/diagnostico"
+@using System.Diagnostics
+@using Comicteca.Client
+@inject IConfiguration Configuracion
+@inject HttpClient Http
+@inject AuthenticationStateProvider Estado
+@inject IAccessTokenProvider Tokens
+
+<PageTitle>Diagnóstico — Comicteca</PageTitle>
+
+<a class="volver" href="/">← Colección</a>
+
+<header class="detalle-cabecera">
+    <h1>Diagnóstico</h1>
+    <p class="editorial">Datos técnicos de esta sesión; no se envían a terceros.</p>
+</header>
+
+<dl class="diagnostico" aria-live="polite">
+    <dt>Versión</dt>
+    <dd>@Version</dd>
+
+    <dt>API</dt>
+    <dd>@(Configuracion["ApiBaseUrl"] ?? "la misma dirección de la web")</dd>
+
+    <dt>Estado de la API</dt>
+    <dd>@_estado</dd>
+
+    <dt>Latencia</dt>
+    <dd>@_latencia</dd>
+
+    <dt>Cuenta</dt>
+    <dd>@_cuenta</dd>
+
+    <dt>Token</dt>
+    <dd>@_token</dd>
+</dl>
+
+<button type="button" class="boton boton-secundario" @onclick="MedirAsync" disabled="@_midiendo">
+    Volver a medir
+</button>
+
+@code {
+    private string _estado = "Midiendo…";
+    private string _latencia = "—";
+    private string _cuenta = "—";
+    private string _token = "—";
+    private bool _midiendo;
+
+    private static string Version =>
+        typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "sin versión";
+
+    protected override async Task OnInitializedAsync() => await MedirAsync();
+
+    private async Task MedirAsync()
+    {
+        _midiendo = true;
+
+        try
+        {
+            var autenticacion = await Estado.GetAuthenticationStateAsync();
+            var autenticado = autenticacion.User.Identity?.IsAuthenticated == true;
+            _cuenta = autenticado
+                ? autenticacion.User.Identity?.Name ?? "con sesión"
+                : "sin sesión";
+
+            if (!autenticado)
+            {
+                _token = "sin token";
+                _estado = "sin sesión";
+                _latencia = "—";
+                return;
+            }
+
+            var resultado = await Tokens.RequestAccessToken();
+            _token = resultado.TryGetToken(out var token)
+                ? $"caduca el {token.Expires.ToLocalTime():yyyy-MM-dd HH:mm} " +
+                  $"(en {Math.Max(0, (token.Expires - DateTimeOffset.UtcNow).TotalMinutes):0} min)"
+                : "sin token disponible";
+
+            var reloj = Stopwatch.StartNew();
+            using var respuesta = await Http.GetAsync(ApiRutas.Salud);
+            reloj.Stop();
+
+            _estado = respuesta.IsSuccessStatusCode
+                ? $"correcto ({(int)respuesta.StatusCode})"
+                : $"error ({(int)respuesta.StatusCode})";
+            _latencia = $"{reloj.ElapsedMilliseconds} ms";
+        }
+        catch (Exception)
+        {
+            _estado = "sin respuesta";
+            _latencia = "—";
+        }
+        finally
+        {
+            _midiendo = false;
+        }
+    }
+}

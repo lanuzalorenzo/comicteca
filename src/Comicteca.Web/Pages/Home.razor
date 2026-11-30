@@ -23,6 +23,7 @@
                 <h1 id="titulo-entrada">Comicteca</h1>
                 <p>Inicia sesión para ver la colección.</p>
                 <button type="button" class="boton boton-entrada" @onclick="AbrirSesion">Iniciar sesión</button>
+                <a class="enlace-secundario" href="privacidad">Qué datos se guardan</a>
             </div>
         </section>
     </NotAuthorized>
@@ -219,7 +220,7 @@
         await CargarAsync();
     }
 
-    private async Task CargarAsync(bool reintentar = true)
+    private async Task CargarAsync()
     {
         Error = null;
 
@@ -227,17 +228,11 @@
         {
             Series = await Http.GetFromJsonAsync(ApiRutas.Series, Formato.ListaDeSeries) ?? [];
         }
-        catch (HttpRequestException excepcion) when (reintentar && (excepcion.StatusCode is null || (int)excepcion.StatusCode.Value >= 500))
+        catch (Exception)
         {
-            // La primera petición tras el inicio de sesión puede adelantarse al
-            // token o a un contenedor frío: un segundo intento lo resuelve.
-            await Task.Delay(500);
-            await CargarAsync(false);
-            return;
-        }
-        catch (Exception excepcion)
-        {
-            Error = $"No se pudo cargar la colección: {excepcion.Message}";
+            // El mensaje de la excepción puede llevar la dirección de la API y
+            // no aporta nada al usuario: se muestra un texto fijo.
+            Error = "No se pudo cargar la colección. Inténtalo de nuevo.";
         }
         finally
         {
@@ -274,9 +269,9 @@
             await CerrarDialogo("dialogo-serie");
             await CargarAsync();
         }
-        catch (Exception excepcion)
+        catch (Exception)
         {
-            ErrorSerie = $"No se pudo añadir la serie: {excepcion.Message}";
+            ErrorSerie = "No se pudo añadir la serie. Inténtalo de nuevo.";
         }
         finally
         {

@@ -482,8 +482,7 @@ public sealed class SerieViewModel : INotifyPropertyChanged
     {
         try
         {
-            var series = await _api.ListarAsync(ct);
-            var serie = series.FirstOrDefault(candidata => candidata.Id == _id);
+            var serie = await _api.ObtenerSerieAsync(_id, ct);
 
             _actual = serie is null ? null : CrearVista(serie);
             NoExiste = serie is null;

@@ -52,6 +52,7 @@ src/Comicteca.App/Android.props
 # Cobertura de las pruebas del núcleo Android
 cobertura/
 tests/Comicteca.App.Tests/TestResults/
+coverage.cobertura.xml
 
 # Plantilla ARM generada por `bicep build`; se compila en local y en el CI
 infra/main.json

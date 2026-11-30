@@ -193,24 +193,28 @@
         await CargarAsync();
     }
 
-    private async Task CargarAsync(bool reintentar = true)
+    private async Task CargarAsync()
     {
         Error = null;
 
         try
         {
-            var series = await Http.GetFromJsonAsync(ApiRutas.Series, Formato.ListaDeSeries) ?? [];
-            Actual = series.FirstOrDefault(serie => serie.Id == Id);
+            using var respuesta = await Http.GetAsync(ApiRutas.Serie(Id));
+
+            if (respuesta.StatusCode == System.Net.HttpStatusCode.NotFound)
+            {
+                Actual = null;
+                return;
+            }
+
+            respuesta.EnsureSuccessStatusCode();
+            Actual = await respuesta.Content.ReadFromJsonAsync(Formato.SerieUnica);
         }
-        catch (HttpRequestException excepcion) when (reintentar && (excepcion.StatusCode is null || (int)excepcion.StatusCode.Value >= 500))
+        catch (Exception)
         {
-            await Task.Delay(500);
-            await CargarAsync(false);
-            return;
-        }
-        catch (Exception excepcion)
-        {
-            Error = $"No se pudo cargar la serie: {excepcion.Message}";
+            // Sin el texto de la excepción: puede llevar la dirección de la API
+            // y no ayuda a quien está mirando la ficha.
+            Error = "No se pudo cargar la serie. Inténtalo de nuevo.";
         }
         finally
         {
@@ -255,9 +259,9 @@
             await CerrarDialogo("dialogo-tomo");
             await CargarAsync();
         }
-        catch (Exception excepcion)
+        catch (Exception)
         {
-            ErrorTomo = $"No se pudo añadir el tomo: {excepcion.Message}";
+            ErrorTomo = "No se pudo añadir el tomo. Inténtalo de nuevo.";
         }
         finally
         {
@@ -297,9 +301,9 @@
             TomoParaBorrar = null;
             await CargarAsync();
         }
-        catch (Exception excepcion)
+        catch (Exception)
         {
-            ErrorAccion = $"No se pudo borrar el tomo: {excepcion.Message}";
+            ErrorAccion = "No se pudo borrar el tomo. Inténtalo de nuevo.";
         }
         finally
         {
@@ -331,9 +335,9 @@
 
             Navegacion.NavigateTo("/");
         }
-        catch (Exception excepcion)
+        catch (Exception)
         {
-            ErrorAccion = $"No se pudo borrar la serie: {excepcion.Message}";
+            ErrorAccion = "No se pudo borrar la serie. Inténtalo de nuevo.";
         }
         finally
         {

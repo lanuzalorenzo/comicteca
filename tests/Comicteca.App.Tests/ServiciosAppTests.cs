@@ -57,4 +57,71 @@ public sealed class ServiciosAppTests
         using var proveedor = servicios.BuildServiceProvider();
         Assert.Same(reloj, proveedor.GetRequiredService<TimeProvider>());
     }
+
+    [Fact]
+    public async Task Un_post_no_se_reintenta_ante_un_fallo_de_red()
+    {
+        var handler = new HandlerContador(fallarPorRed: true);
+        using var proveedor = Construir(handler);
+        var api = proveedor.GetRequiredService<ClienteApi>();
+
+        await Assert.ThrowsAnyAsync<ErrorApiException>(() =>
+            api.CrearSerieAsync("Título", "Editorial"));
+
+        Assert.Equal(1, handler.Llamadas);
+    }
+
+    [Fact]
+    public async Task Una_lectura_se_reintenta_ante_un_5xx()
+    {
+        var handler = new HandlerContador(fallarPorRed: false);
+        using var proveedor = Construir(handler);
+        var api = proveedor.GetRequiredService<ClienteApi>();
+
+        await Assert.ThrowsAnyAsync<Exception>(() => api.ListarAsync());
+
+        // La tubería admite dos reintentos: la petición se intenta tres veces.
+        Assert.Equal(3, handler.Llamadas);
+    }
+
+    private static ServiceProvider Construir(HttpMessageHandler handler)
+    {
+        var servicios = new ServiceCollection();
+        servicios.AddSingleton<IAutenticacion>(new AutenticacionFalsa());
+        servicios.AddSingleton<IAlmacenSeguro>(new AlmacenFalso());
+        servicios.AddSingleton<ServicioSesion>();
+        servicios.AddSingleton<IVersionApp, VersionFalsa>();
+        servicios.AddSingleton<Microsoft.Extensions.Logging.ILogger<InicioViewModel>>(
+            NullLogger<InicioViewModel>.Instance);
+        servicios.AddSingleton<Microsoft.Extensions.Logging.ILogger<DiagnosticoViewModel>>(
+            NullLogger<DiagnosticoViewModel>.Instance);
+
+        servicios.AgregarComicteca(Configuracion());
+        servicios.AddHttpClient<ClienteApi>()
+            .ConfigurePrimaryHttpMessageHandler(() => handler);
+
+        return servicios.BuildServiceProvider();
+    }
+
+    private sealed class HandlerContador(bool fallarPorRed) : HttpMessageHandler
+    {
+        public int Llamadas { get; private set; }
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            Llamadas++;
+
+            if (fallarPorRed)
+            {
+                throw new HttpRequestException("sin red");
+            }
+
+            return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.InternalServerError)
+            {
+                RequestMessage = request,
+            });
+        }
+    }
 }
