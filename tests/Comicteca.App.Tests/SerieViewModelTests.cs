@@ -70,9 +70,10 @@ public sealed class SerieViewModelTests
             BaseAddress = new Uri("https://api.example.test/"),
         });
 
-        var vm = new SerieViewModel(cliente, sesion, NullLogger<SerieViewModel>.Instance);
+        var vm = new SerieViewModel(cliente, new SesionPagina(sesion), NullLogger<SerieViewModel>.Instance);
         var interaccion = new InteraccionFalsa();
         vm.Interaccion = interaccion;
+        vm.Activar();
         return new Contexto(vm, servidor, interaccion, almacen, autenticacion);
     }
 

@@ -26,6 +26,11 @@ public sealed class SesionPagina : INotifyPropertyChanged
         _registro = registro ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<SesionPagina>.Instance;
 
         AlternarSesionCommand = new ComandoAsync(AlternarSesionAsync, () => !Operando);
+
+        // La pantalla puede crearse después de restaurar la sesión (el
+        // diagnóstico se abre desde el listado), así que arranca en sintonía
+        // con lo que el servicio ya sabe.
+        Actualizar();
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -49,6 +54,9 @@ public sealed class SesionPagina : INotifyPropertyChanged
     }
 
     public bool SinSesion => !HaySesion;
+
+    /// <summary>Caducidad del token en vigor; el diagnóstico la muestra.</summary>
+    public DateTimeOffset? CaducidadToken => _sesion.CaducidadToken;
 
     public bool Operando
     {
@@ -190,7 +198,31 @@ public sealed class SesionPagina : INotifyPropertyChanged
         await NotificarAsync();
     }
 
-    private Task NotificarAsync() => SesionCambiada?.Invoke(HaySesion) ?? Task.CompletedTask;
+    /// <summary>
+    /// Avisa a todas las pantallas suscritas y espera a cada una: con una sola
+    /// instancia compartida, quedarse con la última dejaba las demás a medias.
+    /// </summary>
+    private async Task NotificarAsync()
+    {
+        if (SesionCambiada is null)
+        {
+            return;
+        }
+
+        foreach (var manejador in SesionCambiada.GetInvocationList())
+        {
+            try
+            {
+                await ((Func<bool, Task>)manejador)(HaySesion);
+            }
+            catch (Exception ex)
+            {
+                // Una pantalla que falla al navegar no puede dejar la sesión
+                // a medias para las demás.
+                RegistroEventos.AvisoSesionFallido(_registro, ex.GetType().Name);
+            }
+        }
+    }
 
     private void Actualizar()
     {

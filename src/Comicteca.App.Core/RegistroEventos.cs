@@ -39,6 +39,9 @@ internal static partial class RegistroEventos
     [LoggerMessage(EventId = 110, Level = LogLevel.Warning, Message = "No se pudo cerrar sesión: {Tipo}")]
     public static partial void CierreSesionFallido(ILogger registro, string tipo);
 
+    [LoggerMessage(EventId = 111, Level = LogLevel.Warning, Message = "Una pantalla no respondió al cambio de sesión: {Tipo}")]
+    public static partial void AvisoSesionFallido(ILogger registro, string tipo);
+
     [LoggerMessage(EventId = 108, Level = LogLevel.Warning, Message = "No se pudo comprobar la salud: {Tipo}")]
     public static partial void SaludFallida(ILogger registro, string tipo);
 
