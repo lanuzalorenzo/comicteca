@@ -149,7 +149,7 @@ La primera vez, el cliente abre el navegador del sistema para entrar con Entra I
 
 El emulador sirve para comprobar la instalación, el arranque, el listado, el detalle y los estados de error sin depender de un móvil. No sustituye la prueba en el móvil real.
 
-**Estado de esta sesión (2026-11-28):** ejecutado. El SDK se instaló en `$HOME/Android` con `cmdline-tools`, `platform-tools`, `emulator` y la imagen `system-images;android-35;google_apis;x86_64`. El AVD `comicteca` (Pixel 6, Android 15) arrancó con KVM en unos 20 s, el APK firmado de la release privada se instaló con `adb install -r` y la app abrió en la pantalla de acceso. `adb shell dumpsys window` muestra `FLAG_SECURE` en la ventana de Comicteca, así que una captura sale en negro por diseño; el contenido se comprobó con `uiautomator dump`. Falta entrar con la cuenta real, que necesita las credenciales del propietario.
+**Sesión del 2026-11-28:** ejecutado. El SDK se instaló en `$HOME/Android` con `cmdline-tools`, `platform-tools`, `emulator` y la imagen `system-images;android-35;google_apis;x86_64`. El AVD `comicteca` (Pixel 6, Android 15) arrancó con KVM en unos 20 s, el APK firmado de la release privada se instaló con `adb install -r` y la app abrió en la pantalla de acceso. `adb shell dumpsys window` muestra `FLAG_SECURE` en la ventana de Comicteca, así que una captura sale en negro por diseño; el contenido se comprobó con `uiautomator dump`. Falta entrar con la cuenta real, que necesita las credenciales del propietario.
 
 ### Requisito: KVM
 
