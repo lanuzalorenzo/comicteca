@@ -245,20 +245,51 @@ scripts/comicteca-restaura ~/copias/comicteca/comicteca-2026-11-18.db
 
 - **Qué comprueba.** `PRAGMA integrity_check` en `ok` y el recuento de series y tomos de la copia antes de restaurar; después, la pila vuelve a arrancar. Sin terminal hace falta `--si`, y el script se niega si el volumen no tiene ya una base que reemplazar.
 - **Qué no prueba.** Que la copia se haya tomado hoy ni que exista una copia programada: se lanza a mano y para la pila. En Azure la copia la pone la plataforma y se comprobó el 29 de noviembre de 2026 restaurándola a un punto en el tiempo y contando las mismas filas.
-- **En Azure.** Se restaura a un punto en el tiempo en una base nueva del mismo servidor, se cuenta lo mismo que en la base viva y se borra:
+- **En Azure.** Se restaura a un punto en el tiempo en una base nueva del mismo servidor, se cuenta lo mismo que en la base viva y se borran la base y la regla de cortafuegos que abrió la consulta:
 
   ```bash
+  # Guarda el bloque en un script y ejecútalo con `bash`: la limpieza cubre
+  # también una interrupción con Ctrl-C. Ajusta --time a la ventana de siete días.
+  limpiar() {
+    az sql server firewall-rule delete --resource-group rg-comicteca-dev \
+      --server sql-comicteca-dev-cus-ynl2xg --name consulta-local >/dev/null 2>&1
+    az sql db delete --resource-group rg-comicteca-dev \
+      --server sql-comicteca-dev-cus-ynl2xg \
+      --name sqldb-comicteca-restaurada --yes >/dev/null 2>&1
+  }
+  trap limpiar EXIT
+  trap 'trap - EXIT; limpiar; exit 130' INT TERM
+
+  # 1. Validar la IP antes de tocar nada.
+  IP=$(curl -4 -fsS https://ifconfig.me)
+  [[ "$IP" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]] || { echo "IPv4 no válida: $IP"; exit 1; }
+
+  # 2. Restaurar la base viva y abrir la IP de este equipo solo mientras dura la consulta.
   az sql db restore --resource-group rg-comicteca-dev \
     --server sql-comicteca-dev-cus-ynl2xg \
     --name sqldb-comicteca-dev-cus-ynl2xg \
     --dest-name sqldb-comicteca-restaurada \
     --time 2026-11-29T20:00:00Z
-  az sql db delete --resource-group rg-comicteca-dev \
+  az sql server firewall-rule create --resource-group rg-comicteca-dev \
+    --server sql-comicteca-dev-cus-ynl2xg --name consulta-local \
+    --start-ip-address "$IP" --end-ip-address "$IP"
+
+  # 3. Contar series, tomos y auditoría con Microsoft.Data.SqlClient y el token
+  #    de Entra ID de `az account get-access-token`. Después, pulsa Intro.
+  read -r -p 'Consulta hecha; pulsa Intro para limpiar: '
+
+  # 4. La limpieza borra la regla y la base; se desarma y se comprueba el final.
+  limpiar
+  trap - EXIT INT TERM
+  az sql db show --resource-group rg-comicteca-dev \
     --server sql-comicteca-dev-cus-ynl2xg \
-    --name sqldb-comicteca-restaurada --yes
+    --name sqldb-comicteca-restaurada >/dev/null 2>&1 \
+    && echo 'AVISO: la base restaurada sigue ahí'
+  az sql server firewall-rule list --resource-group rg-comicteca-dev \
+    --server sql-comicteca-dev-cus-ynl2xg -o table   # solo AllowAzureServices
   ```
 
-  La consulta necesita un cliente que autentique con Entra ID y una regla de cortafuegos que admita la IP desde la que se conecta; no hay contraseñas que usar.
+  La consulta necesita un cliente que autentique con Entra ID; no hay contraseñas que usar. El servidor solo tiene una regla de servidor, `AllowAzureServices` (`0.0.0.0`), que no cubre un equipo de fuera de Azure; por eso la consulta abre su IP y la cierra al terminar.
 - La prueba automática del viaje completo, sin Docker, es `CopiaSqliteTests`: copia una base temporal con la API de respaldo de SQLite, la restaura en un archivo nuevo y la lee con el mismo `DbContext`.
 
 ## 5. Publicar la web
