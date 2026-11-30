@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Comicteca.Api;
 using Comicteca.Application;
 
 namespace Comicteca.Tests;
@@ -17,6 +18,13 @@ public sealed class EscrituraApiTests(ApiFactory factory) : IClassFixture<ApiFac
             new { titulo = "Serie Nueva", editorial = "Editorial Z" });
 
         Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
+
+        var creada = await respuesta.Content.ReadFromJsonAsync<RespuestaCreada>();
+        Assert.NotNull(creada);
+        Assert.Equal($"/api/series/{creada.Id}", respuesta.Headers.Location?.OriginalString);
+
+        var serie = await cliente.GetFromJsonAsync<SerieDto>($"/api/series/{creada.Id}");
+        Assert.Equal("Serie Nueva", serie?.Titulo);
 
         var series = await cliente.GetFromJsonAsync<List<SerieDto>>("/api/series");
         Assert.Contains(series!, serie => serie.Titulo == "Serie Nueva");

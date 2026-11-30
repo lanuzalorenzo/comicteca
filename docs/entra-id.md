@@ -93,6 +93,13 @@ llevar valores del directorio.
 | `Autenticacion__Authority` | `https://login.microsoftonline.com/<tenant-id>/v2.0` |
 | `Autenticacion__Audience` | client ID de Comicteca API (`<client-id-de-la-api>`) |
 | `Autenticacion__CuentaPermitida` | `oid` de la cuenta permitida |
+| `Autenticacion__ClientePermitido` | client ID de **Comicteca Web**, opcional pero recomendado: solo acepta tokens pedidos por esa aplicación |
+
+`ClientePermitido` compara la claim `azp` (authorized party) del token con el
+client ID de la web. Sin él, cualquier otra aplicación del mismo tenant a la que
+se le conceda el scope podría pedir un token válido para la API; la cuenta
+sigue limitada por `oid`, pero la superficie es mayor. Es opcional para no
+romper un despliegue anterior; con el registro de la web ya creado, se fija.
 
 **Web** (`src/Comicteca.Web/wwwroot/appsettings.Development.json`, ignorado
 por Git; WebAssembly no lee variables de entorno):
@@ -153,6 +160,7 @@ alta y baja desde la web publicada con la cuenta permitida.
 | `invalid_scope` al entrar | El scope no está en *Expose an API* o falta el consentimiento |
 | La ventana de Entra no vuelve, `AADSTS50011` | URI de redirección distinta de `http://localhost:5077/authentication/login-callback` |
 | 403 con otra cuenta | `CuentaPermitida` mal copiada |
+| 403 con la cuenta permitida | `ClientePermitido` no coincide con el `azp` del token, o la web pide el token con otro registro |
 | La sesión no se renueva sola | La CSP no admite `https://login.microsoftonline.com` en `connect-src` o `frame-src`, o no deja el iframe propio: `frame-ancestors 'self'` y `X-Frame-Options: SAMEORIGIN` |
 
 ## 7. Lo que este documento no cubre
@@ -250,13 +258,16 @@ iniciada, F12 → Network → la petición a `series` → *Request Headers* →
 segundo es el contenido y se decodifica en local, sin enviarlo a ningún servicio:
 
 ```bash
-echo '<segundo-segmento>' | tr '_-' '/+' | base64 -d 2>/dev/null | jq '{aud, scp, ver, oid}'
+echo '<segundo-segmento>' | tr '_-' '/+' | base64 -d 2>/dev/null | jq '{aud, scp, ver, oid, azp}'
 ```
 
 `aud` tiene que ser el **client ID** de la API, no su Application ID URI, y `scp` el
 scope `acceso`. Con la URI en `Audience`, la API responde 401 con
 `IDX10214: Audience validation failed` aunque el token sea válido y del scope
-correcto. El token es una credencial: no se copia a un chat ni a una web de terceros.
+correcto. `azp` tiene que ser el client ID de **Comicteca Web**: si la API lleva
+`Autenticacion__ClientePermitido`, un token pedido por otra aplicación del
+tenant se rechaza con 403. El token es una credencial: no se copia a un chat ni
+a una web de terceros.
 
 Las salidas de estos comandos llevan `appId`, URI de redirección y `oid`: son
 identificadores del directorio y no se versionan. Se guardan recortadas fuera del
@@ -272,7 +283,8 @@ docker volume rm azcli
 `az logout` cierra la sesión y limpia la caché de tokens; el volumen se borra igual
 que el de cualquier otro contenedor desechable.
 
-Comprobado así el 12 de noviembre de 2026: la API con `api://comicteca-api`, la
-versión en `2` y el scope `acceso` con su `id`; la web con las dos URI de SPA y
+Comprobado así el 12 de noviembre de 2026: la API registrada con la URI
+`api://comicteca-api`, la versión en `2` y el scope `acceso` con su `id`, y
+configurada con el **client ID** como audiencia; la web con las dos URI de SPA y
 consentimiento `AllPrincipals`; y el `aud` del token emitido igual al client ID de la
 API, que es la razón de la tabla del apartado 4.

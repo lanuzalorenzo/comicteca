@@ -83,6 +83,26 @@ public sealed class AutenticacionTests(ApiFactory factory) : IClassFixture<ApiFa
     }
 
     [Fact]
+    public async Task Un_token_sin_azp_devuelve_403()
+    {
+        var token = factory.Token(ApiFactory.CuentaPermitida, cliente: null);
+
+        var respuesta = await factory.ConTokenPersonalizado(token).GetAsync("/api/series");
+
+        Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
+    }
+
+    [Fact]
+    public async Task Un_token_de_otro_cliente_devuelve_403()
+    {
+        var token = factory.Token(ApiFactory.CuentaPermitida, cliente: ApiFactory.OtroCliente);
+
+        var respuesta = await factory.ConTokenPersonalizado(token).GetAsync("/api/series");
+
+        Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
+    }
+
+    [Fact]
     public async Task Un_token_caducado_devuelve_401()
     {
         var token = factory.Token(
@@ -129,6 +149,19 @@ public sealed class AutenticacionTests(ApiFactory factory) : IClassFixture<ApiFa
             AutenticacionCon(new Dictionary<string, string?>()));
 
         Assert.Contains("Faltan", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void El_cliente_permitido_es_opcional()
+    {
+        // Sin ClientePermitido la API sigue cerrada por la cuenta: la
+        // comprobación de azp se añade cuando el registro ya la tiene.
+        AutenticacionCon(new Dictionary<string, string?>
+        {
+            ["Autenticacion:Authority"] = ApiFactory.Authority,
+            ["Autenticacion:Audience"] = ApiFactory.Audience,
+            ["Autenticacion:CuentaPermitida"] = ApiFactory.CuentaPermitida
+        });
     }
 
     private static void AutenticacionCon(IDictionary<string, string?> valores)

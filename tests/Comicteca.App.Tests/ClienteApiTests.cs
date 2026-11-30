@@ -34,6 +34,32 @@ public sealed class ClienteApiTests
     }
 
     [Fact]
+    public async Task Lee_una_serie_por_identificador()
+    {
+        var id = Guid.NewGuid();
+        var servidor = ServidorFalso.ConRespuesta(
+            HttpStatusCode.OK,
+            $$"""
+            { "id": "{{id}}", "titulo": "Serie", "editorial": "Editorial", "numeros": [1], "tomos": [] }
+            """);
+
+        var serie = await Api(servidor).ObtenerSerieAsync(id);
+
+        Assert.Equal(id, serie?.Id);
+        Assert.Equal($"/api/series/{id}", Assert.Single(servidor.Peticiones).Ruta);
+    }
+
+    [Fact]
+    public async Task Una_serie_que_ya_no_existe_devuelve_null()
+    {
+        var servidor = ServidorFalso.ConRespuesta(HttpStatusCode.NotFound, "{}");
+
+        var serie = await Api(servidor).ObtenerSerieAsync(Guid.NewGuid());
+
+        Assert.Null(serie);
+    }
+
+    [Fact]
     public async Task Un_401_es_sesion_caducada()
     {
         var servidor = ServidorFalso.ConRespuesta(HttpStatusCode.Unauthorized, "{}");

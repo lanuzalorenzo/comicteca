@@ -1,3 +1,4 @@
+using Comicteca.Client;
 using Comicteca.Web;
 using Microsoft.AspNetCore.Components.Web;
 using Microsoft.AspNetCore.Components.WebAssembly.Hosting;
@@ -22,11 +23,16 @@ else
     builder.Services.AgregarSesionDeEntra(builder.Configuration);
 
     var apiBase = builder.Configuration["ApiBaseUrl"] ?? builder.HostEnvironment.BaseAddress;
+    builder.Services.AddScoped<ReintentoDeLectura>();
     builder.Services.AddScoped(servicios =>
     {
+        // La cadena es portador → reintento → navegador: el token se pone una
+        // vez y el reintento repite la misma petición ya firmada.
+        var reintento = servicios.GetRequiredService<ReintentoDeLectura>();
+        reintento.InnerHandler = new HttpClientHandler();
+
         var portador = servicios.GetRequiredService<PortadorDeToken>();
-        // Sin esto el delegado no tiene a quién entregar la petición.
-        portador.InnerHandler = new HttpClientHandler();
+        portador.InnerHandler = reintento;
 
         return new HttpClient(portador) { BaseAddress = new Uri(apiBase) };
     });

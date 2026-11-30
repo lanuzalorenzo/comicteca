@@ -19,6 +19,8 @@
                 <div class="cuenta-menu">
                     <p class="cuenta-menu-etiqueta">Sesión iniciada como</p>
                     <p class="cuenta-menu-nombre">@context.User.Identity?.Name</p>
+                    <a class="cuenta-menu-enlace" href="diagnostico">Diagnóstico</a>
+                    <a class="cuenta-menu-enlace" href="privacidad">Privacidad</a>
                     <button type="button" class="cuenta-menu-salir" @onclick="CerrarSesion">Cerrar sesión</button>
                 </div>
             </details>

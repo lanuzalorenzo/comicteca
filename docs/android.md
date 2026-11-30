@@ -254,7 +254,7 @@ dotnet test tests/Comicteca.App.Tests/Comicteca.App.Tests.csproj -c Release \
   /p:Threshold=70 /p:ThresholdType=line /p:ThresholdStat=total
 ```
 
-Cubre 126 pruebas: validación y formato compartidos, DTOs, filtro y paginación, ViewModels de listado y detalle (entrar, salir, cargar, error, reintento, alta de serie y de tomo, bajas con y sin confirmación), sesión, almacén, redacción del registro, configuración ausente y el cliente HTTP contra un servidor falso: 200, 401, 403, 409, 429, 500, timeout, cancelación y fallo de red. La cobertura se queda como artefacto del workflow; el umbral es 70 % de línea en Core y el 28 de noviembre de 2026 se midió 72,5 %.
+Cubre 133 pruebas: validación y formato compartidos, DTOs, filtro y paginación, ViewModels de listado y detalle (entrar, salir, cargar, error, reintento, alta de serie y de tomo, bajas con y sin confirmación), sesión, almacén, redacción del registro, configuración ausente, el cliente HTTP contra un servidor falso —200, 401, 403, 409, 429, 500, timeout, cancelación y fallo de red— y la resiliencia: un `POST` no se reintenta ante un fallo de red y un `GET` con 5xx se intenta tres veces. La cobertura se queda como artefacto del workflow; el umbral es 70 % de línea en Core y el 28 de noviembre de 2026 se midió 72,5 %.
 
 ## Límites
 
