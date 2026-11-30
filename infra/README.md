@@ -4,7 +4,8 @@
 > `rg-comicteca-dev`: Static Web App, Log Analytics, entorno de Container Apps,
 > API, identidades, servidor SQL con la base gratuita y presupuesto de 1 €. La
 > web está publicada y medida; la sesión real quedó probada el 29 de noviembre
-> de 2026 y falta la factura. Crear recursos exige autorización explícita del
+> de 2026, la copia automática de la base se restauró y se comprobó ese mismo
+> día y falta la factura. Crear recursos exige autorización explícita del
 > propietario.
 
 Plantillas Bicep de la fase 2.
@@ -27,6 +28,9 @@ y dos cadenas: la de la aplicación, con `Authentication=Active Directory Defaul
 y la de las migraciones, con `Authentication=Active Directory Managed Identity` y
 una identidad aparte que recibe el DDL. No hay contraseñas ni claves en los
 parámetros. El servidor tiene la red pública abierta solo a servicios de Azure.
+En Azure hay además una regla de cortafuegos para la IP del propietario que la
+plantilla no declara: es una deriva entre lo desplegado y `infra/` y está
+pendiente de cerrar, declarándola o retirándola.
 
 ## Publicación de la web
 
