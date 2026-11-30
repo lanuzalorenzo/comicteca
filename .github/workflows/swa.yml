@@ -33,7 +33,7 @@ jobs:
         uses: lanuzalorenzo/core/actions/check-platform@v1.9
 
       - name: Configurar .NET
-        uses: actions/setup-dotnet@v4
+        uses: actions/setup-dotnet@v6
         with:
           global-json-file: global.json
 
