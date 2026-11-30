@@ -806,3 +806,64 @@ body {
         transition: none !important;
     }
 }
+
+.cuenta-menu-enlace {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 650;
+    text-decoration: none;
+}
+
+.cuenta-menu-enlace:hover {
+    color: var(--accent-hover);
+    text-decoration: underline;
+}
+
+.diagnostico {
+    display: grid;
+    grid-template-columns: minmax(8rem, max-content) minmax(0, 1fr);
+    gap: 8px 20px;
+    margin: 0 0 24px;
+}
+
+.diagnostico dt {
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+}
+
+.diagnostico dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.texto-largo {
+    max-width: 68ch;
+}
+
+.texto-largo h2 {
+    margin: 2rem 0 .5rem;
+    font-size: 1.1rem;
+}
+
+.texto-largo p {
+    margin: 0 0 1rem;
+}
+
+.enlace-secundario {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+    margin-top: 12px;
+    color: var(--muted);
+    font-size: 13px;
+}
+
+.enlace-secundario:hover {
+    color: var(--accent-hover);
+}

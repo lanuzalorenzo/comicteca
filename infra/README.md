@@ -64,6 +64,35 @@ Regiones, por las restricciones de la suscripción: la web y el cómputo en
 `spaincentral`. `main.bicep` ya no usa una sola `location`: tiene `ubicacionWeb`,
 `ubicacionContenedores` y `ubicacionSql`.
 
+## Revisión de la API
+
+La imagen de la API se publica en `main` con `container-publish.yml` —firma,
+SBOM y atestación—, pero el recurso `api` no cambia de imagen solo: la revisión
+vigente sigue apuntando a la anterior hasta que se actualiza. Con la aplicación
+ya desplegada, el procedimiento es:
+
+```bash
+az containerapp update \
+  --name ca-comicteca-dev-eus2-ynl2xg \
+  --resource-group rg-comicteca-dev \
+  --image ghcr.io/lanuzalorenzo/comicteca-api@sha256:<digest> \
+  --revision-suffix api-$(date -u +%Y%m%d%H%M)
+
+az containerapp revision list \
+  --name ca-comicteca-dev-eus2-ynl2xg \
+  --resource-group rg-comicteca-dev \
+  --query "[].{nombre:name, imagen:properties.template.containers[0].image, activa:properties.active}" \
+  -o table
+
+curl -fsS https://ca-comicteca-dev-eus2-ynl2xg.delightfulriver-5251b26a.eastus2.azurecontainerapps.io/health
+```
+
+Se usa el digest, no la etiqueta, para que la revisión quede atada al artefacto
+firmado. El comando se ejecuta solo con autorización explícita del propietario:
+cambia un recurso de Azure. No se ha ejecutado todavía desde el repositorio, así
+que su estado es **Runbook preparado**, no Validado; la evidencia que lo cerrará
+es una revisión nueva con la imagen firmada y `/health` en `Healthy`.
+
 ## Nombres
 
 Todos los nombres de recurso salen de la función `nombre(tipo, carga, entorno,

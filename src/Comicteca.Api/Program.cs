@@ -89,6 +89,15 @@ app.MapApiHealthChecks().DisableRateLimiting().AllowAnonymous();
 app.MapGet("/api/series", async (ISerieReader lector, CancellationToken cancellationToken) =>
     Results.Ok(await lector.ListarAsync(cancellationToken)));
 
+app.MapGet("/api/series/{id:guid}", async Task<Results<Ok<SerieDto>, NotFound>> (
+    Guid id,
+    ISerieReader lector,
+    CancellationToken cancellationToken) =>
+{
+    var serie = await lector.ObtenerAsync(id, cancellationToken);
+    return serie is null ? TypedResults.NotFound() : TypedResults.Ok(serie);
+});
+
 app.MapPost("/api/series", async Task<Results<Created<RespuestaCreada>, Conflict<RespuestaConflicto>>> (
     PeticionSerie peticion,
     ISerieWriter escritor,
@@ -104,8 +113,7 @@ app.MapPost("/api/series", async Task<Results<Created<RespuestaCreada>, Conflict
         return TypedResults.Conflict(new RespuestaConflicto("Ya existe una serie con ese título y editorial."));
     }
 
-    // No hay lectura por identificador, así que un Location apuntaría a un 404.
-    return TypedResults.Created((string?)null, new RespuestaCreada(id.Value));
+    return TypedResults.Created($"/api/series/{id.Value}", new RespuestaCreada(id.Value));
 })
 .AddEndpointFilter<ValidacionDeArgumentos>()
 .ProducesValidationProblem();

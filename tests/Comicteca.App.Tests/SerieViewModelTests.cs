@@ -18,18 +18,23 @@ public sealed class SerieViewModelTests
         AlmacenFalso Almacen,
         AutenticacionFalsa Autenticacion);
 
+    private static SerieDto SerieDePrueba() => new(
+        SerieId,
+        "Bleach",
+        "Glénat",
+        [1],
+        [new TomoDto(TomoId, 1, "Normal")]);
+
     private static string JsonSerie() => JsonSerializer.Serialize(
         new List<SerieDto>
         {
-            new(
-                SerieId,
-                "Bleach",
-                "Glénat",
-                [1],
-                [new TomoDto(TomoId, 1, "Normal")]),
+            SerieDePrueba(),
             new(Guid.NewGuid(), "Akira", "Norma", [], []),
         },
         ContextoJson.Default.ListSerieDto);
+
+    private static string JsonUnaSerie() =>
+        JsonSerializer.Serialize(SerieDePrueba(), ContextoJson.Default.SerieDto);
 
     private static ServidorFalso ApiPorDefecto() => new((peticion, _) =>
     {
@@ -37,6 +42,9 @@ public sealed class SerieViewModelTests
         HttpResponseMessage respuesta = peticion.Method.Method switch
         {
             "GET" when ruta == "/api/series" => ServidorFalso.Respuesta(HttpStatusCode.OK, JsonSerie()),
+            "GET" when ruta == $"/api/series/{SerieId}" => ServidorFalso.Respuesta(
+                HttpStatusCode.OK,
+                JsonSerializer.Serialize(SerieDePrueba(), ContextoJson.Default.SerieDto)),
             "POST" when ruta.EndsWith("/tomos", StringComparison.Ordinal) => ServidorFalso.Respuesta(
                 HttpStatusCode.Created,
                 $$"""{ "id": "{{Guid.NewGuid()}}" }"""),
@@ -150,7 +158,7 @@ public sealed class SerieViewModelTests
         var contexto = Crear(new ServidorFalso((peticion, _) => Task.FromResult(
             peticion.Method == HttpMethod.Post
                 ? ServidorFalso.Respuesta(HttpStatusCode.NotFound)
-                : ServidorFalso.Respuesta(HttpStatusCode.OK, JsonSerie()))));
+                : ServidorFalso.Respuesta(HttpStatusCode.OK, JsonUnaSerie()))));
         await contexto.Vm.IniciarAsync(SerieId);
 
         await contexto.Vm.AgregarTomoAsync();
@@ -183,7 +191,7 @@ public sealed class SerieViewModelTests
         var contexto = Crear(new ServidorFalso((peticion, _) => Task.FromResult(
             peticion.Method == HttpMethod.Delete
                 ? ServidorFalso.Respuesta(HttpStatusCode.NotFound)
-                : ServidorFalso.Respuesta(HttpStatusCode.OK, JsonSerie()))));
+                : ServidorFalso.Respuesta(HttpStatusCode.OK, JsonUnaSerie()))));
         await contexto.Vm.IniciarAsync(SerieId);
 
         await contexto.Vm.BorrarTomoAsync(contexto.Vm.Tomos[0]);
@@ -223,7 +231,7 @@ public sealed class SerieViewModelTests
         var contexto = Crear(new ServidorFalso((peticion, _) => Task.FromResult(
             peticion.Method == HttpMethod.Delete
                 ? ServidorFalso.Respuesta(HttpStatusCode.NotFound)
-                : ServidorFalso.Respuesta(HttpStatusCode.OK, JsonSerie()))));
+                : ServidorFalso.Respuesta(HttpStatusCode.OK, JsonUnaSerie()))));
         await contexto.Vm.IniciarAsync(SerieId);
 
         await contexto.Vm.BorrarSerieAsync();
@@ -259,7 +267,7 @@ public sealed class SerieViewModelTests
     {
         var contexto = Crear(new ServidorFalso((peticion, _) => peticion.Method == HttpMethod.Post
             ? throw new HttpRequestException("sin red")
-            : Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonSerie()))));
+            : Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonUnaSerie()))));
         await contexto.Vm.IniciarAsync(SerieId);
 
         await contexto.Vm.AgregarTomoAsync();
@@ -284,7 +292,7 @@ public sealed class SerieViewModelTests
     {
         var contexto = Crear(new ServidorFalso((peticion, _) => peticion.Method == HttpMethod.Delete
             ? throw new InvalidOperationException("fallo")
-            : Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonSerie()))));
+            : Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonUnaSerie()))));
         await contexto.Vm.IniciarAsync(SerieId);
 
         await contexto.Vm.BorrarSerieAsync();
