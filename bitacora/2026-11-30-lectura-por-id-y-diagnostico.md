@@ -1,6 +1,6 @@
 # 30 de noviembre de 2026 — Lectura por identificador, cliente autorizado y diagnóstico
 
-Entrada ligada a [`docs/capacidades.md`](../docs/capacidades.md), al [modelo de amenaza](../docs/modelo-de-amenaza.md) y al [procedimiento de pruebas](../docs/pruebas.md). El motivo de cada cambio va en el commit; aquí queda lo que se midió en local.
+Entrada ligada a [`docs/capacidades.md`](../docs/capacidades.md), al [modelo de amenaza](../docs/modelo-de-amenaza.md) y al [procedimiento de pruebas](../docs/pruebas.md). El motivo de cada cambio va en el commit; aquí queda lo que se midió en local y lo que observó el CI.
 
 ## Resultado observado
 
@@ -8,6 +8,7 @@ Entrada ligada a [`docs/capacidades.md`](../docs/capacidades.md), al [modelo de 
 - La API solo comprobaba la cuenta (`oid`). Cualquier otra aplicación del mismo tenant a la que se le concediera el scope podía pedir un token válido. Se añadió `Autenticacion:ClientePermitido`, que compara la claim `azp`; es opcional para no romper un despliegue anterior y recomendado en cuanto el registro de la web está fijado.
 - La web no tenía diagnóstico ni aviso de privacidad accesibles. Se añadieron dos páginas —version, API, estado de `/health`, latencia, cuenta con sesión y caducidad del token, sin leer datos de la colección, y el aviso mínimo— enlazadas desde el menú de la cuenta y la entrada anterior a la sesión. No se toca el pie de la identidad, que va por huellas.
 - Las lecturas idempotentes reintentaban solo en Android. El reintento de un `GET` ante un 5xx o un fallo de red pasa al contrato compartido (`ReintentoDeLectura`) y la web lo encadena tras el portador del token. El núcleo Android conserva además su tubería de Polly: es una diferencia de plataforma anotada.
+- La e2e añade que el token de la API no queda en `localStorage` y vive en la sesión de la pestaña. Lo observó el CI del PR #75 con el emisor de prueba ([run 46440689937](https://github.com/lanuzalorenzo/comicteca/actions/runs/46440689937), `headSha` `0f524a5`, trabajo «Interfaz en navegador (375 px)» en verde); no se ha corrido en esta sesión.
 
 ## Evidencia en local
 
@@ -15,7 +16,6 @@ Entrada ligada a [`docs/capacidades.md`](../docs/capacidades.md), al [modelo de 
 - `dotnet format Comicteca.slnx --verify-no-changes` sin cambios y `gitleaks detect` sin hallazgos.
 - El proyecto nuevo `tests/Comicteca.Client.Tests` cubre formato, filtro, validación, errores de ProblemDetails y el reintento de lectura: **94,8 % de línea** sobre `Comicteca.Client`, sin el contexto de serialización generado. El CI mide el umbral del 80 % en un paso propio.
 - Pruebas nuevas o ampliadas: lectura por identificador con 200 y 404, `Location` en el alta, token sin `azp` y con otro cliente con 403, y el arranque sin el cliente opcional.
-- La e2e añade que el token de la API no queda en `localStorage` y vive en la sesión de la pestaña; esa comprobación la ejecuta el CI, no se ha corrido en esta sesión.
 
 ## Qué queda pendiente
 
