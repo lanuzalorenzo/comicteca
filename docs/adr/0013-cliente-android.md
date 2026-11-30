@@ -1,7 +1,7 @@
 # 0013 — Cliente Android con .NET MAUI y distribución privada
 
 **Fecha:** 28 de noviembre de 2026
-**Estado:** Aceptada (implementada; compilación pendiente del workflow de Android; el cliente está en **Diseño**, no Validado)
+**Estado:** Aceptada (implementada; el APK se compila en el workflow de Android y se instaló en el emulador el 28 de noviembre de 2026; el cliente sigue en **Parcial** hasta el login real y el móvil físico)
 
 ## De qué iba
 
@@ -29,7 +29,7 @@ La web pasó a un listado general con paginación y a una pantalla de detalle se
 
 | Opción | Lo bueno | Por qué no |
 |---|---|---|
-| Cliente dentro de la solución principal | Un solo `dotnet build` | El workload de Android entra en el CI de la web y en cada clon; el cliente aún está en Diseño |
+| Cliente dentro de la solución principal | Un solo `dotnet build` | El workload de Android entra en el CI de la web y en cada clon; el cliente aún está en Parcial |
 | Blazor Hybrid o WebView | Reutilizar la web | No resuelve la sesión nativa ni el almacén cifrado, y añade una capa WebView que no aporta al caso |
 | Un único proyecto MAUI con lógica en code-behind | Menos proyectos | La lógica no se prueba en Linux y el CI solo podría compilar, no cubrir |
 | Artefacto APK en GitHub Actions | Descarga cómoda | En un repositorio público lo descarga cualquiera; el binario no es un artefacto público |
@@ -44,4 +44,4 @@ La web pasó a un listado general con paginación y a una pantalla de detalle se
 - **Gano** controles de seguridad explícitos y comprobables en el manifiesto, la configuración de red y el ciclo de sesión.
 - **Pierdo** la comodidad de descargar el APK desde el run: la firma, la instalación y la prueba en un dispositivo real quedan en manos del propietario.
 - **Pierdo** tamaño y tiempo de compilación: MAUI, MSAL, Serilog y OpenTelemetry suman dependencias y el build Release con AOT es más lento.
-- **Queda pendiente** de validar en un móvil real el login, la instalación, el detalle y la pantalla de diagnóstico. Hasta entonces, el estado del cliente es **Diseño**, no Validado.
+- **Queda pendiente** de validar en un móvil real el login, la instalación, el detalle y la pantalla de diagnóstico. Hasta entonces, el estado del cliente es **Parcial**, no Validado.

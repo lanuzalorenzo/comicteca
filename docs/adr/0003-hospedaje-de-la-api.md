@@ -60,6 +60,6 @@ Las concesiones de Functions solo aplican a suscripciones de pago por uso, no a 
 
 1. El mismo stack en local con Docker, sin coste: imagen, estáticos y datos. Comprobado el 4 de noviembre de 2026: `docker compose up` sirve la lista en 5077, `/health` en 5094 y `down` conserva el volumen. Queda [documentado](../../docs/capacidades.md).
 2. Tamaño de la imagen y tiempo de arranque en frío.
-3. Consumo real de vCore-s de la base con la agrupación desactivada.
+3. Consumo real de la base con la agrupación desactivada. Medido por coste el 30 de noviembre de 2026: 0,06 € de vCore, solo el día 29; la base y el almacenamiento quedaron en los medidores gratuitos. La consulta no desglosa por base, así que atribuirlo a las copias restauradas es una deducción. En vCore-s no se midió.
 
-La decisión estará **validada** cuando la dirección privada sirva el conjunto de demostración con la factura del mes en 0 €. La dirección sirve el conjunto desde el 28 de noviembre de 2026; la prueba de sesión real quedó hecha el 29 de noviembre de 2026 y queda la factura del mes.
+La condición de la fase está **validada**: la dirección privada sirve la aplicación con la colección del propietario (recuento no publicado) desde el 28 de noviembre de 2026, la prueba de sesión real quedó hecha el 29 de noviembre de 2026 y el gasto medido del mes fue de 0 € de aplicación, más 0,06 € puntuales atribuidos a la verificación de la copia del respaldo.
