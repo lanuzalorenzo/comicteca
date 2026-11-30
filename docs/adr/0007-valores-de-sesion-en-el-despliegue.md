@@ -30,8 +30,8 @@ Los tres valores —emisor, identificador de cliente y ámbito— son públicos 
 naturaleza: viajan en la URL de cualquier inicio de sesión y en el navegador de
 quien use la aplicación. No son secretos, pero sí identifican el tenant, así que
 no se versionan. Los secretos de verdad —la cadena de la base, la identidad
-gestionada— no entran aquí: van por su propio camino, en el ensayo de
-`secretos-identidad`.
+gestionada— no entran aquí: van por su propio camino, en el ensayo sin
+contraseñas del [ADR 0010](0010-quien-llama-y-con-que.md).
 
 ## Cómo queda implementado
 
