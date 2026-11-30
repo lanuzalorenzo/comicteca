@@ -18,7 +18,14 @@ public partial class DiagnosticoPage : ContentPage, IInteraccion
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        _vm.Activar();
         await _vm.CargarAsync();
+    }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        _vm.Desactivar();
     }
 
     private async void AlVolver(object? sender, EventArgs e)

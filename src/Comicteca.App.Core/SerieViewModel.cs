@@ -13,6 +13,8 @@ public sealed class SerieViewModel : INotifyPropertyChanged
 {
     private readonly ClienteApi _api;
     private readonly ILogger<SerieViewModel> _registro;
+    private readonly PropertyChangedEventHandler _alCambiarPropiedadSesion;
+    private bool _suscritoASesion;
 
     private Guid _id;
     private bool _iniciado;
@@ -30,15 +32,14 @@ public sealed class SerieViewModel : INotifyPropertyChanged
 
     public SerieViewModel(
         ClienteApi api,
-        ServicioSesion sesion,
+        SesionPagina sesion,
         ILogger<SerieViewModel>? registro = null)
     {
         _api = api;
         _registro = registro ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<SerieViewModel>.Instance;
 
-        Sesion = new SesionPagina(sesion);
-        Sesion.SesionCambiada += AlCambiarSesionAsync;
-        Sesion.PropertyChanged += (_, evento) =>
+        Sesion = sesion;
+        _alCambiarPropiedadSesion = (_, evento) =>
         {
             if (evento.PropertyName is nameof(SesionPagina.HaySesion) or nameof(SesionPagina.NombreCuenta))
             {
@@ -212,6 +213,35 @@ public sealed class SerieViewModel : INotifyPropertyChanged
     public bool PuedeOperar => !Operando && !Cargando;
 
     public bool PuedeGuardarTomo => !GuardandoTomo && !Operando;
+
+    /// <summary>
+    /// Se suscribe al estado de sesión mientras la pantalla se ve: el detalle es
+    /// transitorio y no debe quedar retenido por la sesión compartida.
+    /// </summary>
+    public void Activar()
+    {
+        if (_suscritoASesion)
+        {
+            return;
+        }
+
+        _suscritoASesion = true;
+        Sesion.SesionCambiada += AlCambiarSesionAsync;
+        Sesion.PropertyChanged += _alCambiarPropiedadSesion;
+    }
+
+    /// <summary>Deja de escuchar la sesión: la pantalla ya no se ve.</summary>
+    public void Desactivar()
+    {
+        if (!_suscritoASesion)
+        {
+            return;
+        }
+
+        _suscritoASesion = false;
+        Sesion.SesionCambiada -= AlCambiarSesionAsync;
+        Sesion.PropertyChanged -= _alCambiarPropiedadSesion;
+    }
 
     public async Task IniciarAsync(Guid id, CancellationToken ct = default)
     {
@@ -436,6 +466,13 @@ public sealed class SerieViewModel : INotifyPropertyChanged
         Mensaje = null;
         ErrorAccion = null;
         NotificarActual();
+
+        // Cerrar sesión desde el detalle devuelve al listado: la pantalla ya no
+        // tiene nada que enseñar y sus botones no pueden funcionar sin token.
+        if (Interaccion is not null)
+        {
+            await Interaccion.VolverAsync();
+        }
     }
 
     private void OnPropertyChanged(string? propiedad) =>

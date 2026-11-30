@@ -62,6 +62,10 @@ public static class ServiciosApp
             proveedor.GetRequiredService<IHttpClientFactory>().CreateClient("salud"),
             proveedor.GetRequiredService<TimeProvider>()));
 
+        // Una sola instancia para todas las pantallas: si cada ViewModel creara
+        // la suya, cerrar sesión en una dejaría a la otra con la cuenta puesta.
+        servicios.AddSingleton<SesionPagina>();
+
         servicios.AddTransient<InicioViewModel>();
         servicios.AddTransient<SerieViewModel>();
         servicios.AddTransient<DiagnosticoViewModel>();

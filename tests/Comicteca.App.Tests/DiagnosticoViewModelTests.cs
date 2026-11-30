@@ -43,7 +43,7 @@ public sealed class DiagnosticoViewModelTests
         var vm = new DiagnosticoViewModel(
             configuracion ?? ConfiguracionDePrueba(),
             comprobador,
-            sesion,
+            new SesionPagina(sesion),
             new VersionFalsa("0.1.0"));
 
         var interaccion = new InteraccionFalsa();

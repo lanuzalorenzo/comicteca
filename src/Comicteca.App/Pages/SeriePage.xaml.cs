@@ -21,7 +21,14 @@ public partial class SeriePage : ContentPage, IInteraccion
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        _vm.Activar();
         await _vm.IniciarAsync(_id);
+    }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        _vm.Desactivar();
     }
 
     private async void AlVolver(object? sender, EventArgs e) => await VolverAsync();

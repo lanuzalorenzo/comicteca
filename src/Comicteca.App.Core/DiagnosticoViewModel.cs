@@ -15,10 +15,12 @@ public sealed class DiagnosticoViewModel : INotifyPropertyChanged
 {
     private readonly ConfiguracionApp _configuracion;
     private readonly ComprobadorDeSalud _salud;
-    private readonly ServicioSesion _sesion;
+    private readonly SesionPagina _sesion;
     private readonly IVersionApp _version;
     private readonly TimeProvider _reloj;
     private readonly ILogger<DiagnosticoViewModel> _registro;
+    private readonly PropertyChangedEventHandler _alCambiarPropiedadSesion;
+    private bool _suscritoASesion;
 
     private bool _cargando;
     private string _estadoApi = "Sin comprobar";
@@ -29,7 +31,7 @@ public sealed class DiagnosticoViewModel : INotifyPropertyChanged
     public DiagnosticoViewModel(
         ConfiguracionApp configuracion,
         ComprobadorDeSalud salud,
-        ServicioSesion sesion,
+        SesionPagina sesion,
         IVersionApp version,
         TimeProvider? reloj = null,
         ILogger<DiagnosticoViewModel>? registro = null)
@@ -40,7 +42,15 @@ public sealed class DiagnosticoViewModel : INotifyPropertyChanged
         _version = version;
         _reloj = reloj ?? TimeProvider.System;
         _registro = registro ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<DiagnosticoViewModel>.Instance;
-        Sesion = new SesionPagina(sesion);
+        Sesion = sesion;
+        _alCambiarPropiedadSesion = (_, evento) =>
+        {
+            if (evento.PropertyName is nameof(SesionPagina.HaySesion) or nameof(SesionPagina.NombreCuenta))
+            {
+                OnPropertyChanged(nameof(CaducidadToken));
+                OnPropertyChanged(nameof(TextoDiagnostico));
+            }
+        };
 
         CopiarCommand = new ComandoAsync(CopiarAsync);
         ComprobarCommand = new ComandoAsync(CargarAsync, () => !Cargando);
@@ -127,6 +137,35 @@ public sealed class DiagnosticoViewModel : INotifyPropertyChanged
             $"Conectividad: {Conectividad}",
             $"Token: {CaducidadToken}",
             $"Comprobado: {Comprobado}");
+
+    /// <summary>
+    /// La fila del token depende de la sesión compartida: mientras el
+    /// diagnóstico se ve, se refresca cuando la cabecera entra o sale.
+    /// </summary>
+    public void Activar()
+    {
+        if (_suscritoASesion)
+        {
+            return;
+        }
+
+        _suscritoASesion = true;
+        Sesion.PropertyChanged += _alCambiarPropiedadSesion;
+        OnPropertyChanged(nameof(CaducidadToken));
+        OnPropertyChanged(nameof(TextoDiagnostico));
+    }
+
+    /// <summary>Deja de escuchar la sesión: la pantalla ya no se ve.</summary>
+    public void Desactivar()
+    {
+        if (!_suscritoASesion)
+        {
+            return;
+        }
+
+        _suscritoASesion = false;
+        Sesion.PropertyChanged -= _alCambiarPropiedadSesion;
+    }
 
     public async Task CargarAsync(CancellationToken ct = default)
     {

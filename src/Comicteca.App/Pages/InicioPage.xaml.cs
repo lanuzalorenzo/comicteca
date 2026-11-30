@@ -31,7 +31,14 @@ public partial class InicioPage : ContentPage, IInteraccion
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        _vm.Activar();
         await _vm.IniciarAsync();
+    }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        _vm.Desactivar();
     }
 
     private async void AlAbrirDiagnostico(object? sender, EventArgs e)

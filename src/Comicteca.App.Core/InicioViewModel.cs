@@ -61,6 +61,8 @@ public sealed class InicioViewModel : INotifyPropertyChanged
     private readonly ClienteApi _api;
     private readonly ComprobadorDeSalud _salud;
     private readonly ILogger<InicioViewModel> _registro;
+    private readonly PropertyChangedEventHandler _alCambiarPropiedadSesion;
+    private bool _suscritoASesion;
 
     private List<SerieDto> _todas = [];
     private List<SerieDto> _filtradas = [];
@@ -84,7 +86,7 @@ public sealed class InicioViewModel : INotifyPropertyChanged
 
     public InicioViewModel(
         ClienteApi api,
-        ServicioSesion sesion,
+        SesionPagina sesion,
         ComprobadorDeSalud salud,
         ILogger<InicioViewModel>? registro = null)
     {
@@ -92,16 +94,12 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         _salud = salud;
         _registro = registro ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<InicioViewModel>.Instance;
 
-        Sesion = new SesionPagina(sesion);
-        Sesion.SesionCambiada += AlCambiarSesionAsync;
-        Sesion.PropertyChanged += (_, evento) =>
+        Sesion = sesion;
+        _alCambiarPropiedadSesion = (_, evento) =>
         {
             if (evento.PropertyName is nameof(SesionPagina.HaySesion) or nameof(SesionPagina.NombreCuenta))
             {
-                OnPropertyChanged(nameof(HaySesion));
-                OnPropertyChanged(nameof(SinSesion));
-                OnPropertyChanged(nameof(NombreCuenta));
-                OnPropertyChanged(nameof(MostrarLista));
+                NotificarSesion();
             }
         };
 
@@ -329,6 +327,48 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         private set => Set(ref _estadoApi, value);
     }
 
+    /// <summary>
+    /// Se suscribe al estado de sesión mientras la pantalla se ve. La sesión es
+    /// una sola para toda la aplicación: sin desuscribir, cada listado visitado
+    /// quedaría retenido y recargaría en cada entrada o salida.
+    /// </summary>
+    public void Activar()
+    {
+        if (_suscritoASesion)
+        {
+            return;
+        }
+
+        _suscritoASesion = true;
+        Sesion.SesionCambiada += AlCambiarSesionAsync;
+        Sesion.PropertyChanged += _alCambiarPropiedadSesion;
+
+        // Mientras estaba oculta pudo entrar o salir la sesión sin que esta
+        // pantalla escuchara: al volver se refresca lo que depende de ella.
+        NotificarSesion();
+    }
+
+    private void NotificarSesion()
+    {
+        OnPropertyChanged(nameof(HaySesion));
+        OnPropertyChanged(nameof(SinSesion));
+        OnPropertyChanged(nameof(NombreCuenta));
+        OnPropertyChanged(nameof(MostrarLista));
+    }
+
+    /// <summary>Deja de escuchar la sesión: la pantalla ya no se ve.</summary>
+    public void Desactivar()
+    {
+        if (!_suscritoASesion)
+        {
+            return;
+        }
+
+        _suscritoASesion = false;
+        Sesion.SesionCambiada -= AlCambiarSesionAsync;
+        Sesion.PropertyChanged -= _alCambiarPropiedadSesion;
+    }
+
     public async Task IniciarAsync(CancellationToken ct = default)
     {
         if (_iniciado)
@@ -336,6 +376,11 @@ public sealed class InicioViewModel : INotifyPropertyChanged
             if (HaySesion)
             {
                 await CargarAsync(ct);
+            }
+            else
+            {
+                // La sesión pudo cerrarse en otra pantalla mientras esta estaba oculta.
+                LimpiarListado();
             }
 
             return;
@@ -461,6 +506,11 @@ public sealed class InicioViewModel : INotifyPropertyChanged
             return;
         }
 
+        LimpiarListado();
+    }
+
+    private void LimpiarListado()
+    {
         _todas = [];
         _filtradas = [];
         SeriesVisibles.Clear();
