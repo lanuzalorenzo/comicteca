@@ -27,10 +27,10 @@ La API recibe la audiencia, el tenant, la cuenta permitida, el origen de la web
 y dos cadenas: la de la aplicación, con `Authentication=Active Directory Default`,
 y la de las migraciones, con `Authentication=Active Directory Managed Identity` y
 una identidad aparte que recibe el DDL. No hay contraseñas ni claves en los
-parámetros. El servidor tiene la red pública abierta solo a servicios de Azure.
-En Azure hay además una regla de cortafuegos para la IP del propietario que la
-plantilla no declara: es una deriva entre lo desplegado y `infra/` y está
-pendiente de cerrar, declarándola o retirándola.
+parámetros. El servidor tiene la red pública abierta solo a servicios de Azure y no
+tiene ninguna otra regla de servidor: la de la IP del propietario que se usó para
+una consulta puntual se retiró el 30 de noviembre de 2026, así que lo desplegado
+coincide con esta plantilla.
 
 ## Publicación de la web
 
