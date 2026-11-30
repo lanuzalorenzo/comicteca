@@ -231,7 +231,7 @@ MANTENER=1 scripts/comicteca-bd         # igual, pero conserva los registros de 
 - **Qué monta.** Un contenedor `comicteca-sql-ensayo` con `mcr.microsoft.com/mssql/server:2022-latest` en el puerto 14333 (unos 2,2 GB de imagen), la base `ComictecaEnsayo` y dos identidades: `comicteca_migra` con `db_owner` y `comicteca_app` con `db_datareader` y `db_datawriter`. Las claves se generan por ejecución con `openssl` y no se escriben en el repositorio.
 - **Qué arranca.** El emisor OIDC de prueba de `tests/e2e` y la API en Production con `Datos:Proveedor=SqlServer`, `ConnectionStrings:Comicteca` (usuario limitado) y `ConnectionStrings:ComictecaMigraciones` (migrador). El token sale del mismo flujo `authorization_code` con PKCE, pedido con `curl`. Si el 5094 está ocupado, el script se detiene antes de arrancar: un «401» de otro proceso no puede pasar por resultado del ensayo.
 - **Qué comprueba.** Siete cosas, y falla si alguna no se cumple: sin `ComictecaMigraciones` la API no arranca; el esquema lo aplica el migrador y deja historial; el sembrado del CSV y el alta y la baja de una serie y un tomo funcionan con el usuario limitado (201, 201, 204); `CREATE TABLE` con `comicteca_app` se rechaza por permisos; tampoco puede escribir en `__EFMigrationsHistory`; el alta y la baja dejaron su fila en `Auditoria` con los tomos que se llevó la baja; y no puede borrarla ni reescribirla. `comicteca_migra` sí puede, así que la denegación es del usuario.
-- **Qué no prueba.** Nada de Azure SQL: los permisos de la oferta gratuita, el auto-pausado y la agrupación desactivada siguen sin ensayo; el despliegue ya existe desde el 28 de noviembre de 2026, así que se pueden probar sobre la dirección. Tampoco prueba la rotación de claves ni que la API no pueda leer la cadena del migrador, que la lee mientras migra al arrancar.
+- **Qué no prueba.** La oferta gratuita y el auto-pausado no salen de este ensayo sino del despliegue, comprobados el 29 de noviembre de 2026; el ensayo en contenedor sigue probando los permisos. Tampoco prueba la rotación de claves ni que la API no pueda leer la cadena del migrador, que la lee mientras migra al arrancar.
 
 
 ### Restaurar una copia
@@ -244,7 +244,21 @@ scripts/comicteca-restaura ~/copias/comicteca/comicteca-2026-11-18.db
 ```
 
 - **Qué comprueba.** `PRAGMA integrity_check` en `ok` y el recuento de series y tomos de la copia antes de restaurar; después, la pila vuelve a arrancar. Sin terminal hace falta `--si`, y el script se niega si el volumen no tiene ya una base que reemplazar.
-- **Qué no prueba.** Que la copia se haya tomado hoy ni que exista una copia programada: se lanza a mano y para la pila. La copia automática de Azure SQL sigue pendiente.
+- **Qué no prueba.** Que la copia se haya tomado hoy ni que exista una copia programada: se lanza a mano y para la pila. En Azure la copia la pone la plataforma y se comprobó el 29 de noviembre de 2026 restaurándola a un punto en el tiempo y contando las mismas filas.
+- **En Azure.** Se restaura a un punto en el tiempo en una base nueva del mismo servidor, se cuenta lo mismo que en la base viva y se borra:
+
+  ```bash
+  az sql db restore --resource-group rg-comicteca-dev \
+    --server sql-comicteca-dev-cus-ynl2xg \
+    --name sqldb-comicteca-dev-cus-ynl2xg \
+    --dest-name sqldb-comicteca-restaurada \
+    --time 2026-11-29T20:00:00Z
+  az sql db delete --resource-group rg-comicteca-dev \
+    --server sql-comicteca-dev-cus-ynl2xg \
+    --name sqldb-comicteca-restaurada --yes
+  ```
+
+  La consulta necesita un cliente que autentique con Entra ID y una regla de cortafuegos que admita la IP desde la que se conecta; no hay contraseñas que usar.
 - La prueba automática del viaje completo, sin Docker, es `CopiaSqliteTests`: copia una base temporal con la API de respaldo de SQLite, la restaura en un archivo nuevo y la lee con el mismo `DbContext`.
 
 ## 5. Publicar la web
