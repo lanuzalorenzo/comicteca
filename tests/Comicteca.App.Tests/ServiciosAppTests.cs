@@ -36,6 +36,10 @@ public sealed class ServiciosAppTests
         Assert.NotNull(proveedor.GetRequiredService<InicioViewModel>());
         Assert.NotNull(proveedor.GetRequiredService<DiagnosticoViewModel>());
         Assert.Same(proveedor.GetRequiredService<TimeProvider>(), TimeProvider.System);
+
+        // Una sola instancia para todas las pantallas: si cada ViewModel creara
+        // la suya, cerrar sesión en una dejaría a la otra con la cuenta puesta.
+        Assert.Same(proveedor.GetRequiredService<SesionPagina>(), proveedor.GetRequiredService<SesionPagina>());
     }
 
     [Fact]

@@ -81,9 +81,10 @@ public sealed class InicioViewModelTests
             new HttpClient(servidorSalud) { BaseAddress = new Uri("https://api.example.test/") },
             reloj);
 
-        var vm = new InicioViewModel(cliente, sesion, comprobador, NullLogger<InicioViewModel>.Instance);
+        var vm = new InicioViewModel(cliente, new SesionPagina(sesion), comprobador, NullLogger<InicioViewModel>.Instance);
         var interaccion = new InteraccionFalsa();
         vm.Interaccion = interaccion;
+        vm.Activar();
 
         return new Contexto(vm, servidorApi, autenticacion, almacen, interaccion, reloj);
     }

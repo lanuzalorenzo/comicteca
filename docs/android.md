@@ -226,7 +226,7 @@ El inicio de sesión abre el navegador del sistema. La imagen `google_apis` trae
 
 ## Seguridad
 
-- Cliente público con PKCE y sin secreto. El token se guarda en SecureStorage y el cierre de sesión borra la caché de MSAL y las claves `comicteca.token`, `comicteca.cuenta` y `comicteca.expira`.
+- Cliente público con PKCE y sin secreto. El token se guarda en SecureStorage y el cierre de sesión borra la caché de MSAL y las claves `comicteca.token`, `comicteca.cuenta` y `comicteca.expira`. El estado de sesión es uno solo para todas las pantallas —una instancia en el contenedor de dependencias—, así que cerrar en cualquiera cierra en todas y ninguna pantalla oculta recarga ni navega por su cuenta.
 - La ventana lleva `FLAG_SECURE`: el sistema la excluye de capturas y de la vista previa del conmutador de aplicaciones.
 - `android:allowBackup="false"`, `fullBackupContent="false"` y reglas de extracción que excluyen la copia y la transferencia.
 - `android:usesCleartextTraffic="false"` y `networkSecurityConfig` con `cleartextTrafficPermitted="false"` para todas las configuraciones, también Debug.
