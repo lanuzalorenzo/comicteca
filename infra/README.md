@@ -39,10 +39,14 @@ coincide con esta plantilla.
 ## Publicación de la web
 
 El recurso `web` y su origen en `Cors__AllowedOrigins__0` ya están en
-`main.bicep`. La publicación no la hace el CI ni un push: el workflow manual
-`SWA (manual)` publica con `scripts/preparar-swa.py` y el secreto
-`AZURE_STATIC_WEB_APPS_API_TOKEN`. El entorno `swa` lleva una regla de protección
-con revisor obligatorio y las variables `AUTENTICACION_AUTHORITY`,
+`main.bicep`. El workflow `SWA` publica en cada push a `main`, previa aprobación
+del entorno `swa`, con `scripts/preparar-swa.py` y el secreto
+`AZURE_STATIC_WEB_APPS_API_TOKEN`. El origen de la API sale de `inputs.api_url`
+en el disparo manual o de la variable `SWA_API_URL` en el push. El entorno exige
+la aprobación del propietario —la única cuenta, que puede aprobar su propio
+despliegue—, no admite que el administrador la omita y solo acepta despliegues
+desde la rama `main`; la política está puesta y aún sin ejercitar. Lleva las
+variables `AUTENTICACION_AUTHORITY`,
 `AUTENTICACION_CLIENT_ID` y `AUTENTICACION_API_SCOPE`; las dos URI de retorno del
 host están en el registro `Comicteca Web`.
 
@@ -50,8 +54,8 @@ host están en el registro `Comicteca Web`.
 `https://proud-river-088fa220f.3.azurestaticapps.net` y
 `scripts/comprobar-swa.sh` mide 19 comprobaciones, 0 fallos, sobre la dirección
 publicada. La API responde en `https://ca-comicteca-dev-eus2-ynl2xg.delightfulriver-5251b26a.eastus2.azurecontainerapps.io`
-y la base tiene la colección del propietario migrada (recuento no publicado). Bitácora
-`2026-11-28-swa-recurso-y-entorno.md`.
+y la base tiene la colección del propietario migrada (recuento no publicado). Bitácoras
+`2026-11-28-swa-recurso-y-entorno.md` y `2026-11-30-proteccion-swa.md`.
 
 Regiones, por las restricciones de la suscripción: la web y el cómputo en
 `eastus2`; el servidor SQL y la base en `centralus`; las identidades en
