@@ -14,6 +14,7 @@ Entrada ligada a la [publicación de la web](../infra/README.md) y al [procedimi
 - La verificación por API devuelve las reglas `required_reviewers` y `branch_policy`, `can_admins_bypass: false`, `deployment_branch_policy.custom_branch_policies: true` y la lista de ramas con `main` únicamente.
 - La documentación pasa a describir el disparo por push con aprobación previa y el origen de la API (`inputs.api_url` o `SWA_API_URL`).
 
-## Qué queda
+## Cierre
 
-- La próxima publicación pedirá aprobación en el run. Hasta entonces no se ha ejercitado el flujo con la regla puesta.
+- La publicación de este mismo cambio pidió aprobación en el run y terminó en verde ([run 46409776663](https://github.com/lanuzalorenzo/comicteca/actions/runs/46409776663)): el entorno ya ejerce la regla.
+- `AGENTS.md`, `docs/pruebas.md`, `docs/capacidades.md`, `docs/plan.md` e `infra/README.md` citan ese run en lugar de decir «sin ejercitar».
