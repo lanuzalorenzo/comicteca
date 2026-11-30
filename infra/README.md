@@ -45,8 +45,10 @@ del entorno `swa`, con `scripts/preparar-swa.py` y el secreto
 en el disparo manual o de la variable `SWA_API_URL` en el push. El entorno exige
 la aprobación del propietario —la única cuenta, que puede aprobar su propio
 despliegue—, no admite que el administrador la omita y solo acepta despliegues
-desde la rama `main`; la política está puesta y aún sin ejercitar. Lleva las
-variables `AUTENTICACION_AUTHORITY`,
+desde la rama `main`; la política está puesta y se ejercitó el 30 de noviembre
+de 2026, con el propietario aprobando el despliegue de este mismo cambio
+([run 46409776663](https://github.com/lanuzalorenzo/comicteca/actions/runs/46409776663)). Lleva
+las variables `AUTENTICACION_AUTHORITY`,
 `AUTENTICACION_CLIENT_ID` y `AUTENTICACION_API_SCOPE`; las dos URI de retorno del
 host están en el registro `Comicteca Web`.
 
