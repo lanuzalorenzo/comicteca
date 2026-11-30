@@ -15,7 +15,7 @@ Cuatro fases, como montar una tienda: primero el género, luego el local, despu�
 **Se cierra cuando** una dirección privada sirve la aplicación con los mismos datos y el coste medido del mes no tiene gasto de la aplicación: el único gasto aceptado es el puntual de verificar la copia del respaldo.
 
 - La pantalla en Static Web Apps, en su plan gratuito.
-- La web tiene su `staticwebapp.config.json`, el preparador y el workflow `SWA`, que publica en cada push a `main` tras aprobar el entorno `swa`; la aprobación se configuró el 30 de noviembre de 2026 y aún no se ha ejercitado. La web está publicada el 28 de noviembre de 2026 y medida el 29.
+- La web tiene su `staticwebapp.config.json`, el preparador y el workflow `SWA`, que publica en cada push a `main` tras aprobar el entorno `swa`; la aprobación se configuró y se ejercitó el 30 de noviembre de 2026 ([run 46409776663](https://github.com/lanuzalorenzo/comicteca/actions/runs/46409776663)). La web está publicada el 28 de noviembre de 2026 y medida el 29.
 - La API en un contenedor sobre Container Apps y la base en Azure SQL, en la oferta gratuita, con auto-pausado al agotar la cuota.
 - El ensayo sin coste en local con Docker está hecho: el mismo código y los mismos estáticos, con los datos en un volumen. Tras adoptar los controles compartidos se repitió el 6 de noviembre de 2026 con un token con `read:packages`: API y web en healthy, `/health` sano, web 200 y 20 series. El ensayo con los valores del tenant sigue **Parcial**.
 - Agrupación de conexiones desactivada, para que la base pueda auto-pausar en lugar de gastar la cuota en dos días.
