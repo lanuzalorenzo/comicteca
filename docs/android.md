@@ -1,6 +1,6 @@
 # Cliente Android
 
-El cliente Android es un corte vertical en **Diseño**: compila y se prueba en el CI, pero no se ha ejecutado en un móvil real ni se ha instalado un APK firmado. Lo que falta está al final.
+El cliente Android es un corte vertical en **Parcial**: compila y se prueba en el CI, el APK firmado se instaló y abrió en el emulador el 28 de noviembre de 2026, y faltan el login con la cuenta real y la prueba en un móvil físico. Lo que falta está al final.
 
 ## Alcance
 

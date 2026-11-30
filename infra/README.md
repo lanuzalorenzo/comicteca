@@ -1,12 +1,16 @@
 # Infraestructura
 
-> **Estado:** Parcial (2026-11-29). La pila de la fase 2 está desplegada en
+> **Estado:** Validado (2026-11-30). La pila de la fase 2 está desplegada en
 > `rg-comicteca-dev`: Static Web App, Log Analytics, entorno de Container Apps,
 > API, identidades, servidor SQL con la base gratuita y presupuesto de 1 €. La
 > web está publicada y medida; la sesión real quedó probada el 29 de noviembre
 > de 2026, la copia automática de la base se restauró y se comprobó ese mismo
-> día y falta la factura. Crear recursos exige autorización explícita del
-> propietario.
+> día, y el gasto medido del mes fue de 0 € de aplicación más 0,06 € puntuales
+> atribuidos a la verificación de la copia. Crear recursos exige autorización explícita
+> del propietario.
+>
+> **Evidencia:** el despliegue, la restauración de la copia automática y el gasto
+> medido están en [`docs/plan.md`](../docs/plan.md).
 
 Plantillas Bicep de la fase 2.
 
@@ -46,7 +50,7 @@ host están en el registro `Comicteca Web`.
 `https://proud-river-088fa220f.3.azurestaticapps.net` y
 `scripts/comprobar-swa.sh` mide 19 comprobaciones, 0 fallos, sobre la dirección
 publicada. La API responde en `https://ca-comicteca-dev-eus2-ynl2xg.delightfulriver-5251b26a.eastus2.azurecontainerapps.io`
-y la base tiene el conjunto de demostración migrado. Bitácora
+y la base tiene la colección del propietario migrada (recuento no publicado). Bitácora
 `2026-11-28-swa-recurso-y-entorno.md`.
 
 Regiones, por las restricciones de la suscripción: la web y el cómputo en
