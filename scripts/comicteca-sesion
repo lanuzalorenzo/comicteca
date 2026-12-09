@@ -12,6 +12,15 @@ set -euo pipefail
 repo="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
 destino="${SESION_WEB_ARCHIVO:-$repo/.sesion/appsettings.Production.json}"
 
+# Los valores pueden venir del entorno o del .env del repo, que Git ignora.
+# Así el arranque se reduce a dos comandos sobre un clon limpio.
+if [ -f "$repo/.env" ]; then
+    set -a
+    # shellcheck disable=SC1091
+    . "$repo/.env"
+    set +a
+fi
+
 falta() {
     echo "Falta $1: sin los tres valores la web del contenedor no monta la sesión (ADR 0007)." >&2
     exit 1
