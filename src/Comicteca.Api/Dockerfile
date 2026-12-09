@@ -25,7 +25,11 @@ RUN dotnet publish src/Comicteca.Api/Comicteca.Api.csproj -c Release -o /app/pub
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
 
+# Ubuntu 24.04 publica libc6/libc-bin 2.39-0ubuntu8.13, que corrige
+# CVE-2026-136270; la imagen base todavía trae 2.39-0ubuntu8.12. Se suben en la
+# misma capa para no publicar un CVE que ya tiene corrección.
 RUN apt-get update \
+    && apt-get upgrade -y libc6 libc-bin \
     && apt-get install -y --no-install-recommends curl \
     && rm -rf /var/lib/apt/lists/*
 

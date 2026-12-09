@@ -15,10 +15,10 @@ RUN dotnet publish src/Comicteca.Web/Comicteca.Web.csproj -c Release -o /app/pub
 
 FROM nginx:1.30.7-alpine AS final
 
-# libxslt y libxml2 arrastran vulnerabilidades con corrección en el
-# repositorio de Alpine; se suben en la misma capa para que la imagen no salga
-# con los CVEs que ya tienen corrección publicada.
-RUN apk upgrade --no-cache libxslt libxml2
+# La base de nginx arrastra libxslt, libxml2, openssl y busybox con
+# correcciones ya publicadas en el repositorio de Alpine; se suben todas en la
+# misma capa para que la imagen no salga con los CVEs que ya tienen corrección.
+RUN apk upgrade --no-cache
 
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
 COPY docker/cabeceras.conf /etc/nginx/snippets/cabeceras.conf

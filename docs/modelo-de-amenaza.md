@@ -2,7 +2,7 @@
 
 Una casa no se protege cambiando la cerradura: se protege sabiendo por dónde se entra. Esta página hace eso con la API: recorre cada puerta, dice qué podría pasar por ella y qué control la cierra. No es un inventario de herramientas, sino la lista de lo que hoy frena un ataque, lo que solo está diseñado y lo que sigue abierto.
 
-**Última revisión:** 22 de noviembre de 2026.
+**Última revisión:** 30 de noviembre de 2026.
 **Alcance:** la API (`/health`, `/api/series` y `/api/auditoria`), la web que la consume y la base de datos local y de Azure SQL. Quedan fuera la cuenta de Azure, la suscripción y el pipeline de despliegue: no se protegen desde el código.
 
 ## 1. Puertas de entrada
