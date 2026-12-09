@@ -3,12 +3,23 @@ using Comicteca.Application;
 using Comicteca.Infrastructure;
 using Comicteca.Infrastructure.SqlServer;
 using LL.Hosting;
+using LL.Observabilidad;
 using LL.Security;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// La traza W3C viaja en el alcance de cada línea: el traceId de una petición
+// se cruza con el registro del servidor sin añadir campos a mano.
+builder.Logging.Configure(opciones =>
+{
+    opciones.ActivityTrackingOptions = ActivityTrackingOptions.TraceId | ActivityTrackingOptions.SpanId;
+});
+
+// Fuente y medidor propios: la API no comparte los nombres de la cola de eventos.
+builder.Services.AddObservabilidad(opciones => opciones.NombreDeLaFuente = "ComictecaApi");
 
 // Kestrel aplica el mismo tope a los cuerpos sin Content-Length; el middleware
 // de UseLimiteDeCuerpo cubre el caso normal y el servidor de pruebas.
@@ -41,6 +52,7 @@ builder.Services.AddScoped<AuditoriaInterceptor>();
 builder.Services.AddScoped<ISerieReader, EfSerieReader>();
 builder.Services.AddScoped<ISerieWriter, EfSerieWriter>();
 builder.Services.AddScoped<IAuditoriaReader, EfAuditoriaReader>();
+builder.Services.AddScoped<RegistroDeEscrituras>();
 
 builder.Services.AddOpenApi();
 builder.Services.AddApiProblemDetails();
@@ -101,6 +113,7 @@ app.MapGet("/api/series/{id:guid}", async Task<Results<Ok<SerieDto>, NotFound>> 
 app.MapPost("/api/series", async Task<Results<Created<RespuestaCreada>, Conflict<RespuestaConflicto>>> (
     PeticionSerie peticion,
     ISerieWriter escritor,
+    RegistroDeEscrituras registroEscrituras,
     CancellationToken cancellationToken) =>
 {
     var id = await escritor.CrearSerieAsync(
@@ -113,6 +126,8 @@ app.MapPost("/api/series", async Task<Results<Created<RespuestaCreada>, Conflict
         return TypedResults.Conflict(new RespuestaConflicto("Ya existe una serie con ese título y editorial."));
     }
 
+    registroEscrituras.SerieCreada(id.Value);
+
     return TypedResults.Created($"/api/series/{id.Value}", new RespuestaCreada(id.Value));
 })
 .AddEndpointFilter<ValidacionDeArgumentos>()
@@ -121,12 +136,15 @@ app.MapPost("/api/series", async Task<Results<Created<RespuestaCreada>, Conflict
 app.MapDelete("/api/series/{id:guid}", async Task<Results<NoContent, NotFound>> (
     Guid id,
     ISerieWriter escritor,
+    RegistroDeEscrituras registroEscrituras,
     CancellationToken cancellationToken) =>
 {
     if (!await escritor.BorrarSerieAsync(id, cancellationToken))
     {
         return TypedResults.NotFound();
     }
+
+    registroEscrituras.SerieBorrada(id);
 
     return TypedResults.NoContent();
 });
@@ -135,6 +153,7 @@ app.MapPost("/api/series/{id:guid}/tomos", async Task<Results<Created<RespuestaC
     Guid id,
     PeticionTomo peticion,
     ISerieWriter escritor,
+    RegistroDeEscrituras registroEscrituras,
     CancellationToken cancellationToken) =>
 {
     var tomoId = await escritor.AgregarTomoAsync(id, peticion.Numero, peticion.Edicion, cancellationToken);
@@ -142,6 +161,8 @@ app.MapPost("/api/series/{id:guid}/tomos", async Task<Results<Created<RespuestaC
     {
         return TypedResults.NotFound();
     }
+
+    registroEscrituras.TomoCreado(id, tomoId.Value);
 
     return TypedResults.Created((string?)null, new RespuestaCreada(tomoId.Value));
 })
@@ -152,12 +173,15 @@ app.MapDelete("/api/series/{id:guid}/tomos/{tomoId:guid}", async Task<Results<No
     Guid id,
     Guid tomoId,
     ISerieWriter escritor,
+    RegistroDeEscrituras registroEscrituras,
     CancellationToken cancellationToken) =>
 {
     if (!await escritor.BorrarTomoAsync(id, tomoId, cancellationToken))
     {
         return TypedResults.NotFound();
     }
+
+    registroEscrituras.TomoBorrado(id, tomoId);
 
     return TypedResults.NoContent();
 });
