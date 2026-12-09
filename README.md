@@ -17,7 +17,7 @@ Es la aplicación principal del portfolio público: los paquetes compartidos `LL
 - Está pensada para el móvil y crece hasta tres columnas en escritorio, con tema oscuro; prueba automática a 375 px y medición en Chromium a 1440 px.
 - Cliente Android propio en .NET MAUI, en **Parcial**: sesión con Entra ID y SecureStorage, listado paginado con filtro por editorial y texto, detalle con tomos y altas y bajas, cabecera y pie de identidad, diagnóstico y telemetría. Comparte el contrato con la web en `Comicteca.Client`. Se prueba en Linux; falta el login con la cuenta real y el móvil físico.
 - CORS, cabeceras de seguridad, límite por IP, ProblemDetails y salud vienen de los paquetes compartidos `LL.Security` y `LL.Hosting`.
-- La CSP y `Permissions-Policy` son propias: dependen de Blazor, de MSAL y del origen de la API. La de la API se compone con `LL.Security` 0.2.0 y las de la web viven en `docker/cabeceras.conf` (ensayo), `docker/cabeceras.prod.conf` (perfil HTTPS) y `src/Comicteca.Web/wwwroot/staticwebapp.config.json` (Static Web Apps).
+- La CSP y `Permissions-Policy` son propias: dependen de Blazor, de MSAL y del origen de la API. La de la API se compone con `LL.Security` 0.3.0 y las de la web viven en `docker/cabeceras.conf` (ensayo), `docker/cabeceras.prod.conf` (perfil HTTPS) y `src/Comicteca.Web/wwwroot/staticwebapp.config.json` (Static Web Apps).
 
 ## Cómo se arranca
 
@@ -34,12 +34,11 @@ La primera vez, la API aplica las migraciones, crea la base y carga el CSV. La w
 
 ### Con Docker
 
+Desde un clon limpio hacen falta seis valores: los tres de la API, los dos de sesión de la web y un token de solo lectura del feed de GitHub Packages. Van en `.env`, que Git ignora. Se copia el ejemplo, se rellena una vez y no se sube:
+
 ```bash
-export GH_PACKAGES_TOKEN="<pat-read:packages>"
-export AUTENTICACION_AUTHORITY="https://login.microsoftonline.com/<tenant>/v2.0"
-export AUTENTICACION_AUDIENCE="<client-id-de-la-api>"
-export AUTENTICACION_CUENTA_PERMITIDA="<object id>"
-docker compose up -d --build
+cp .env.example .env
+scripts/comicteca-sesion && docker compose up -d --build
 ```
 
 La web queda en `http://localhost:5077` y la API en `http://localhost:5094`, con la base en el volumen `comicteca_datos`: `docker compose down` no la borra. Para empezar de cero, `docker compose down -v`. El token debe tener `read:packages` para leer los paquetes `LL.*` del feed de GitHub Packages y se pasa al `Dockerfile` como secreto de BuildKit.
