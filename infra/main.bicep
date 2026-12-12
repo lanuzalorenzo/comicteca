@@ -56,6 +56,9 @@ param administradorSqlObjectId string
 @description('Correo que recibe los avisos del presupuesto. Se pasa en el despliegue, no se versiona.')
 param emailAviso string
 
+@description('Correo que recibe las alertas de la API. Opcional: sin él las alertas se ven en el portal pero no notifican.')
+param emailAlertas string = ''
+
 @description('Importe mensual del presupuesto, en euros.')
 @minValue(1)
 param importePresupuesto int = 1
@@ -66,18 +69,24 @@ param inicioPresupuesto string = '2026-12-01T00:00:00Z'
 @description('Último día del periodo del presupuesto, en ISO 8601.')
 param finPresupuesto string = '2027-11-30T00:00:00Z'
 
-// Abreviaturas del CAF para los tipos que usa esta plantilla. La función falla
-// si se le pasa un tipo que no está en la lista: un tipo inventado no se
-// convierte en un nombre plausible.
+// Abreviaturas de los nombres de recurso. Las de los tipos estándar siguen el
+// CAF; `alert5xx`, `alertlat` y `alertfal` son etiquetas locales para que cada
+// alerta tenga un nombre propio. La función falla si se le pasa un tipo que no
+// está en la lista: un tipo inventado no se convierte en un nombre plausible.
 func abreviaturaTipo(tipo string) string => {
   log: 'log'
-  cae: 'cae'
+  appi: 'appi'
+  ag: 'ag'
   ca: 'ca'
+  cae: 'cae'
   sql: 'sql'
   sqldb: 'sqldb'
   stapp: 'stapp'
   id: 'id'
   bt: 'bt'
+  alert5xx: 'alert5xx'
+  alertlat: 'alertlat'
+  alertfal: 'alertfal'
 }[tipo]
 
 // Códigos de región del CAF. Una región desconocida cae a sus tres primeras
@@ -108,6 +117,11 @@ func nombre(tipo string, carga string, entorno string, region string) string =>
   '${abreviaturaTipo(tipo)}-${toLower(carga)}-${toLower(entorno)}-${abreviaturaRegion(region)}-${substring(uniqueString(subscription().id, resourceGroup().id), 0, 6)}'
 
 var nombreLogAnalytics = nombre('log', carga, entorno, ubicacionContenedores)
+var nombreAppInsights = nombre('appi', carga, entorno, ubicacionContenedores)
+var nombreGrupoAccion = nombre('ag', carga, entorno, ubicacionContenedores)
+var nombreAlerta5xx = nombre('alert5xx', carga, entorno, ubicacionContenedores)
+var nombreAlertaLatencia = nombre('alertlat', carga, entorno, ubicacionContenedores)
+var nombreAlertaFallos = nombre('alertfal', carga, entorno, ubicacionContenedores)
 var nombreEntornoContenedores = nombre('cae', carga, entorno, ubicacionContenedores)
 var nombreApi = nombre('ca', carga, entorno, ubicacionContenedores)
 var nombreServidorSql = nombre('sql', carga, entorno, ubicacionSql)
@@ -129,6 +143,141 @@ resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
       name: 'PerGB2018'
     }
     retentionInDays: 30
+  }
+}
+
+// Application Insights basado en workspace: la telemetría cae en el mismo Log
+// Analytics que los logs del entorno y las consultas de las alertas se lanzan
+// contra su tabla `requests`. La API recibe la connection string como variable
+// de entorno; sin ella arranca igual y no exporta.
+resource appInsights 'Microsoft.Insights/components@2020-02-02' = {
+  name: nombreAppInsights
+  location: ubicacionContenedores
+  kind: 'web'
+  properties: {
+    Application_Type: 'web'
+    IngestionMode: 'LogAnalytics'
+    WorkspaceResourceId: logAnalytics.id
+  }
+}
+
+// El grupo de acción solo existe si hay correo. Sin correo, las alertas se ven
+// en el portal pero no envían aviso: no se inventa una dirección.
+var hayCorreoAlertas = !empty(emailAlertas)
+
+resource grupoAccion 'Microsoft.Insights/actionGroups@2023-01-01' = if (hayCorreoAlertas) {
+  name: nombreGrupoAccion
+  location: 'Global'
+  properties: {
+    groupShortName: substring(nombreGrupoAccion, 0, 12)
+    enabled: true
+    emailReceivers: [
+      {
+        name: 'correo-alertas'
+        emailAddress: emailAlertas
+        useCommonAlertSchema: true
+      }
+    ]
+  }
+}
+
+// Tres alertas sobre la tabla `requests` de Application Insights. La consulta
+// devuelve un único valor por ventana; el umbral se evalúa cada 5 minutos sobre
+// los últimos 15. Si el grupo de acción no existe, la alerta se ve en el portal
+// y no notifica.
+resource alerta5xx 'Microsoft.Insights/scheduledQueryRules@2023-03-15-preview' = {
+  name: nombreAlerta5xx
+  location: ubicacionContenedores
+  properties: {
+    description: 'Más del 5 % de las peticiones responden con 5xx en 15 minutos.'
+    severity: 2
+    enabled: true
+    evaluationFrequency: 'PT5M'
+    windowSize: 'PT15M'
+    scopes: [
+      appInsights.id
+    ]
+    criteria: {
+      allOf: [
+        {
+          query: 'requests | where timestamp > ago(15m) | summarize total = count(), errores = countif(resultCode startswith "5") | where total > 0 | project tasa = todouble(errores) / todouble(total)'
+          timeAggregation: 'Average'
+          operator: 'GreaterThan'
+          threshold: json('0.05')
+          failingPeriods: {
+            numberOfEvaluationPeriods: 2
+            minFailingPeriodsToAlert: 2
+          }
+        }
+      ]
+    }
+    actions: {
+      actionGroups: hayCorreoAlertas ? [grupoAccion.id] : []
+    }
+  }
+}
+
+resource alertaLatencia 'Microsoft.Insights/scheduledQueryRules@2023-03-15-preview' = {
+  name: nombreAlertaLatencia
+  location: ubicacionContenedores
+  properties: {
+    description: 'El percentil 95 de la latencia de las peticiones supera los 2 s en 15 minutos.'
+    severity: 3
+    enabled: true
+    evaluationFrequency: 'PT5M'
+    windowSize: 'PT15M'
+    scopes: [
+      appInsights.id
+    ]
+    criteria: {
+      allOf: [
+        {
+          query: 'requests | where timestamp > ago(15m) | summarize p95 = percentile(duration, 95) | where p95 > 0 | project p95'
+          timeAggregation: 'Average'
+          operator: 'GreaterThan'
+          threshold: 2000
+          failingPeriods: {
+            numberOfEvaluationPeriods: 2
+            minFailingPeriodsToAlert: 2
+          }
+        }
+      ]
+    }
+    actions: {
+      actionGroups: hayCorreoAlertas ? [grupoAccion.id] : []
+    }
+  }
+}
+
+resource alertaFallos 'Microsoft.Insights/scheduledQueryRules@2023-03-15-preview' = {
+  name: nombreAlertaFallos
+  location: ubicacionContenedores
+  properties: {
+    description: 'Más de 5 peticiones fallidas en 15 minutos.'
+    severity: 2
+    enabled: true
+    evaluationFrequency: 'PT5M'
+    windowSize: 'PT15M'
+    scopes: [
+      appInsights.id
+    ]
+    criteria: {
+      allOf: [
+        {
+          query: 'requests | where timestamp > ago(15m) | where success == false'
+          timeAggregation: 'Count'
+          operator: 'GreaterThan'
+          threshold: 5
+          failingPeriods: {
+            numberOfEvaluationPeriods: 2
+            minFailingPeriodsToAlert: 2
+          }
+        }
+      ]
+    }
+    actions: {
+      actionGroups: hayCorreoAlertas ? [grupoAccion.id] : []
+    }
   }
 }
 
@@ -206,6 +355,12 @@ resource api 'Microsoft.App/containerApps@2024-03-01' = {
             {
               name: 'ConnectionStrings__ComictecaMigraciones'
               value: cadenaMigraciones
+            }
+            {
+              // Mismo patrón que el resto de cadenas: valor plano, generado en
+              // el despliegue. El exportador de la API solo se activa si llega.
+              name: 'APPLICATIONINSIGHTS_CONNECTION_STRING'
+              value: appInsights.properties.ConnectionString
             }
             {
               name: 'AZURE_CLIENT_ID'
