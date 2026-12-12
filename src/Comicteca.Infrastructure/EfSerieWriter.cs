@@ -10,7 +10,7 @@ public sealed class EfSerieWriter(ComictecaDbContext db) : ISerieWriter
     {
         var serie = new Serie(Guid.NewGuid(), titulo, editorial);
 
-        var existe = await db.Series.AnyAsync(
+        var existe = await db.Series.AsNoTracking().AnyAsync(
             otra => otra.Titulo == serie.Titulo && otra.Editorial == serie.Editorial,
             cancellationToken);
 

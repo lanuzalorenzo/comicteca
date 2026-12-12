@@ -55,6 +55,10 @@ El conjunto reproduce algunos casos raros que ya conocía, para que la interfaz 
 - **Títulos con «¡» o «¿»:** se ordenan al final porque la base de datos compara letra a letra. Es cosmético y está pendiente.
 - **Una coma dentro del título:** «Un invierno largo, muy largo» va entre comillas dobles, para probar el separador del cargador.
 
+## Lecturas sin seguimiento y escrituras con seguimiento
+
+`AsNoTracking()` evita llenar el `ChangeTracker` en las lecturas que solo alimentan DTO, pero la entidad resultante no sigue los cambios: si se modifica y se guarda, el `SaveChangesAsync` puede devolver 0 sin actualizar nada. Por eso las lecturas puras —listados, detalle, auditoría y comprobaciones de existencia— van sin seguimiento, y las cargas que se modifican o borran lo conservan. La regla y sus consecuencias están en el [ADR 0014](adr/0014-consultas-sin-seguimiento.md).
+
 ## Reglas que me pongo
 
 1. Toda cifra lleva fecha y fuente. Sin fecha, no la publico.
