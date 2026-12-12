@@ -88,7 +88,7 @@ Los estados de estos controles, con su prueba, están en [capacidades.md](capaci
 - **La auditoría será un registro de aplicación**, no una prueba inmutable ni firmada.
 - **SQLite en local no tiene copia automática.** En Azure la copia la pone la plataforma y hay que comprobarla, no darla por hecha.
 - **El umbral del límite no está calibrado** y no hay pruebas de carga.
-- **La cobertura se mide en el contrato y en el núcleo Android.** El 30 de noviembre de 2026 se añadió `tests/Comicteca.Client.Tests` con umbral del 80 % de línea sobre `Comicteca.Client` (94,8 % medido en local, sin el código generado del contexto de serialización) y el núcleo Android mantiene el 70 % en `android.yml`. La web y la app se siguen probando de extremo a extremo; la interfaz de Blazor no tiene pruebas de componente.
+- **La cobertura se mide en el contrato y en el núcleo Android.** `tests/Comicteca.Client.Tests` fija el umbral del 80 % de línea sobre `Comicteca.Client` (94,77 % medido en local el 12 de diciembre de 2026, sin el código generado del contexto de serialización) y el núcleo Android mantiene el 70 % en `android.yml`. La web y la app se siguen probando de extremo a extremo; la interfaz de Blazor no tiene pruebas de componente.
 - **El CORS solo limita navegadores.** No autentica ni protege de otros clientes.
 
 ## 7. Cómo se mantiene
