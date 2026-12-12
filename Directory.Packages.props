@@ -19,6 +19,16 @@
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Sqlite" Version="10.0.15" />
     <PackageVersion Include="Microsoft.EntityFrameworkCore.SqlServer" Version="10.0.15" />
     <PackageVersion Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
+    <!-- Pin transitorio (2026-12-12): GHSA-jhxf-6qff-p2jg afecta a
+         Microsoft.Bcl.Cryptography, System.Formats.Cbor y System.Text.Json
+         hasta 10.0.15; GHSA-rqwp-67g9-2w53 afecta a
+         Microsoft.Extensions.Validation hasta 10.0.15. Se fijan las versiones
+         parcheadas de 10.0.16 y se retiran cuando el marco y las dependencias
+         las traigan. -->
+    <PackageVersion Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageVersion Include="Microsoft.Extensions.Validation" Version="10.0.16" />
+    <PackageVersion Include="System.Formats.Cbor" Version="10.0.16" />
+    <PackageVersion Include="System.Text.Json" Version="10.0.16" />
     <!-- Pin transitorio: SqlClient arrastra 9.0.11, con dos avisos de seguridad;
          se fija la versión parcheada y se retira cuando SqlClient la traiga. -->
     <PackageVersion Include="System.IdentityModel.Tokens.Jwt" Version="8.23.0" />
