@@ -1,14 +1,17 @@
 # Infraestructura
 
-> **Estado:** Validado (2026-11-30). La pila de la fase 2 está desplegada en
-> `rg-comicteca-dev`: Static Web App, Log Analytics, entorno de Container Apps,
-> API, identidades, servidor SQL con la base gratuita y presupuesto de 1 €. La
-> web está publicada y medida; la sesión real quedó probada el 29 de noviembre
-> de 2026, la copia automática de la base se restauró y se comprobó ese mismo
-> día, y el gasto medido del mes fue de 0 € de aplicación más 0,06 € puntuales
-> atribuidos a la verificación de la copia. Crear o cambiar recursos exige
-> autorización explícita del propietario; la web se publica sola al fusionar en
-> `main`.
+> **Estado:** Parcial (2026-11-30). La pila de la fase 2 desplegada en
+> `rg-comicteca-dev` sigue Validada: Static Web App, Log Analytics, entorno de
+> Container Apps, API, identidades, servidor SQL con la base gratuita y
+> presupuesto de 1 €. La web está publicada y medida; la sesión real quedó
+> probada el 29 de noviembre de 2026, la copia automática de la base se restauró
+> y se comprobó ese mismo día, y el gasto medido del mes fue de 0 € de aplicación
+> más 0,06 € puntuales atribuidos a la verificación de la copia. **La plantilla
+> incluye además Application Insights, el grupo de acción opcional y las tres
+> alertas, que no están desplegados**: faltan el despliegue y la primera traza
+> real, igual que en [`docs/capacidades.md`](../docs/capacidades.md). Crear o
+> cambiar recursos exige autorización explícita del propietario; la web se
+> publica sola al fusionar en `main`.
 >
 > **Evidencia:** el despliegue, la restauración de la copia automática y el gasto
 > medido están en [`docs/plan.md`](../docs/plan.md).
@@ -20,6 +23,9 @@ Plantillas Bicep de la fase 2.
 | Pieza | Recurso | Oferta |
 |---|---|---|
 | `logAnalytics` | `Microsoft.OperationalInsights/workspaces` | 30 días de retención |
+| `appInsights` | `Microsoft.Insights/components` | Basado en workspace, sobre `logAnalytics` |
+| `grupoAccion` | `Microsoft.Insights/actionGroups` | Solo si se pasa `emailAlertas`; sin correo no existe |
+| `alerta5xx`, `alertaLatencia`, `alertaFallos` | `Microsoft.Insights/scheduledQueryRules` | Umbrales sobre la tabla `requests` de App Insights |
 | `entornoContenedores` | `Microsoft.App/managedEnvironments` | Consumo, logs en Log Analytics |
 | `api` | `Microsoft.App/containerApps` | 0,25 vCPU, 0,5 GiB, de 0 a 1 réplica |
 | `identidad` | `Microsoft.ManagedIdentity/userAssignedIdentities` | Identidad de la API |
@@ -36,6 +42,16 @@ parámetros. El servidor tiene la red pública abierta solo a servicios de Azure
 tiene ninguna otra regla de servidor: la de la IP del propietario que se usó para
 una consulta puntual se retiró el 30 de noviembre de 2026, así que lo desplegado
 coincide con esta plantilla.
+
+La API recibe además `APPLICATIONINSIGHTS_CONNECTION_STRING`, la cadena que genera
+el recurso `appInsights`. El exportador de Azure Monitor de la API solo se activa
+si la variable llega: sin ella, la API arranca igual y no exporta. Application
+Insights está basado en workspace, enlazado al mismo `logAnalytics`, y tiene tres
+alertas sobre la tabla `requests`: tasa de 5xx (más del 5 %), latencia p95 (más de
+2 s) y peticiones fallidas (más de 5). Las alertas se crean siempre; el grupo de
+acción solo se crea si se pasa el parámetro opcional `emailAlertas`. Sin correo,
+las alertas se ven en el portal pero no notifican, y no se envía a ninguna
+dirección inventada.
 
 ## Publicación de la web
 
@@ -149,4 +165,6 @@ la cuenta permitida, el administrador de SQL, el correo de aviso y las tres
 ubicaciones se pasan en el despliegue y no se versionan. La imagen debe ser pública: el registro es GHCR y
 no se guardan credenciales de registro. `apiAudience` es el client ID (GUID) de
 `Comicteca API`, no su Application ID URI: con tokens v2, `aud` es el GUID y
-`api://…` da 401 (ver `../docs/entra-id.md`, apartados 4 y 6).
+`api://…` da 401 (ver `../docs/entra-id.md`, apartados 4 y 6). `emailAlertas` es
+opcional: si no se pasa, las tres alertas se crean pero no tienen grupo de acción
+y no notifican.

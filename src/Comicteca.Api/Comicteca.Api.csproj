@@ -5,6 +5,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Azure.Monitor.OpenTelemetry.AspNetCore" />
     <PackageReference Include="LL.Hosting" />
     <PackageReference Include="LL.Observabilidad" />
     <PackageReference Include="LL.Security" />
