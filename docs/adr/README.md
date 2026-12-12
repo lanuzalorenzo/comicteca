@@ -17,3 +17,4 @@ Aquí guardo las decisiones que van a durar: qué elegí, qué otras opciones te
 | [Rastro de cada escritura y copia que se puede restaurar](0011-auditoria-y-respaldo.md) | Aceptada (implementada y probada en local; en Azure SQL, validada el 2026-11-28 y la copia automática restaurada el 2026-11-29) |
 | [Publicar las imágenes con SBOM y firma](0012-publicacion-de-imagenes.md) | Aceptada (validada con el run 45436507329 del 24 de noviembre de 2026; desplegada el 2026-11-28) |
 | [Cliente Android con MAUI, contrato compartido y distribución privada](0013-cliente-android.md) | Aceptada (implementada; CI de Android en verde; APK instalado en el emulador el 2026-11-28; cliente en Parcial) |
+| [Consultas sin seguimiento y escrituras con seguimiento](0014-consultas-sin-seguimiento.md) | Aceptada (implementada y verificada en local el 2026-12-12) |
