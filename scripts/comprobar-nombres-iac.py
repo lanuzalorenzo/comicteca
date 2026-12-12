@@ -33,6 +33,8 @@ INFRA = RAIZ / "infra"
 # falla si los dos conjuntos dejan de coincidir.
 TIPOS = {
     "log",
+    "appi",
+    "ag",
     "cae",
     "ca",
     "sql",
@@ -40,12 +42,17 @@ TIPOS = {
     "stapp",
     "id",
     "bt",
+    "alert5xx",
+    "alertlat",
+    "alertfal",
 }
 
 # Longitud máxima del nombre de cada tipo en Azure. `cae` es el más estrecho:
 # 32 caracteres. `sqldb` es un nombre hijo, pero se mide por si cambia.
 LIMITES = {
     "log": 63,
+    "appi": 260,
+    "ag": 260,
     "cae": 32,
     "ca": 32,
     "sql": 63,
@@ -53,6 +60,9 @@ LIMITES = {
     "stapp": 40,
     "id": 128,
     "bt": 63,
+    "alert5xx": 260,
+    "alertlat": 260,
+    "alertfal": 260,
 }
 
 DECLARACION = re.compile(
