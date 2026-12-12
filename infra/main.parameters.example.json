@@ -40,6 +40,9 @@
     },
     "emailAviso": {
       "value": "<correo-de-aviso>"
+    },
+    "emailAlertas": {
+      "value": ""
     }
   }
 }
