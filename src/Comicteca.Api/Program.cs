@@ -19,7 +19,12 @@ builder.Logging.Configure(opciones =>
 });
 
 // Fuente y medidor propios: la API no comparte los nombres de la cola de eventos.
-builder.Services.AddObservabilidad(opciones => opciones.NombreDeLaFuente = "ComictecaApi");
+const string nombreDeLaFuente = "ComictecaApi";
+builder.Services.AddObservabilidad(opciones => opciones.NombreDeLaFuente = nombreDeLaFuente);
+
+// Exportador de Azure Monitor solo cuando hay connection string: sin ella la API
+// arranca igual y la fuente y el medidor quedan listos para un colector.
+TelemetriaDeAzure.Agregar(builder.Services, builder.Configuration, nombreDeLaFuente);
 
 // Kestrel aplica el mismo tope a los cuerpos sin Content-Length; el middleware
 // de UseLimiteDeCuerpo cubre el caso normal y el servidor de pruebas.

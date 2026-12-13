@@ -14,7 +14,7 @@ public static class CsvSeeder
             throw new FileNotFoundException("No se encontró el CSV de la colección.", ruta);
         }
 
-        if (await db.Series.AnyAsync(cancellationToken))
+        if (await db.Series.AsNoTracking().AnyAsync(cancellationToken))
         {
             return;
         }
