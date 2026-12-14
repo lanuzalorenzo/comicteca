@@ -275,6 +275,59 @@ async function leerAlmacenamiento(pagina) {
     await pagina.waitForTimeout(150);
     await pagina.screenshot({ path: path.join(ARTIFACTS, 'listado-375.png'), fullPage: true });
 
+    // El diagnóstico se abre desde el menú de la cuenta a 375 px y muestra la
+    // medición completa; si la ruta quedara vacía, la prueba falla.
+    await pagina.locator('.cuenta summary').click();
+    await pagina.locator('.cuenta-menu').getByRole('link', { name: 'Diagnóstico' }).click();
+    await pagina.getByRole('heading', { name: 'Diagnóstico' }).waitFor({ timeout: 30000 });
+    await pagina.locator('.diagnostico dd', { hasText: 'correcto (200)' }).waitFor({ timeout: 30000 });
+    check((await pagina.locator('main').innerText()).trim().length > 0,
+      'el diagnóstico no queda en blanco');
+    check(await pagina.locator('.ficha, li.tomo').count() === 0,
+      'el diagnóstico no muestra datos de la colección');
+
+    const filasDiagnostico = await pagina.locator('.diagnostico dt').evaluateAll((titulos) =>
+      titulos.map((dt) => [dt.textContent.trim(), dt.nextElementSibling?.textContent.trim() ?? '']));
+    const diagnostico = Object.fromEntries(filasDiagnostico);
+    check(filasDiagnostico.length === 6 && Object.values(diagnostico).every((valor) => valor.length > 0),
+      'el diagnóstico muestra las seis filas con valor');
+    check(/^\d+\.\d+\.\d+$/.test(diagnostico['Versión'] ?? ''),
+      `el diagnóstico muestra la versión (${diagnostico['Versión']})`);
+    check((diagnostico['API'] ?? '') === API,
+      `el diagnóstico muestra la base de la API (${diagnostico['API']})`);
+    check(/^\d+ ms$/.test(diagnostico['Latencia'] ?? ''),
+      `el diagnóstico muestra la latencia (${diagnostico['Latencia']})`);
+    check((diagnostico['Cuenta'] ?? '').includes(emisor.nombre),
+      `el diagnóstico muestra la cuenta con sesión (${diagnostico['Cuenta']})`);
+    check((diagnostico['Token'] ?? '').startsWith('caduca el '),
+      'el diagnóstico muestra la caducidad del token sin el token');
+
+    const respuestaSalud = pagina.waitForResponse((respuesta) =>
+      respuesta.url().endsWith('/health'), { timeout: 30000 });
+    await pagina.getByRole('button', { name: 'Volver a medir' }).click();
+    check((await respuestaSalud).ok(), 'volver a medir consulta la salud de la API');
+    await pagina.waitForFunction(() => {
+      const boton = [...document.querySelectorAll('button')]
+        .find((elemento) => elemento.textContent.trim() === 'Volver a medir');
+      const filaEstado = [...document.querySelectorAll('.diagnostico dt')]
+        .find((dt) => dt.textContent.trim() === 'Estado de la API');
+      return boton && !boton.disabled
+        && filaEstado?.nextElementSibling?.textContent.trim() === 'correcto (200)';
+    }, null, { timeout: 30000 });
+    check(true, 'volver a medir actualiza el diagnóstico');
+
+    check(await pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      'el diagnóstico no desborda horizontalmente a 375 px');
+    await pagina.screenshot({ path: path.join(ARTIFACTS, 'diagnostico-375.png'), fullPage: true });
+
+    await pagina.getByRole('link', { name: /Colección/ }).click();
+    await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor({ timeout: 30000 });
+    check(await pagina.locator('.ficha').count() === seriesIniciales,
+      'el diagnóstico vuelve a la colección con la sesión abierta');
+    if (await pagina.locator('details.cuenta').evaluate((menu) => menu.open)) {
+      await pagina.locator('.cuenta summary').click();
+    }
+
     // El cierre de sesión limpia y vuelve al inicio: sin sesión no queda
     // llamada que rebote al emisor ni vista colgada. Antes de pulsarlo se
     // retiene lo que MSAL deja en el almacenamiento, para comprobar después
@@ -360,6 +413,55 @@ async function leerAlmacenamiento(pagina) {
       'la pantalla sin sesión no desborda a 375 px');
     check(erroresVacios.length === 0, 'la pantalla sin sesión no lanza excepciones de JavaScript');
     await contextoVacio.close();
+
+    // Un fallo de arranque distinto de la falta de claves tampoco deja la web
+    // en blanco: un emisor en AuthoritiesConocidas que no es local hace fallar
+    // el arranque y debe verse la pantalla de error con una salida.
+    const contextoFallo = await navegador.newContext({
+      viewport: { width: 375, height: 812 },
+      ignoreHTTPSErrors: true
+    });
+    const paginaFallo = await contextoFallo.newPage();
+    const configuracionConFallo = {
+      ...CONFIGURACION,
+      Autenticacion: {
+        ...CONFIGURACION.Autenticacion,
+        AuthoritiesConocidas: ['https://example.com']
+      }
+    };
+    await paginaFallo.route('**/appsettings*.json', (respuesta) => respuesta.fulfill({
+      contentType: 'application/json',
+      body: JSON.stringify(configuracionConFallo)
+    }));
+
+    const erroresFallo = [];
+    paginaFallo.on('pageerror', (error) => {
+      erroresFallo.push(error.message);
+      console.log(`pageerror con fallo de arranque: ${error.message}`);
+    });
+
+    await paginaFallo.goto(WEB, { waitUntil: 'domcontentloaded' });
+    await paginaFallo.getByRole('heading', { name: 'No se pudo iniciar la web' })
+      .waitFor({ timeout: 30000 });
+    check(true, 'un fallo de arranque distinto muestra una pantalla de error');
+    const textoError = await paginaFallo.locator('.error-arranque').innerText();
+    check(textoError.includes('Fallo de configuración o de arranque')
+        && !textoError.includes('https://example.com'),
+      'la pantalla de error usa un mensaje genérico sin exponer el detalle');
+    const salida = paginaFallo.locator('main').getByRole('link', { name: 'Recargar' });
+    check(await salida.isVisible() && await salida.getAttribute('href') === '.',
+      'la pantalla de error tiene una salida visible');
+    check(await paginaFallo.locator('.loading-progress').count() === 0,
+      'el fallo de arranque no deja el cargador en pantalla');
+    for (const ancho of [320, 375, 768, 1024, 1440]) {
+      await paginaFallo.setViewportSize({ width: ancho, height: 900 });
+      await paginaFallo.waitForTimeout(150);
+      check(await paginaFallo.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        `la pantalla de error de arranque no desborda a ${ancho} px`);
+    }
+    check(erroresFallo.length === 0,
+      'la pantalla de error de arranque no lanza excepciones de JavaScript');
+    await contextoFallo.close();
 
     console.log('PRUEBA DE INTERFAZ CON SESIÓN: OK');
   } catch (error) {

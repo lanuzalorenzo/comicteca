@@ -261,5 +261,6 @@ Cubre 133 pruebas: validación y formato compartidos, DTOs, filtro y paginación
 - No se ha probado en un móvil real: ni el login, ni la instalación, ni el listado paginado, ni el detalle con sus acciones, ni el flujo con la cuenta del propietario.
 - El emulador arrancó y la app se instaló y abrió en la pantalla de acceso el 2026-11-28 (Android 15, API 35); falta entrar con la cuenta real y la prueba en un móvil físico.
 - No se ha instalado un APK firmado con la clave de distribución en un móvil real; en el emulador sí se instaló el APK firmado de la release.
+- No tiene límite de error global equivalente al `ErrorBoundary` de la web: `PantallaSinConfiguracionPage` cubre claves ausentes y configuración inválida al arrancar, pero un fallo de render no tiene pantalla propia.
 - La pantalla no se ha revisado con lector de pantalla ni en un dispositivo de gama baja.
 - En una PR el CI compila con una clave efímera y descarta el APK; en `main` lo firma con la clave del propietario y lo publica en la release privada. Lo que se publica en el run es la cobertura y el SBOM, no el binario.
