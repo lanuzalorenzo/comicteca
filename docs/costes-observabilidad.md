@@ -1,22 +1,22 @@
 # El coste de la observabilidad: qué se factura y qué no
 
-> **Estado:** Diseño (2026-12-12). Propuesta pendiente de aprobación del propietario; se validará cuando exista una medida de ingesta del workspace y el lote de telemetría esté desplegado.
+> **Estado:** Diseño (2026-12-14). Decisión del propietario aprobada; se validará cuando exista una medida de ingesta del workspace y el exportador de Application Insights esté desplegado y medido.
 
-Piensa en la observabilidad como el recibo de la luz de la aplicación: no se paga por tener el contador, sino por lo que consume y por el tiempo que se guarda el histórico. En Azure, cada gigabyte de registro que entra, cada día extra de retención y cada regla de alerta tienen precio. Esta nota calcula cuánto puede costar la observabilidad de Comicteca, qué parte cae en la franja gratuita y qué controles acotan la factura. No despliega ni contrata nada: los precios son de la lista pública, los volúmenes son supuestos y la configuración propuesta queda pendiente de aprobación del propietario.
+Piensa en la observabilidad como el recibo de la luz de la aplicación: no se paga por tener el contador, sino por lo que consume y por el tiempo que se guarda el histórico. En Azure, cada gigabyte de registro que entra, cada día extra de retención y cada regla de alerta tienen precio. Esta nota calcula cuánto puede costar la observabilidad de Comicteca, qué parte cae en la franja gratuita y qué controles acotan la factura. No despliega ni contrata nada: los precios son de la lista pública, los volúmenes son supuestos y la configuración elegida está aprobada, pero no aplicada.
 
 ## Resumen
 
-**Esta nota asume el lote de telemetría de `feat/telemetria-appinsights`, pendiente de merge.** En `main` no existen todavía Application Insights ni las alertas y la API no monta el exportador; el orden previsto es mergear primero la telemetría y después usar esta nota como análisis de su coste. En esa rama, la plantilla declara un workspace de Log Analytics `PerGB2018` con retención de 30 días, un recurso de Application Insights basado en workspace y tres alertas programadas sobre la tabla `requests` de Application Insights (en el workspace, `AppRequests`): 5xx por encima del 5 %, p95 por encima de 2 s y más de 5 fallos, evaluadas cada 5 minutos sobre los últimos 15. La API monta el exportador de Azure Monitor solo cuando existe `APPLICATIONINSIGHTS_CONNECTION_STRING`; sin ella arranca igual y no exporta. En la misma rama, [`docs/capacidades.md`](capacidades.md) mantiene la observabilidad en **Parcial** porque el exportador no está probado en el despliegue.
+**Esta nota analiza el coste del lote de telemetría ya fusionado en `main` el 2026-12-12** (PR #82). La plantilla declara un workspace de Log Analytics `PerGB2018` con retención de 30 días, un recurso de Application Insights basado en workspace y tres alertas programadas sobre la tabla `requests` de Application Insights (en el workspace, `AppRequests`): 5xx por encima del 5 %, p95 por encima de 2 s y más de 5 fallos, evaluadas cada 5 minutos sobre los últimos 15. La API monta el exportador de Azure Monitor solo cuando existe `APPLICATIONINSIGHTS_CONNECTION_STRING`; sin ella arranca igual y no exporta. [`docs/capacidades.md`](capacidades.md) mantiene la observabilidad en **Parcial** porque el exportador no está probado en el despliegue.
 
 Con los precios de `eastus2` consultados el 12 de diciembre de 2026, el escenario central de **5 GB/mes, 30 días de retención y tres alertas a 5 minutos** cuesta **USD 4,50 al mes**: los 5 GB entran en la franja gratuita por cuenta de facturación, la retención de 30 días no supera los 31 días incluidos y las tres reglas suman USD 4,50. El mismo escenario a 20 GB/mes cuesta **USD 45,90** porque 15 GB se facturan a USD 2,76/GB. A 90 días, el peor caso añade USD 0,23, 1,14 o 4,57 según el volumen, siempre que la ingesta no sea de Application Insights; los datos de Application Insights tienen 90 días incluidos.
 
-> **Propuesta pendiente de aprobación del propietario.** Muestreo limitado a 5 trazas/s, tope diario de 0,25 GB, retención de 30 días, sin archivo y presupuesto de 10 €/mes con avisos al 50 %, 80 % y 100 %. Coste esperado en el escenario de 5 GB/mes: USD 4,50/mes, sin convertir a euros en esta nota. No se aplica ningún cambio en este lote.
+> **Decisión del propietario (2026-12-14).** Muestreo limitado a 5 trazas/s, tope diario de 0,25 GB, retención de 30 días, sin archivo y presupuesto de 10 €/mes con avisos al 50 %, 80 % y 100 %. Coste esperado en el escenario de 5 GB/mes: USD 4,50/mes, sin convertir a euros en esta nota. No se aplica ningún cambio en este lote.
 
 ## Lo que hay y lo que se factura
 
 ### Piezas que entran en el coste
 
-El inventario completo estará en [`infra/README.md`](../infra/README.md) cuando se fusione la rama de telemetría; este checkout aún no lo incluye. Para el coste solo importan cuatro piezas:
+El inventario completo está en [`infra/README.md`](../infra/README.md). Para el coste solo importan cuatro piezas:
 
 - **Workspace de Log Analytics** `PerGB2018`, retención interactiva de 30 días, en `eastus2` (`ubicacionContenedores`). Recibe tanto la telemetría de Application Insights como los logs de Container Apps, así que ambas comparten ingesta y retención.
 - **Application Insights basado en workspace**: no añade un almacén aparte; su telemetría cae en las tablas `App*` del mismo workspace y se factura como ingesta de Analytics Logs.
@@ -137,11 +137,11 @@ El muestreo afecta a las trazas, no a las métricas. En .NET, los logs pueden se
 
 El tope diario es un seguro, no una herramienta de optimización: la propia documentación advierte de que, al alcanzarlo, se deja de recoger y se pierde visibilidad. Para el día a día, el filtrado en origen y el muestreo son mejores; el tope solo evita una factura descontrolada por un bucle o un pico.
 
-## Decisión propuesta
+## Decisión
 
-Propuesta para Comicteca, **pendiente de aprobación del propietario**. No se aplica en este lote: ni plantilla, ni portal, ni presupuesto.
+Decisión para Comicteca, **aprobada por el propietario el 2026-12-14**. No se aplica en este lote: ni plantilla, ni portal, ni presupuesto.
 
-| Palanca | Propuesta | Efecto |
+| Palanca | Decisión | Efecto |
 |---|---|---|
 | Muestreo | Dejar explícito el límite de **5 trazas/s** en el exportador; no bajar a porcentaje fijo mientras el volumen medido sea inferior a 5 GB/mes | Con el tráfico actual no recorta; acota una subida. Si durante dos meses seguidos se superan 5 GB/mes, bajar a 2 trazas/s o a un 25 % fijo, con la medida delante |
 | Tope diario | **0,25 GB/día** en el workspace y en Application Insights; el efectivo es el mínimo de los dos | Techo de unos 7,5 GB/mes; coste máximo aproximado de USD 11,40/mes contando alertas, antes de retención |
@@ -150,9 +150,9 @@ Propuesta para Comicteca, **pendiente de aprobación del propietario**. No se ap
 | Filtrado en origen | `Warning` para `Microsoft.AspNetCore` y ruido de infraestructura; `Information` solo para `Comicteca`; excluir `/health` de la telemetría de peticiones | Reduce logs de peticiones sanas y health checks; conserva errores y escrituras |
 | Presupuesto | **10 €/mes** en la suscripción, con avisos al 50 % y 80 % del gasto real y al 100 % de la previsión | El presupuesto actual de 1 € es inferior a los USD 4,50 de las alertas; 10 € dejan margen para el escenario de 5 GB y avisan antes del de 20 GB. No es una conversión de USD a EUR: la factura aplica su tipo de cambio |
 
-**Coste esperado del escenario elegido:** 5 GB/mes, 30 días, tres alertas a 5 minutos = **USD 4,50/mes**. Si el volumen real es 1 GB/mes, el total sigue siendo USD 4,50; si es 20 GB/mes, sube a USD 45,90. El presupuesto de 10 € no cubre el escenario de 20 GB: precisamente por eso avisa. Para cubrirlo habría que subirlo a un umbral del orden de 50 € o aceptar que el aviso llegue antes.
+**Coste esperado del escenario elegido:** 5 GB/mes, 30 días, tres alertas a 5 minutos = **USD 4,50/mes**. Si el volumen real es 1 GB/mes, el total sigue siendo USD 4,50; si es 20 GB/mes, sube a USD 45,90. El presupuesto de 10 € no cubre el escenario de 20 GB: precisamente por eso avisa. Para cubrirlo habría que subirlo a un umbral del orden de 50 € o aceptar que el aviso llegue antes. El tope de 0,25 GB/día lleva el peor mes a unos USD 11,40, así que el aviso de presupuesto llegaría antes que el tope: es la señal para revisar el volumen, no para subir el presupuesto a ciegas.
 
-La propuesta no toca la plantilla. Cuando el propietario la apruebe, el orden es: fijar el muestreo y el filtrado en el exportador, medir una semana, ajustar el tope al volumen observado y solo entonces mover el presupuesto. El tope y el presupuesto no se ponen a ciegas.
+La decisión no toca la plantilla en este lote: fija ya el muestreo (5 trazas/s), el tope (0,25 GB/día), la retención (30 días) y el presupuesto (10 €). El orden de aplicación es muestrear y filtrar en el exportador, medir una semana y revisar el tope y el presupuesto con el volumen delante; el tope solo sube si la medida lo justifica.
 
 ## Cómo se comprueba
 
@@ -196,7 +196,7 @@ AppRequests
 - **No hay conversión a euros.** Los precios son USD de la lista pública y el presupuesto está en euros; la factura aplica el tipo de cambio y los impuestos que correspondan.
 - **No hay compromiso de compra.** Los *commitment tiers* empiezan en 100 GB/día, muy por encima de estos escenarios, y tienen 31 días de compromiso; no se contratan.
 - **No hay retención de archivo.** El precio de USD 0,02/GB/mes es de referencia; no se configura ni se consulta con trabajos de búsqueda.
-- **No se ha probado el exportador en Azure.** En la rama de telemetría, la observabilidad sigue en **Parcial** en `docs/capacidades.md`; esta nota es de diseño y no sustituye la validación del exportador desplegado.
+- **No se ha probado el exportador en Azure.** En `main`, la observabilidad sigue en **Parcial** en `docs/capacidades.md`; esta nota es de diseño y no sustituye la validación del exportador desplegado.
 
 ## Fuera de alcance
 

@@ -79,7 +79,7 @@ La web y el cliente Android son dos clientes del mismo API. El contrato, el mode
 | `docs/adr/` | Decisiones con alternativas y consecuencias |
 | `docs/datos.md` | Origen del CSV, limpieza, cifras y límites |
 | `docs/capacidades.md` | Qué se puede afirmar y con qué prueba |
-| `docs/costes-observabilidad.md` | Qué se factura en Azure Monitor, escenarios de coste y controles propuestos |
+| `docs/costes-observabilidad.md` | Qué se factura en Azure Monitor, escenarios de coste y la decisión de controles |
 | `docs/plataforma.md` | Versión de .NET, qué se evaluó y no se usa, y cuándo se revisa |
 | `docs/pruebas.md` | Cómo se prueba en local: suite, interfaz, contenedores y checklist |
 | `docs/android.md` | Cliente Android: configuración, compilación, firma, instalación y límites |
