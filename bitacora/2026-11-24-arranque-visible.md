@@ -12,4 +12,4 @@ Entrada ligada al [ADR 0006](../docs/adr/0006-autenticacion-siempre.md), a [`ent
 ## Qué queda abierto
 
 - El run del CI de la rama y su fusión: la fila de `capacidades.md` queda como validada en local hasta que el e2e corra en `main`.
-- La pantalla cubre claves ausentes; otro error de arranque, como un emisor de `AuthoritiesConocidas` que no sea local, sigue sin pantalla propia.
+- El error de arranque distinto de claves ausentes quedó cubierto después, el 14 de diciembre de 2026: un emisor no local en `AuthoritiesConocidas` hace fallar el arranque y la web muestra una pantalla genérica con salida «Recargar», sin exponer el detalle de la excepción, cubierta por la e2e en 320, 375, 768, 1024 y 1440 px. El límite de error de render usa la misma pantalla con texto de página; en Android falta el equivalente para fallos de render y la capacidad queda **Parcial**.
