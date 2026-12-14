@@ -1,0 +1,31 @@
+@* Pantalla cuando la web no puede montar la aplicación o una página falla
+   al renderizar. Se monta en lugar de App o desde su límite de error: no expone
+   el detalle de la excepción en el HTML público, pero deja una salida. *@
+
+<PageTitle>Comicteca · @Titulo</PageTitle>
+
+<main class="contenido">
+    <header class="cabecera cabecera-documento">
+        <h1>@Titulo</h1>
+        <p class="resumen">@Resumen</p>
+    </header>
+
+    <section class="arranque" aria-labelledby="titulo-arranque">
+        <h2 id="titulo-arranque">Qué ha fallado</h2>
+        <p class="error-arranque"><code>@Mensaje</code></p>
+
+        <p>Recarga la página para volver a intentarlo. Si el fallo sigue, revisa la configuración de la web.</p>
+        <p><a class="boton boton-secundario salida-arranque" href=".">Recargar</a></p>
+    </section>
+</main>
+
+@code {
+    [Parameter]
+    public string Titulo { get; set; } = "No se pudo iniciar la web";
+
+    [Parameter]
+    public string Resumen { get; set; } = "La aplicación ha fallado al arrancar y no puede mostrar la colección.";
+
+    [Parameter]
+    public string Mensaje { get; set; } = "Fallo de configuración o de arranque.";
+}

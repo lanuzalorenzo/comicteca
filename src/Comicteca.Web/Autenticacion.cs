@@ -67,31 +67,33 @@ public static class Autenticacion
         var cliente = configuracion["Autenticacion:ClientId"]!;
         var ambito = configuracion["Autenticacion:ApiScope"]!;
 
+        // MSAL valida el emisor contra el descubrimiento de la instancia de
+        // Microsoft. Un emisor propio se declara aquí; con el tenant real la
+        // lista va vacía y la validación no se relaja. Se comprueba antes de
+        // registrar MSAL para que un emisor ajeno falle en el arranque y no a
+        // mitad del primer render.
+        var conocidas = configuracion
+            .GetSection("Autenticacion:AuthoritiesConocidas")
+            .Get<string[]>() ?? [];
+        foreach (var conocida in conocidas)
+        {
+            // Solo direcciones locales: la lista existe para la prueba de
+            // interfaz y no puede aceptar un emisor público.
+            if (!Uri.TryCreate(conocida, UriKind.Absolute, out var emisor) || !emisor.IsLoopback)
+            {
+                throw new InvalidOperationException(
+                    $"Autenticacion:AuthoritiesConocidas solo admite emisores locales, y «{conocida}» " +
+                    "no lo es. Es una facilidad de la prueba de interfaz, no una forma de aceptar " +
+                    "un emisor ajeno.");
+            }
+        }
+
         servicios.AddMsalAuthentication(opciones =>
         {
             opciones.ProviderOptions.Authentication.Authority = authority;
             opciones.ProviderOptions.Authentication.ClientId = cliente;
             opciones.ProviderOptions.DefaultAccessTokenScopes.Add(ambito);
             opciones.ProviderOptions.LoginMode = "redirect";
-
-            // MSAL valida el emisor contra el descubrimiento de la instancia de
-            // Microsoft. Un emisor propio se declara aquí; con el tenant real la
-            // lista va vacía y la validación no se relaja.
-            var conocidas = configuracion
-                .GetSection("Autenticacion:AuthoritiesConocidas")
-                .Get<string[]>() ?? [];
-            foreach (var conocida in conocidas)
-            {
-                // Solo direcciones locales: la lista existe para la prueba de
-                // interfaz y no puede aceptar un emisor público.
-                if (!Uri.TryCreate(conocida, UriKind.Absolute, out var emisor) || !emisor.IsLoopback)
-                {
-                    throw new InvalidOperationException(
-                        $"Autenticacion:AuthoritiesConocidas solo admite emisores locales, y «{conocida}» " +
-                        "no lo es. Es una facilidad de la prueba de interfaz, no una forma de aceptar " +
-                        "un emisor ajeno.");
-                }
-            }
 
             if (conocidas.Length > 0)
             {
