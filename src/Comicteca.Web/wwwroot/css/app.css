@@ -517,6 +517,18 @@ body {
     color: var(--accent-hover);
 }
 
+.arranque p.error-arranque {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.salida-arranque {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+
 .campos {
     display: grid;
     gap: 0.75rem;
