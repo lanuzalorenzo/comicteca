@@ -24,28 +24,39 @@ public sealed class ModelosJsonTests
     }
 
     [Fact]
-    public void La_lista_se_deserializa_con_los_tipos_del_contrato()
+    public void La_pagina_se_deserializa_con_los_tipos_del_contrato()
     {
         const string json = """
-            [
-              {
-                "id": "11111111-1111-1111-1111-111111111111",
-                "titulo": "Serie",
-                "editorial": "Editorial",
-                "numeros": [1, null],
-                "tomos": [
-                  { "id": "22222222-2222-2222-2222-222222222222", "numero": 1, "edicion": "Normal" }
-                ]
-              }
-            ]
+            {
+              "series": [
+                {
+                  "id": "11111111-1111-1111-1111-111111111111",
+                  "titulo": "Serie",
+                  "editorial": "Editorial",
+                  "numeros": [1, null],
+                  "tomos": [
+                    { "id": "22222222-2222-2222-2222-222222222222", "numero": 1, "edicion": "Normal" }
+                  ]
+                }
+              ],
+              "pagina": 1,
+              "tamanoPagina": 24,
+              "total": 1,
+              "totalSeries": 1,
+              "totalTomos": 2,
+              "editoriales": ["Editorial"]
+            }
             """;
 
-        var series = JsonSerializer.Deserialize(json, ContextoJson.Default.ListSerieDto);
+        var pagina = JsonSerializer.Deserialize(json, ContextoJson.Default.PaginaDeSeriesDto);
 
-        var serie = Assert.Single(series!);
+        var serie = Assert.Single(pagina!.Series);
         Assert.Equal("Serie", serie.Titulo);
         Assert.Equal(2, serie.Total);
         Assert.Equal(1, Assert.Single(serie.Tomos).Numero);
+        Assert.Equal(1, pagina.Total);
+        Assert.Equal(2, pagina.TotalTomos);
+        Assert.Equal(["Editorial"], pagina.Editoriales);
     }
 
     [Fact]
@@ -72,7 +83,7 @@ public sealed class ModelosJsonTests
     }
 
     [Fact]
-    public void El_listado_filtra_por_editorial_y_texto_y_pagina_de_24_en_24()
+    public void El_listado_comparte_las_etiquetas_de_pagina_y_editorial()
     {
         var series = Enumerable.Range(1, 30)
             .Select(indice => new SerieDto(
@@ -83,17 +94,10 @@ public sealed class ModelosJsonTests
                 []))
             .ToList();
 
-        var porEditorial = Listado.Filtrar(series, null, "Norma");
-        var porTexto = Listado.Filtrar(series, "serie 2", null);
-
-        Assert.Equal(15, porEditorial.Count);
-        Assert.Equal(10, porTexto.Count);
-        Assert.Equal(24, Listado.Pagina(series, 1).Count);
-        Assert.Equal(6, Listado.Pagina(series, 2).Count);
         Assert.Equal(2, Listado.TotalPaginas(30));
         Assert.Equal("1–24 de 30", Listado.Mostrando(30, 1));
         Assert.Equal("Todas las editoriales", Listado.TodasLasEditoriales);
-        Assert.Equal(["Glénat", "Norma"], Listado.Editoriales(series));
+        Assert.Equal(["Glénat", "Norma"], Listado.Editoriales(series.Select(serie => serie.Editorial)));
     }
 
     private static SerieDto Serie(int?[] numeros) =>

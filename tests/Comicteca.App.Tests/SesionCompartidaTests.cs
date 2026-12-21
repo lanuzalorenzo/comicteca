@@ -19,10 +19,23 @@ public sealed class SesionCompartidaTests
         new(SerieUno, "Bleach", "Glénat", [1, 2], [new TomoDto(Guid.NewGuid(), 1, "Normal")]),
     ];
 
-    private static ServidorFalso Api() => new((_, _) => Task.FromResult(
-        ServidorFalso.Respuesta(
-            HttpStatusCode.OK,
-            JsonSerializer.Serialize(Coleccion(), ContextoJson.Default.ListSerieDto))));
+    private static ServidorFalso Api()
+    {
+        var series = Coleccion();
+        var pagina = new PaginaDeSeriesDto(
+            [.. series],
+            1,
+            Listado.TamanoPagina,
+            series.Count,
+            series.Count,
+            series.Sum(serie => serie.Total),
+            Listado.Editoriales(series.Select(serie => serie.Editorial)).ToArray());
+
+        return new((_, _) => Task.FromResult(
+            ServidorFalso.Respuesta(
+                HttpStatusCode.OK,
+                JsonSerializer.Serialize(pagina, ContextoJson.Default.PaginaDeSeriesDto))));
+    }
 
     private static (InicioViewModel Inicio, SerieViewModel Serie, ServicioSesion Servicio,
         SesionPagina Pagina, AlmacenFalso Almacen, InteraccionFalsa Interaccion, ServidorFalso Api) Crear()

@@ -103,8 +103,16 @@ app.UseAuthorization();
 
 app.MapApiHealthChecks().DisableRateLimiting().AllowAnonymous();
 
-app.MapGet("/api/series", async (ISerieReader lector, CancellationToken cancellationToken) =>
-    Results.Ok(await lector.ListarAsync(cancellationToken)));
+app.MapGet("/api/series", async (
+    int? pagina,
+    int? tamano,
+    string? texto,
+    string? editorial,
+    ISerieReader lector,
+    CancellationToken cancellationToken) =>
+    Results.Ok(await lector.ListarAsync(
+        ConsultaDeSeries.Crear(pagina, tamano, texto, editorial),
+        cancellationToken)));
 
 app.MapGet("/api/series/{id:guid}", async Task<Results<Ok<SerieDto>, NotFound>> (
     Guid id,

@@ -2,7 +2,7 @@
 
 Una casa no se protege cambiando la cerradura: se protege sabiendo por dónde se entra. Esta página hace eso con la API: recorre cada puerta, dice qué podría pasar por ella y qué control la cierra. No es un inventario de herramientas, sino la lista de lo que hoy frena un ataque, lo que solo está diseñado y lo que sigue abierto.
 
-**Última revisión:** 30 de noviembre de 2026.
+**Última revisión:** 21 de diciembre de 2026.
 **Alcance:** la API (`/health`, `/api/series` y `/api/auditoria`), la web que la consume y la base de datos local y de Azure SQL. Quedan fuera la cuenta de Azure, la suscripción y el pipeline de despliegue: no se protegen desde el código.
 
 ## 1. Puertas de entrada
@@ -12,7 +12,7 @@ La API tiene ocho rutas. Todas exigen un token de Entra ID de la cuenta permitid
 | Método | Ruta | Qué hace | Datos que toca |
 |---|---|---|---|
 | `GET` | `/health` | Responde que el servicio vive | Ninguno |
-| `GET` | `/api/series` | Devuelve la colección agrupada | Lectura completa |
+| `GET` | `/api/series` | Devuelve una página filtrada por texto y editorial, con totales y editoriales | Lectura acotada a una página de hasta 100 series |
 | `GET` | `/api/series/{id}` | Devuelve una serie con sus tomos, o 404 | Lectura de una serie |
 | `POST` | `/api/series` | Da de alta una serie | Escritura |
 | `DELETE` | `/api/series/{id}` | Da de baja una serie | Escritura |
@@ -64,7 +64,7 @@ Los estados de estos controles, con su prueba, están en [capacidades.md](capaci
 | Sin secretos en el historial | `.gitleaks.toml`, CI | Cubre el historial alcanzable; no un clon ya hecho |
 | Sin secretos en lo que se sirve al navegador | `scripts/comprobar-web-publicada.sh`, CI | Los dos `appsettings` publicados solo llevan claves del registro y `wwwroot` no trae llaves por cabecera ni por extensión; no audita el contenido de las librerías de terceros ni un archivo suelto con otro nombre |
 | Dependencias auditadas | CI | NuGet y npm; no cubre la imagen |
-| Entrada acotada por contratos | `Api/Contratos.cs` | Prueba negativa en `EscrituraApiTests`: un `id` o un campo fuera del contrato se ignoran; serie y tomo se identifican por la ruta |
+| Entrada acotada por contratos | `Api/Contratos.cs`, `ConsultaDeSeries` | Prueba negativa en `EscrituraApiTests`: un `id` o un campo fuera del contrato se ignoran; serie y tomo se identifican por la ruta. En el listado, página mínima 1, tamaño entre 1 y 100 (24 por defecto) y filtros recortados; el texto y la editorial se enlazan como parámetros de EF Core |
 
 ## 5. Controles previstos
 
@@ -88,7 +88,7 @@ Los estados de estos controles, con su prueba, están en [capacidades.md](capaci
 - **La auditoría será un registro de aplicación**, no una prueba inmutable ni firmada.
 - **SQLite en local no tiene copia automática.** En Azure la copia la pone la plataforma y hay que comprobarla, no darla por hecha.
 - **El umbral del límite no está calibrado** y no hay pruebas de carga.
-- **La cobertura se mide en el contrato y en el núcleo Android.** `tests/Comicteca.Client.Tests` fija el umbral del 80 % de línea sobre `Comicteca.Client` (94,77 % medido en local el 12 de diciembre de 2026, sin el código generado del contexto de serialización) y el núcleo Android mantiene el 70 % en `android.yml`. La web y la app se siguen probando de extremo a extremo; la interfaz de Blazor no tiene pruebas de componente.
+- **La cobertura se mide en el contrato y en el núcleo Android.** `tests/Comicteca.Client.Tests` fija el umbral del 80 % de línea sobre `Comicteca.Client` (89,93 % medido en local el 21 de diciembre de 2026, sin el código generado del contexto de serialización) y el núcleo Android mantiene el 70 % en `android.yml`. La web y la app se siguen probando de extremo a extremo; la interfaz de Blazor no tiene pruebas de componente.
 - **El CORS solo limita navegadores.** No autentica ni protege de otros clientes.
 
 ## 7. Cómo se mantiene
