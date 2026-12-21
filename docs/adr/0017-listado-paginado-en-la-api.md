@@ -1,7 +1,7 @@
 # 0017 — Listado paginado y filtrado en la API
 
 **Fecha:** 21 de diciembre de 2026
-**Estado:** Aceptada (implementada y verificada en local; pendiente de desplegar y medir en Azure)
+**Estado:** Aceptada (implementada y verificada en local; desplegada en Azure el 21 de diciembre de 2026; pendiente la medida de tiempos en frío y caliente)
 
 ## De qué iba
 
@@ -40,7 +40,7 @@ El 21 de diciembre de 2026, con autorización del propietario y en solo lectura,
 - En caliente tras ese arranque, `/api/series` tardó 1,38–1,43 s en total y 1,17–1,22 s hasta el primer byte; en una tanda anterior, 1,03–1,29 s y 0,83–1,09 s. `/health` caliente tarda 0,34–0,42 s.
 - El plan de Container Apps es `minReplicas: 0` y `maxReplicas: 1`; Azure SQL tiene `autoPauseDelay` de 60 minutos. El arranque en frío de Container Apps domina la primera visita; la pausa de SQL no llegó a activarse en esta medida y queda por comprobar en una inactividad más larga.
 
-La paginación nueva todavía no está desplegada: medirla exige fusionar este lote, actualizar manualmente la revisión de la API con la imagen firmada y repetir estas sondas. Eso queda fuera de este lote y necesita autorización explícita.
+La paginación nueva está desplegada en la revisión `ca-comicteca-dev-eus2-ynl2xg--0000005` desde el 21 de diciembre de 2026, con la imagen firmada `ghcr.io/lanuzalorenzo/comicteca-api@sha256:75e5a8f2814d746f70cac32cd4eccf50f9ced97319d0346174b6477a74f99982`. Comprobada con un token de cliente público, `pagina=1` y `pagina=2` devuelven páginas distintas y los totales y editoriales coinciden; el tamaño exacto de la respuesta y el recuento de la colección no se publican. La medida de tiempos en frío y en caliente de esta revisión queda pendiente: durante la ventana de espera la réplica no bajó a 0 por tráfico concurrente, así que no se puede presentar como arranque en frío.
 
 ## Medida local
 
@@ -57,4 +57,4 @@ Es una medida local de la lectura y la respuesta, no del despliegue: no incluye 
 
 En local, con los comandos de `AGENTS.md` §Verificación: `dotnet build Comicteca.slnx -c Release -warnaserror`, `dotnet test Comicteca.slnx -c Release --no-build`, `dotnet format Comicteca.slnx --verify-no-changes --no-restore` y `dotnet test tests/Comicteca.App.Tests/Comicteca.App.Tests.csproj -c Release`.
 
-Las pruebas que sostienen el cambio están en `tests/Comicteca.Tests/SeriesApiTests.cs` —página, totales, editoriales, normalización de página y tamaño, ajuste de página fuera de rango y filtros por texto y editorial—, `tests/Comicteca.Tests/FiltroUnicodeTests.cs` —tildes y mayúsculas en SQLite—, `tests/Comicteca.Tests/ContratoDelListadoTests.cs` —compatibilidad servidor-cliente—, `tests/Comicteca.Client.Tests/ListadoTests.cs` y `tests/Comicteca.App.Tests/InicioViewModelTests.cs` —paginación, filtros, cancelación de una búsqueda anterior, recarga al desaparecer la editorial filtrada y `ApiRutas.Listado`—. La e2e `tests/e2e/prueba-web.js` espera las respuestas de la API con `editorial` y `texto` antes de comprobar la lista.
+Las pruebas que sostienen el cambio están en `tests/Comicteca.Tests/SeriesApiTests.cs` —página, totales, editoriales, normalización de página y tamaño, ajuste de página fuera de rango y filtros por texto y editorial—, `tests/Comicteca.Tests/FiltroUnicodeTests.cs` —tildes y mayúsculas en SQLite—, `tests/Comicteca.Tests/ContratoDelListadoTests.cs` —compatibilidad servidor-cliente—, `tests/Comicteca.Client.Tests/ListadoTests.cs` y `tests/Comicteca.App.Tests/InicioViewModelTests.cs` —paginación, filtros, cancelación de una búsqueda anterior, recarga al desaparecer la editorial filtrada y `ApiRutas.Listado`—. La e2e `tests/e2e/prueba-web.js`, con un CSV sintético de 30 series en `tests/e2e/coleccion-e2e.csv`, espera las respuestas de la API con `editorial` y `texto`, prueba Siguiente y Anterior y comprueba que mientras espera la respuesta se marca `aria-busy`, se bloquea el paginado, sigue visible la página anterior y se muestra «Actualizando».

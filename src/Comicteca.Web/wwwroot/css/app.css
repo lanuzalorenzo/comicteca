@@ -356,6 +356,33 @@ body {
     outline-offset: 4px;
 }
 
+.estado-carga {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 2rem;
+    margin: 0;
+    color: var(--muted);
+    font-size: 12px;
+}
+
+.cargador {
+    display: inline-block;
+    flex: 0 0 auto;
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid var(--line-strong);
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: cargador-giro .8s linear infinite;
+}
+
+@keyframes cargador-giro {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
 .paginado {
     display: flex;
     flex-wrap: wrap;
@@ -369,6 +396,17 @@ body {
 
 .paginado span {
     text-align: center;
+}
+
+.paginado-texto {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.paginado-texto .cargador {
+    width: 0.875rem;
+    height: 0.875rem;
 }
 
 .volver {
