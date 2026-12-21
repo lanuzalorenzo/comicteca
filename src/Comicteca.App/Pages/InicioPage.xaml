@@ -129,6 +129,19 @@
                         <Label Text="{Binding ErrorAccion}"
                                IsVisible="{Binding HayErrorAccion}"
                                TextColor="{StaticResource Warning}" />
+
+                        <HorizontalStackLayout IsVisible="{Binding Actualizando}"
+                                               Spacing="8">
+                            <ActivityIndicator IsRunning="{Binding Actualizando}"
+                                               Color="{StaticResource Accent}"
+                                               WidthRequest="18"
+                                               HeightRequest="18"
+                                               VerticalOptions="Center" />
+                            <Label Text="Actualizando la colección…"
+                                   TextColor="{StaticResource Muted}"
+                                   FontSize="12"
+                                   VerticalOptions="Center" />
+                        </HorizontalStackLayout>
                     </VerticalStackLayout>
                 </CollectionView.Header>
 
@@ -161,6 +174,12 @@
                                TextColor="{StaticResource Muted}"
                                FontSize="12"
                                HorizontalTextAlignment="Center" />
+                        <ActivityIndicator IsRunning="{Binding Actualizando}"
+                                           IsVisible="{Binding Actualizando}"
+                                           Color="{StaticResource Accent}"
+                                           WidthRequest="16"
+                                           HeightRequest="16"
+                                           HorizontalOptions="Center" />
                         <HorizontalStackLayout Spacing="8" HorizontalOptions="Center">
                             <Button Text="Anterior"
                                     Command="{Binding PaginaAnteriorCommand}"

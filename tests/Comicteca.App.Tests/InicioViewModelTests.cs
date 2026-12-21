@@ -321,6 +321,48 @@ public sealed class InicioViewModelTests
     }
 
     [Fact]
+    public async Task Cambiar_de_pagina_mantiene_la_actual_y_avisa_hasta_que_responde()
+    {
+        var paginaDosIniciada = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var paginaDos = new TaskCompletionSource<HttpResponseMessage>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var servidor = new ServidorFalso(async (peticion, _) =>
+        {
+            if (Parametros(peticion.RequestUri).GetValueOrDefault("pagina") == "2")
+            {
+                paginaDosIniciada.TrySetResult();
+                return await paginaDos.Task;
+            }
+
+            return ServidorFalso.Respuesta(
+                HttpStatusCode.OK,
+                JsonPagina(30, peticion.RequestUri));
+        });
+        var contexto = Crear(api: servidor, conSesion: true, total: 30);
+        await contexto.Vm.IniciarAsync();
+
+        var cambio = ((ComandoAsync)contexto.Vm.PaginaSiguienteCommand).EjecutarAsync();
+        await paginaDosIniciada.Task;
+
+        Assert.True(contexto.Vm.Actualizando);
+        Assert.Equal(1, contexto.Vm.Pagina);
+        Assert.Equal(24, contexto.Vm.SeriesVisibles.Count);
+        Assert.False(contexto.Vm.PuedeIrAnterior);
+        Assert.False(contexto.Vm.PuedeIrSiguiente);
+
+        paginaDos.SetResult(ServidorFalso.Respuesta(
+            HttpStatusCode.OK,
+            JsonPagina(30, new Uri("http://prueba/api/series?pagina=2"))));
+        await cambio;
+
+        Assert.False(contexto.Vm.Actualizando);
+        Assert.Equal(2, contexto.Vm.Pagina);
+        Assert.Equal(6, contexto.Vm.SeriesVisibles.Count);
+        Assert.True(contexto.Vm.PuedeIrAnterior);
+        Assert.False(contexto.Vm.PuedeIrSiguiente);
+    }
+
+    [Fact]
     public async Task El_filtro_busca_por_titulo_y_editorial()
     {
         var contexto = Crear(conSesion: true);

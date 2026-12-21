@@ -164,7 +164,77 @@ async function leerAlmacenamiento(pagina) {
       'sin desbordamiento horizontal a 375 px');
 
     const seriesIniciales = await pagina.locator('.ficha').count();
-    check(seriesIniciales > 0, `la lista carga con ${seriesIniciales} series`);
+    check(seriesIniciales === 24, `la lista carga con ${seriesIniciales} series en la primera página`);
+
+    // La paginación se pide al servidor y avisa mientras espera la respuesta.
+    // La ruta de la página 2 se retiene para comprobar el estado de carga real.
+    let soltarPaginaDos;
+    const esperaPaginaDos = new Promise((resolver) => { soltarPaginaDos = resolver; });
+    let avisarPeticionDetenida;
+    const peticionDetenida = new Promise((resolver) => { avisarPeticionDetenida = resolver; });
+    const esPaginaDos = (url) =>
+      url.pathname.endsWith('/api/series') && url.searchParams.get('pagina') === '2';
+    const retenerPaginaDos = async (ruta) => {
+      if (ruta.request().method() !== 'GET') {
+        await ruta.continue();
+        return;
+      }
+      avisarPeticionDetenida();
+      await esperaPaginaDos;
+      await ruta.continue();
+    };
+    await pagina.route(esPaginaDos, retenerPaginaDos);
+
+    const primerTitulo = await pagina.locator('.ficha .titulo').first().innerText();
+    check(await pagina.getByRole('button', { name: 'Anterior' }).isDisabled(),
+      'en la primera página Anterior está deshabilitado');
+    check(!(await pagina.getByRole('button', { name: 'Siguiente' }).isDisabled()),
+      'con dos páginas Siguiente está habilitado');
+    const respuestaPaginaDos = pagina.waitForResponse((respuesta) => esPaginaDos(new URL(respuesta.url())));
+    const clicSiguiente = pagina.getByRole('button', { name: 'Siguiente' }).click();
+    await peticionDetenida;
+    await pagina.getByText('Actualizando la colección…').waitFor({ timeout: 10000 });
+    check(await pagina.locator('.coleccion-contenido').getAttribute('aria-busy') === 'true',
+      'al cambiar de página el listado marca aria-busy');
+    check(await pagina.getByRole('button', { name: 'Siguiente' }).isDisabled()
+      && await pagina.getByRole('button', { name: 'Anterior' }).isDisabled(),
+    'el paginado se bloquea mientras espera la respuesta');
+    check(await pagina.locator('.ficha').count() === 24
+      && await pagina.locator('.ficha .titulo').first().innerText() === primerTitulo,
+    'la página anterior sigue visible con el indicador de carga');
+    soltarPaginaDos();
+    await clicSiguiente;
+    check((await respuestaPaginaDos).ok(), 'la API responde a la página 2');
+    await pagina.waitForFunction(() =>
+      document.querySelector('.paginado')?.textContent.includes('Página 2 de 2 · 25–30 de 30')
+      && document.querySelector('.coleccion-contenido')?.getAttribute('aria-busy') === 'false');
+    check(await pagina.locator('.ficha').count() === 6, 'la página 2 muestra las seis series restantes');
+    check(await pagina.locator('.ficha .titulo').first().innerText() !== primerTitulo,
+      'la lista cambia al pasar de página');
+    check(!(await pagina.getByRole('button', { name: 'Anterior' }).isDisabled()),
+      'en la página 2 se puede volver');
+    check(await pagina.getByRole('button', { name: 'Siguiente' }).isDisabled(),
+      'en la última página no hay siguiente');
+    await pagina.unroute(esPaginaDos, retenerPaginaDos);
+
+    const respuestaPaginaUno = pagina.waitForResponse((respuesta) => {
+      const url = new URL(respuesta.url());
+      return url.pathname.endsWith('/api/series') && url.searchParams.get('pagina') === '1';
+    });
+    await pagina.getByRole('button', { name: 'Anterior' }).click();
+    check((await respuestaPaginaUno).ok(), 'la API responde a la página 1');
+    await pagina.waitForFunction(() =>
+      document.querySelector('.paginado')?.textContent.includes('Página 1 de 2 · 1–24 de 30')
+      && document.querySelector('.coleccion-contenido')?.getAttribute('aria-busy') === 'false');
+    check(await pagina.locator('.ficha').count() === 24
+      && await pagina.locator('.ficha .titulo').first().innerText() === primerTitulo,
+    'Anterior vuelve a la primera página');
+    check(await pagina.getByRole('button', { name: 'Anterior' }).isDisabled(),
+      'al volver a la primera página Anterior se deshabilita');
+    check(!(await pagina.getByRole('button', { name: 'Siguiente' }).isDisabled()),
+      'al volver a la primera página Siguiente se habilita');
+    check(await pagina.locator('.estado-carga').innerText() === '',
+      'el indicador de carga se retira al terminar');
 
     check(await pagina.locator('.lista li.tomo').count() === 0, 'el listado no anida tomos');
     await pagina.getByRole('button', { name: 'Filtros' }).click();
@@ -192,8 +262,6 @@ async function leerAlmacenamiento(pagina) {
       seriesIniciales);
     check(await pagina.getByRole('navigation', { name: 'Páginas de la colección' }).count() === 1,
       'el listado tiene paginado');
-    check(await pagina.getByRole('button', { name: 'Siguiente' }).isDisabled(),
-      'con menos de 24 series no hay segunda página');
 
     await pagina.getByRole('button', { name: 'Nueva serie' }).click();
     await pagina.getByRole('button', { name: 'Añadir serie' }).click();
