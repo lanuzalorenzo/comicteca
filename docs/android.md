@@ -6,7 +6,7 @@ El cliente Android es un corte vertical en **Parcial**: compila y se prueba en e
 
 - Entra y sale con Entra ID mediante MSAL.NET, navegador del sistema y PKCE.
 - El listado general muestra solo series con título, editorial y recuento. Cada una abre su detalle con los tomos, el alta de tomo y el borrado de tomo y de serie, con confirmación. No hay tomos ni formularios de tomo anidados en el listado.
-- Pagina de 24 en 24 y filtra por editorial y texto; cambiar cualquiera de los dos reinicia la página.
+- Pide páginas de 24 al servidor y filtra por editorial y texto en la API; cambiar cualquiera de los dos reinicia la página.
 - Cabecera y pie de identidad en todas las pantallas: marca, nombre, sesión y cierre; pie con marca, nombre y copyright.
 - Mismos estados y mensajes que la web: carga, error con reintento, serie o tomo que ya no existe, vacío, validaciones y confirmaciones.
 - Nada de género: el modelo no lo tiene y la exportación tampoco. El filtro es editorial y texto.
@@ -20,7 +20,7 @@ No sustituye a la web: consume la misma API, el mismo registro de Entra ID y el 
 
 | Ruta | Qué contiene |
 |---|---|
-| `src/Comicteca.Client` | DTOs, rutas, formato, validación, filtro y paginación compartidos con la web |
+| `src/Comicteca.Client` | DTOs, rutas, formato, validación y presentación del listado paginado compartidos con la web; el filtrado y el corte los hace la API |
 | `src/Comicteca.App.Core` | Cliente HTTP, sesión, ViewModels de listado y detalle, telemetría y registro. `net10.0`, sin MAUI; se prueba en Linux |
 | `src/Comicteca.App` | XAML, MSAL, SecureStorage, manifiesto y arranque. `net10.0-android` |
 | `tests/Comicteca.App.Tests` | xUnit, coverlet y un servidor HTTP falso: unitarios y de integración sin emulador |
@@ -254,7 +254,7 @@ dotnet test tests/Comicteca.App.Tests/Comicteca.App.Tests.csproj -c Release \
   /p:Threshold=70 /p:ThresholdType=line /p:ThresholdStat=total
 ```
 
-Cubre 133 pruebas: validación y formato compartidos, DTOs, filtro y paginación, ViewModels de listado y detalle (entrar, salir, cargar, error, reintento, alta de serie y de tomo, bajas con y sin confirmación), sesión, almacén, redacción del registro, configuración ausente, el cliente HTTP contra un servidor falso —200, 401, 403, 409, 429, 500, timeout, cancelación y fallo de red— y la resiliencia: un `POST` no se reintenta ante un fallo de red y un `GET` con 5xx se intenta tres veces. La cobertura se queda como artefacto del workflow; el umbral es 70 % de línea en Core y el 28 de noviembre de 2026 se midió 72,5 %.
+Cubre 136 pruebas del núcleo Android y de las piezas compartidas que consume: validación y formato, DTOs del contrato, listado paginado y filtros en servidor, ViewModels de listado y detalle (entrar, salir, cargar, error, reintento, alta de serie y de tomo, bajas con y sin confirmación), sesión, almacén, redacción del registro, configuración ausente, el cliente HTTP contra un servidor falso —200, 401, 403, 409, 429, 500, timeout, cancelación y fallo de red— y la resiliencia: un `POST` no se reintenta ante un fallo de red y un `GET` con 5xx se intenta tres veces. La cobertura se queda como artefacto del workflow; el umbral es 70 % de línea en Core y el 28 de noviembre de 2026 se midió 72,5 %.
 
 ## Límites
 

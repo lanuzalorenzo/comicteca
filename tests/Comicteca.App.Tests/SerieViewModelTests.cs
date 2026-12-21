@@ -25,13 +25,23 @@ public sealed class SerieViewModelTests
         [1],
         [new TomoDto(TomoId, 1, "Normal")]);
 
-    private static string JsonSerie() => JsonSerializer.Serialize(
-        new List<SerieDto>
-        {
+    private static string JsonSerie()
+    {
+        SerieDto[] series =
+        [
             SerieDePrueba(),
             new(Guid.NewGuid(), "Akira", "Norma", [], []),
-        },
-        ContextoJson.Default.ListSerieDto);
+        ];
+        var pagina = new PaginaDeSeriesDto(
+            series,
+            1,
+            Listado.TamanoPagina,
+            series.Length,
+            series.Length,
+            series.Sum(serie => serie.Total),
+            ["Glénat", "Norma"]);
+        return JsonSerializer.Serialize(pagina, ContextoJson.Default.PaginaDeSeriesDto);
+    }
 
     private static string JsonUnaSerie() =>
         JsonSerializer.Serialize(SerieDePrueba(), ContextoJson.Default.SerieDto);

@@ -26,8 +26,8 @@ public sealed class EscrituraApiTests(ApiFactory factory) : IClassFixture<ApiFac
         var serie = await cliente.GetFromJsonAsync<SerieDto>($"/api/series/{creada.Id}");
         Assert.Equal("Serie Nueva", serie?.Titulo);
 
-        var series = await cliente.GetFromJsonAsync<List<SerieDto>>("/api/series");
-        Assert.Contains(series!, serie => serie.Titulo == "Serie Nueva");
+        var pagina = await cliente.GetFromJsonAsync<PaginaDeSeriesDto>("/api/series");
+        Assert.Contains(pagina!.Series, serie => serie.Titulo == "Serie Nueva");
     }
 
     [Fact]
@@ -102,8 +102,8 @@ public sealed class EscrituraApiTests(ApiFactory factory) : IClassFixture<ApiFac
         var respuesta = await cliente.DeleteAsync($"/api/series/{id}");
 
         Assert.Equal(HttpStatusCode.NoContent, respuesta.StatusCode);
-        var series = await cliente.GetFromJsonAsync<List<SerieDto>>("/api/series");
-        Assert.DoesNotContain(series!, serie => serie.Id == id);
+        var pagina = await cliente.GetFromJsonAsync<PaginaDeSeriesDto>("/api/series");
+        Assert.DoesNotContain(pagina!.Series, serie => serie.Id == id);
     }
 
     [Fact]
@@ -127,8 +127,8 @@ public sealed class EscrituraApiTests(ApiFactory factory) : IClassFixture<ApiFac
             new { numero = 3, edicion = "Cartoné" });
 
         Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
-        var series = await cliente.GetFromJsonAsync<List<SerieDto>>("/api/series");
-        var serie = Assert.Single(series!, otra => otra.Id == id);
+        var pagina = await cliente.GetFromJsonAsync<PaginaDeSeriesDto>("/api/series");
+        var serie = Assert.Single(pagina!.Series, otra => otra.Id == id);
         Assert.Equal([3], serie.Numeros);
     }
 
@@ -169,8 +169,8 @@ public sealed class EscrituraApiTests(ApiFactory factory) : IClassFixture<ApiFac
         var respuesta = await cliente.DeleteAsync($"/api/series/{id}/tomos/{tomoId}");
 
         Assert.Equal(HttpStatusCode.NoContent, respuesta.StatusCode);
-        var series = await cliente.GetFromJsonAsync<List<SerieDto>>("/api/series");
-        var serie = Assert.Single(series!, otra => otra.Id == id);
+        var pagina = await cliente.GetFromJsonAsync<PaginaDeSeriesDto>("/api/series");
+        var serie = Assert.Single(pagina!.Series, otra => otra.Id == id);
         Assert.Empty(serie.Numeros);
     }
 
@@ -208,8 +208,8 @@ public sealed class EscrituraApiTests(ApiFactory factory) : IClassFixture<ApiFac
         var creada = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
         Assert.NotEqual(idAjeno, creada.GetProperty("id").GetGuid());
 
-        var series = await cliente.GetFromJsonAsync<List<SerieDto>>("/api/series");
-        var serie = Assert.Single(series!, otra => otra.Titulo == titulo);
+        var pagina = await cliente.GetFromJsonAsync<PaginaDeSeriesDto>("/api/series");
+        var serie = Assert.Single(pagina!.Series, otra => otra.Titulo == titulo);
         Assert.NotEqual(idAjeno, serie.Id);
     }
 
@@ -235,10 +235,10 @@ public sealed class EscrituraApiTests(ApiFactory factory) : IClassFixture<ApiFac
         var creado = await respuesta.Content.ReadFromJsonAsync<JsonElement>();
         Assert.NotEqual(idAjeno, creado.GetProperty("id").GetGuid());
 
-        var series = await cliente.GetFromJsonAsync<List<SerieDto>>("/api/series");
-        var serie = Assert.Single(series!, otra => otra.Id == id);
+        var pagina = await cliente.GetFromJsonAsync<PaginaDeSeriesDto>("/api/series");
+        var serie = Assert.Single(pagina!.Series, otra => otra.Id == id);
         Assert.Equal([2], serie.Numeros);
-        var otra = Assert.Single(series!, otra => otra.Id == idOtra);
+        var otra = Assert.Single(pagina.Series, otra => otra.Id == idOtra);
         Assert.Empty(otra.Numeros);
     }
 

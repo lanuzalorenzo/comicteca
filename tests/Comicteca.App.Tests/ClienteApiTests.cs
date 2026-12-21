@@ -6,6 +6,9 @@ namespace Comicteca.App.Tests;
 
 public sealed class ClienteApiTests
 {
+    private static string JsonPaginaVacia() =>
+        JsonSerializer.Serialize(PaginaDeSeriesDto.Vacia, ContextoJson.Default.PaginaDeSeriesDto);
+
     private static ClienteApi Api(ServidorFalso servidor, TimeSpan? timeout = null)
     {
         var http = new HttpClient(servidor)
@@ -24,13 +27,40 @@ public sealed class ClienteApiTests
         var servidor = ServidorFalso.ConRespuesta(
             HttpStatusCode.OK,
             $$"""
-            [{ "id": "{{id}}", "titulo": "Serie", "editorial": "Editorial", "numeros": [1], "tomos": [] }]
+            {
+              "series": [{ "id": "{{id}}", "titulo": "Serie", "editorial": "Editorial", "numeros": [1], "tomos": [] }],
+              "pagina": 1,
+              "tamanoPagina": 24,
+              "total": 1,
+              "totalSeries": 1,
+              "totalTomos": 0,
+              "editoriales": ["Editorial"]
+            }
             """);
 
-        var series = await Api(servidor).ListarAsync();
+        var pagina = await Api(servidor).ListarAsync();
 
-        Assert.Equal("Serie", Assert.Single(series).Titulo);
-        Assert.Equal("GET", Assert.Single(servidor.Peticiones).Metodo);
+        Assert.Equal("Serie", Assert.Single(pagina.Series).Titulo);
+        Assert.Equal(1, pagina.Total);
+        Assert.Equal(["Editorial"], pagina.Editoriales);
+        var peticion = Assert.Single(servidor.Peticiones);
+        Assert.Equal("GET", peticion.Metodo);
+        Assert.Equal("/api/series", peticion.Ruta);
+        Assert.Contains("pagina=1", peticion.Consulta, StringComparison.Ordinal);
+        Assert.Contains("tamano=24", peticion.Consulta, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task El_listado_envia_pagina_y_filtros_en_la_consulta()
+    {
+        var servidor = ServidorFalso.ConRespuesta(HttpStatusCode.OK, JsonPaginaVacia());
+
+        await Api(servidor).ListarAsync(2, "  bleach ", "Glénat");
+
+        var peticion = Assert.Single(servidor.Peticiones);
+        Assert.Contains("pagina=2", peticion.Consulta, StringComparison.Ordinal);
+        Assert.Contains("texto=bleach", peticion.Consulta, StringComparison.Ordinal);
+        Assert.Contains("editorial=Gl%C3%A9nat", peticion.Consulta, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -155,7 +185,7 @@ public sealed class ClienteApiTests
         var servidor = new ServidorFalso(async (_, ct) =>
         {
             await Task.Delay(TimeSpan.FromSeconds(30), ct);
-            return ServidorFalso.Respuesta(HttpStatusCode.OK, "[]");
+            return ServidorFalso.Respuesta(HttpStatusCode.OK, JsonPaginaVacia());
         });
 
         var excepcion = await Assert.ThrowsAsync<ErrorApiException>(
@@ -170,12 +200,12 @@ public sealed class ClienteApiTests
         var servidor = new ServidorFalso(async (_, ct) =>
         {
             await Task.Delay(TimeSpan.FromSeconds(30), ct);
-            return ServidorFalso.Respuesta(HttpStatusCode.OK, "[]");
+            return ServidorFalso.Respuesta(HttpStatusCode.OK, JsonPaginaVacia());
         });
         using var cancelacion = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => Api(servidor).ListarAsync(cancelacion.Token));
+            () => Api(servidor).ListarAsync(ct: cancelacion.Token));
     }
 
     [Fact]
@@ -192,11 +222,12 @@ public sealed class ClienteApiTests
     [Fact]
     public async Task Una_lista_vacia_no_es_un_error()
     {
-        var servidor = ServidorFalso.ConRespuesta(HttpStatusCode.OK, "[]");
+        var servidor = ServidorFalso.ConRespuesta(HttpStatusCode.OK, JsonPaginaVacia());
 
-        var series = await Api(servidor).ListarAsync();
+        var pagina = await Api(servidor).ListarAsync();
 
-        Assert.Empty(series);
+        Assert.Empty(pagina.Series);
+        Assert.Equal(0, pagina.Total);
     }
 
     [Fact]

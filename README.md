@@ -15,7 +15,7 @@ Es la aplicación principal del portfolio público: los paquetes compartidos `LL
 - Busca por título o editorial.
 - Da de alta y de baja series y tomos desde la pantalla o por API.
 - Está pensada para el móvil y crece hasta tres columnas en escritorio, con tema oscuro; prueba automática a 375 px y medición en Chromium a 1440 px.
-- Cliente Android propio en .NET MAUI, en **Parcial**: sesión con Entra ID y SecureStorage, listado paginado con filtro por editorial y texto, detalle con tomos y altas y bajas, cabecera y pie de identidad, diagnóstico y telemetría. Comparte el contrato con la web en `Comicteca.Client`. Se prueba en Linux; falta el login con la cuenta real y el móvil físico.
+- Cliente Android propio en .NET MAUI, en **Parcial**: sesión con Entra ID y SecureStorage, listado paginado y filtrado en el servidor por editorial y texto, detalle con tomos y altas y bajas, cabecera y pie de identidad, diagnóstico y telemetría. Comparte el contrato con la web en `Comicteca.Client`. Se prueba en Linux; falta el login con la cuenta real y el móvil físico.
 - CORS, cabeceras de seguridad, límite por IP, ProblemDetails y salud vienen de los paquetes compartidos `LL.Security` y `LL.Hosting`.
 - La CSP y `Permissions-Policy` son propias: dependen de Blazor, de MSAL y del origen de la API. La de la API se compone con `LL.Security` 0.3.0 y las de la web viven en `docker/cabeceras.conf` (ensayo), `docker/cabeceras.prod.conf` (perfil HTTPS) y `src/Comicteca.Web/wwwroot/staticwebapp.config.json` (Static Web Apps).
 
@@ -53,7 +53,7 @@ La web queda en `http://localhost:5077` y la API en `http://localhost:5094`, con
 | `src/Comicteca.Infrastructure.SqlServer` | Las migraciones de Azure SQL |
 | `src/Comicteca.Api` | La puerta por la que pregunta la web |
 | `src/Comicteca.Web` | La pantalla que uso |
-| `src/Comicteca.Client` | DTOs, rutas, formato, validación, filtro y paginación compartidos por la web y el Android |
+| `src/Comicteca.Client` | DTOs, rutas, formato, validación y presentación del listado paginado compartidos por la web y el Android; el filtrado y el corte los hace la API |
 | `infra/` | La infraestructura de la fase 2 en Bicep, desplegada en `rg-comicteca-dev` el 2026-11-28 |
 | `tests/` | Las pruebas |
 
