@@ -18,3 +18,5 @@ Aquí guardo las decisiones que van a durar: qué elegí, qué otras opciones te
 | [Publicar las imágenes con SBOM y firma](0012-publicacion-de-imagenes.md) | Aceptada (validada con el run 45436507329 del 24 de noviembre de 2026; desplegada el 2026-11-28) |
 | [Cliente Android con MAUI, contrato compartido y distribución privada](0013-cliente-android.md) | Aceptada (implementada; CI de Android en verde; APK instalado en el emulador el 2026-11-28; cliente en Parcial) |
 | [Consultas sin seguimiento y escrituras con seguimiento](0014-consultas-sin-seguimiento.md) | Aceptada (implementada y verificada en local el 2026-12-12) |
+| [Identificar tomos por ISBN o EAN y asistir el alta](0015-isbn-ean-alta-asistida.md) | Aceptada |
+| [Capas y DDD pragmático para la colección](0016-capas-y-ddd.md) | Aceptada |
