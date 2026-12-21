@@ -11,6 +11,9 @@ public sealed class ComictecaDbContext(DbContextOptions<ComictecaDbContext> opti
 
     public DbSet<Auditoria> RegistrosDeAuditoria => Set<Auditoria>();
 
+    protected override void OnConfiguring(DbContextOptionsBuilder optionsBuilder) =>
+        optionsBuilder.AddInterceptors(SqliteUnicodeLowerInterceptor.Instancia);
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.Entity<Serie>(entidad =>

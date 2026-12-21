@@ -8,6 +8,19 @@ public sealed record SerieDto(Guid Id, string Titulo, string Editorial, int?[] N
     public int Total => Numeros.Length;
 }
 
+/// <summary>Una página del listado con los totales de la colección y sus editoriales.</summary>
+public sealed record PaginaDeSeriesDto(
+    SerieDto[] Series,
+    int Pagina,
+    int TamanoPagina,
+    int Total,
+    int TotalSeries,
+    int TotalTomos,
+    string[] Editoriales)
+{
+    public static PaginaDeSeriesDto Vacia { get; } = new([], 1, Listado.TamanoPagina, 0, 0, 0, []);
+}
+
 /// <summary>Un tomo de una serie. Sin número, es un tomo único.</summary>
 public sealed record TomoDto(Guid Id, int? Numero, string? Edicion);
 
@@ -31,7 +44,7 @@ public sealed record RespuestaConflicto(string Mensaje);
 [JsonSourceGenerationOptions(
     PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase,
     DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]
-[JsonSerializable(typeof(List<SerieDto>))]
+[JsonSerializable(typeof(PaginaDeSeriesDto))]
 [JsonSerializable(typeof(SerieDto))]
 [JsonSerializable(typeof(TomoDto))]
 [JsonSerializable(typeof(PeticionSerie))]

@@ -7,7 +7,12 @@ using Microsoft.Extensions.Logging;
 namespace Comicteca.App.Tests;
 
 /// <summary>Petición vista por el servidor falso, sin secretos reales.</summary>
-public sealed record PeticionVista(string Metodo, string Ruta, string? Token, string? Cuerpo);
+public sealed record PeticionVista(
+    string Metodo,
+    string Ruta,
+    string? Token,
+    string? Cuerpo,
+    string Consulta = "");
 
 /// <summary>
 /// Servidor HTTP falso en memoria. Evita red y emulador: los tests de
@@ -23,8 +28,22 @@ public sealed class ServidorFalso(
     public static ServidorFalso ConRespuesta(HttpStatusCode estado, string? json = null) =>
         new((_, _) => Task.FromResult(Respuesta(estado, json)));
 
-    public static ServidorFalso ConLista(params SerieDto[] series) =>
-        ConRespuesta(HttpStatusCode.OK, JsonSerializer.Serialize(series.ToList(), ContextoJson.Default.ListSerieDto));
+    public static ServidorFalso ConPagina(params SerieDto[] series)
+    {
+        var lista = series.ToList();
+        var pagina = new PaginaDeSeriesDto(
+            lista.ToArray(),
+            1,
+            Listado.TamanoPagina,
+            lista.Count,
+            lista.Count,
+            lista.Sum(serie => serie.Total),
+            Listado.Editoriales(lista.Select(serie => serie.Editorial)).ToArray());
+
+        return ConRespuesta(
+            HttpStatusCode.OK,
+            JsonSerializer.Serialize(pagina, ContextoJson.Default.PaginaDeSeriesDto));
+    }
 
     public static HttpResponseMessage Respuesta(HttpStatusCode estado, string? json = null) =>
         new(estado)
@@ -44,7 +63,8 @@ public sealed class ServidorFalso(
             request.Method.Method,
             request.RequestUri?.AbsolutePath ?? "/",
             request.Headers.Authorization?.Parameter,
-            cuerpo));
+            cuerpo,
+            request.RequestUri?.Query ?? string.Empty));
 
         return await _responder(request, cancellationToken);
     }

@@ -1,3 +1,4 @@
+using Comicteca.Application;
 using Comicteca.Domain;
 using Comicteca.Infrastructure;
 using Microsoft.Data.Sqlite;
@@ -30,10 +31,10 @@ public sealed class ConsultaSinSeguimientoTests : IDisposable
         db.ChangeTracker.Clear();
 
         var lector = new EfSerieReader(db);
-        var listado = await lector.ListarAsync();
+        var listado = await lector.ListarAsync(ConsultaDeSeries.Crear());
         var detalle = await lector.ObtenerAsync(serie.Id);
 
-        Assert.Single(listado);
+        Assert.Single(listado.Series);
         Assert.NotNull(detalle);
         Assert.Empty(db.ChangeTracker.Entries());
     }
