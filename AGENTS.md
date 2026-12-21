@@ -35,7 +35,7 @@ Es la aplicación principal del portfolio. El banco de pruebas es [`lab-api-loca
 
 Regla de dependencias: `Domain ← Application ← Infrastructure ← Api`. No la debilites: la web y el Android consumen el contrato de `Comicteca.Client`; no se duplican DTOs, rutas ni validación. El proyecto de migraciones de Azure SQL cuelga de `Infrastructure` y no lo conoce ninguna capa salvo la API.
 
-La persistencia es SQLite en local y el despliegue usará Azure SQL (ADR 0003). El esquema se versiona con migraciones de EF Core (Code First): el modelo se escribe en C# y la base se genera desde ahí. No se edita la base a mano. La base (`*.db`) no se versiona. El CSV se copia a la salida del proyecto de API; su ruta se puede cambiar con `Datos:RutaCsv`.
+La persistencia es SQLite en local y el despliegue usará Azure SQL (ADR 0003). El esquema se versiona con migraciones de EF Core (Code First): el modelo se escribe en C# y la base se genera desde ahí. No se edita la base a mano. La base (`*.db`) no se versiona. El CSV se copia a la salida del proyecto de API; su ruta se puede cambiar con `Datos:RutaCsv`. La separación de capas, los agregados, los objetos de valor y los puertos se detallan en el [ADR 0016](docs/adr/0016-capas-y-ddd.md).
 
 Las herramientas de EF se restauran con `dotnet tool restore`. Para añadir una migración de SQLite:
 
@@ -246,4 +246,4 @@ Estas las decide el propietario, no el agente:
 - **Huecos:** se calculan al mostrar; no se guardan.
 - **Colección real en el despliegue:** decidido y hecho el 2026-11-28. La instancia usa la colección real del propietario y el repositorio, el conjunto inventado. No se publican cifras ni nombres; el pie declara que es una aplicación personal.
 - **Género:** no está en el modelo ni en la exportación. Se decide con la fuente del catálogo; hasta entonces el listado filtra por editorial y texto, no por género.
-- **Alta por ISBN o catálogo:** el ISBN identifica un tomo o una edición, no una serie; muchos cómics españoles llevan EAN o ISSN, no ISBN. Requiere fuente externa, confirmación del usuario y un lector de códigos en la app. Es Diseño, no está implementado.
+- **Alta por ISBN o catálogo:** el ISBN identifica un tomo o una edición, no una serie; muchos cómics españoles llevan EAN o ISSN, no ISBN. Decidido en el [ADR 0015](docs/adr/0015-isbn-ean-alta-asistida.md): un código EAN-13 por tomo, búsqueda local, alta asistida con propuesta de la BNE y Open Library y confirmación del usuario, y lector de códigos en la etapa 3. Es **Diseño**; no está implementado.
