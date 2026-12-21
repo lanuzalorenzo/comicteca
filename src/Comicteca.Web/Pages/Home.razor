@@ -1,4 +1,5 @@
 @page "/"
+@implements IDisposable
 @using Comicteca.Client
 @inject HttpClient Http
 @inject NavigationManager Navegacion
@@ -42,7 +43,7 @@
         else
         {
             <div class="barra-coleccion">
-                <p class="resumen">@Series.Count series · @TotalTomos tomos</p>
+                <p class="resumen">@TotalSeries series · @TotalTomos tomos</p>
                 <div class="barra-acciones">
                     <button type="button" class="boton" @onclick="AbrirDialogoSerie">Nueva serie</button>
                     <button type="button" class="boton boton-secundario"
@@ -66,11 +67,11 @@
                                placeholder="Título o editorial"
                                @bind="Filtro"
                                @bind:event="oninput"
-                               @bind:after="ReiniciarPagina" />
+                               @bind:after="FiltrarAsync" />
                     </label>
                     <label class="campo" for="filtro-editorial">
                         Filtrar por editorial
-                        <select id="filtro-editorial" class="filtro" @bind="EditorialFiltro" @bind:after="ReiniciarPagina">
+                        <select id="filtro-editorial" class="filtro" @bind="EditorialFiltro" @bind:after="FiltrarAsync">
                             <option value="">Todas las editoriales</option>
                             @foreach (var editorial in Editoriales)
                             {
@@ -80,7 +81,7 @@
                     </label>
                     @if (!string.IsNullOrEmpty(Filtro) || !string.IsNullOrEmpty(EditorialFiltro))
                     {
-                        <button type="button" class="boton boton-secundario" @onclick="LimpiarFiltros">Limpiar filtros</button>
+                        <button type="button" class="boton boton-secundario" @onclick="LimpiarFiltrosAsync">Limpiar filtros</button>
                     }
                 </aside>
 
@@ -103,22 +104,20 @@
                         }
                     </ul>
 
-                    @if (Filtradas.Count > 0)
+                    @if (HaySeries)
                     {
                         <nav class="paginado" aria-label="Páginas de la colección">
                             <button type="button" class="boton boton-secundario" disabled="@(Pagina <= 1)"
-                                    @onclick="PaginaAnterior">Anterior</button>
+                                    @onclick="PaginaAnteriorAsync">Anterior</button>
                             <span>Página @Pagina de @TotalPaginas · @Mostrando</span>
                             <button type="button" class="boton boton-secundario" disabled="@(Pagina >= TotalPaginas)"
-                                    @onclick="PaginaSiguiente">Siguiente</button>
+                                    @onclick="PaginaSiguienteAsync">Siguiente</button>
                         </nav>
                     }
 
-                    @if (Filtradas.Count == 0)
+                    @if (!HaySeries)
                     {
-                        <p class="aviso">
-                            @(string.IsNullOrWhiteSpace(Filtro) ? "No hay series todavía." : $"Ninguna serie coincide con «{Filtro}».")
-                        </p>
+                        <p class="aviso">@TextoVacio</p>
                     }
                 </div>
             </div>
@@ -151,7 +150,8 @@
 </AuthorizeView>
 
 @code {
-    private List<SerieDto> Series { get; set; } = [];
+    private PaginaDeSeriesDto _coleccion = PaginaDeSeriesDto.Vacia;
+    private CancellationTokenSource? _carga;
     private bool Cargando { get; set; } = true;
     private string? Error { get; set; }
     private string? Mensaje { get; set; }
@@ -165,41 +165,61 @@
     private string? ErrorSerie { get; set; }
     private bool GuardandoSerie { get; set; }
 
-    private int TotalTomos => Series.Sum(serie => serie.Total);
+    private int TotalSeries => _coleccion.TotalSeries;
 
-    private List<string> Editoriales => Listado.Editoriales(Series);
+    private int TotalTomos => _coleccion.TotalTomos;
 
-    private List<SerieDto> Filtradas => Listado.Filtrar(Series, Filtro, EditorialFiltro);
+    private List<string> Editoriales => Listado.Editoriales(_coleccion.Editoriales);
 
-    private List<SerieDto> PaginaActual => Listado.Pagina(Filtradas, Pagina);
+    private List<SerieDto> PaginaActual => [.. _coleccion.Series];
 
-    private int TotalPaginas => Listado.TotalPaginas(Filtradas.Count);
+    private int TotalPaginas => Listado.TotalPaginas(_coleccion.Total, _coleccion.TamanoPagina);
 
-    private string Mostrando => Listado.Mostrando(Filtradas.Count, Pagina);
+    private string Mostrando => Listado.Mostrando(_coleccion.Total, Pagina, _coleccion.TamanoPagina);
 
-    private void ReiniciarPagina() => Pagina = 1;
+    private bool HaySeries => _coleccion.Total > 0;
 
-    private void LimpiarFiltros()
+    private string TextoVacio =>
+        !string.IsNullOrWhiteSpace(Filtro)
+            ? $"Ninguna serie coincide con «{Filtro}»."
+            : !string.IsNullOrWhiteSpace(Listado.EditorialParaConsulta(EditorialFiltro))
+                ? $"Ninguna serie coincide con «{EditorialFiltro}»."
+                : "No hay series todavía.";
+
+    private async Task FiltrarAsync()
+    {
+        Pagina = 1;
+        await CargarAsync();
+    }
+
+    private async Task LimpiarFiltrosAsync()
     {
         Filtro = string.Empty;
         EditorialFiltro = string.Empty;
         Pagina = 1;
+        await CargarAsync();
     }
 
-    private void PaginaAnterior()
+    private async Task PaginaAnteriorAsync()
     {
-        if (Pagina > 1)
+        if (Pagina <= 1)
         {
-            Pagina--;
+            return;
         }
+
+        Pagina--;
+        await CargarAsync();
     }
 
-    private void PaginaSiguiente()
+    private async Task PaginaSiguienteAsync()
     {
-        if (Pagina < TotalPaginas)
+        if (Pagina >= TotalPaginas)
         {
-            Pagina++;
+            return;
         }
+
+        Pagina++;
+        await CargarAsync();
     }
 
     protected override async Task OnInitializedAsync()
@@ -222,22 +242,66 @@
 
     private async Task CargarAsync()
     {
+        _carga?.Cancel();
+        using var carga = new CancellationTokenSource();
+        _carga = carga;
         Error = null;
 
         try
         {
-            Series = await Http.GetFromJsonAsync(ApiRutas.Series, Formato.ListaDeSeries) ?? [];
+            var ruta = ApiRutas.Listado(
+                Pagina,
+                Filtro,
+                Listado.EditorialParaConsulta(EditorialFiltro));
+
+            var resultado = await Http.GetFromJsonAsync(
+                ruta,
+                Formato.PaginaDeSeries,
+                carga.Token) ?? PaginaDeSeriesDto.Vacia;
+
+            if (!ReferenceEquals(_carga, carga))
+            {
+                return;
+            }
+
+            _coleccion = resultado;
+            Pagina = resultado.Pagina;
+
+            if (!string.IsNullOrEmpty(EditorialFiltro) &&
+                !resultado.Editoriales.Contains(EditorialFiltro, StringComparer.OrdinalIgnoreCase))
+            {
+                EditorialFiltro = string.Empty;
+                Pagina = 1;
+                await CargarAsync();
+            }
+        }
+        catch (OperationCanceledException) when (carga.IsCancellationRequested)
+        {
+            // Llegó una petición más nueva: esta respuesta ya no vale.
         }
         catch (Exception)
         {
-            // El mensaje de la excepción puede llevar la dirección de la API y
-            // no aporta nada al usuario: se muestra un texto fijo.
-            Error = "No se pudo cargar la colección. Inténtalo de nuevo.";
+            if (ReferenceEquals(_carga, carga))
+            {
+                // El mensaje de la excepción puede llevar la dirección de la API y
+                // no aporta nada al usuario: se muestra un texto fijo.
+                Error = "No se pudo cargar la colección. Inténtalo de nuevo.";
+            }
         }
         finally
         {
-            Cargando = false;
+            if (ReferenceEquals(_carga, carga))
+            {
+                _carga = null;
+                Cargando = false;
+            }
         }
+    }
+
+    public void Dispose()
+    {
+        _carga?.Cancel();
+        _carga = null;
     }
 
     private async Task CrearSerieAsync()

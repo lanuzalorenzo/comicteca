@@ -14,6 +14,31 @@ public static class ApiRutas
     public static string Tomos(Guid serieId) => $"{Serie(serieId)}/tomos";
 
     public static string Tomo(Guid serieId, Guid tomoId) => $"{Tomos(serieId)}/{tomoId}";
+
+    public static string Listado(
+        int pagina,
+        string? texto = null,
+        string? editorial = null,
+        int tamano = Comicteca.Client.Listado.TamanoPagina)
+    {
+        var partes = new List<string>
+        {
+            $"pagina={Math.Max(1, pagina)}",
+            $"tamano={Math.Clamp(tamano, 1, Comicteca.Client.Listado.TamanoMaximo)}",
+        };
+
+        if (!string.IsNullOrWhiteSpace(texto))
+        {
+            partes.Add($"texto={Uri.EscapeDataString(texto.Trim())}");
+        }
+
+        if (!string.IsNullOrWhiteSpace(editorial))
+        {
+            partes.Add($"editorial={Uri.EscapeDataString(editorial.Trim())}");
+        }
+
+        return $"{Series}?{string.Join('&', partes)}";
+    }
 }
 
 /// <summary>Formato de la colección, compartido por las dos interfaces.</summary>
@@ -106,8 +131,8 @@ public static class Formato
         return $"Error {(int)respuesta.StatusCode}.";
     }
 
-    /// <summary>Lista con la serialización de origen compartida.</summary>
-    public static JsonTypeInfo<List<SerieDto>> ListaDeSeries => ContextoJson.Default.ListSerieDto;
+    /// <summary>Página del listado con la serialización de origen compartida.</summary>
+    public static JsonTypeInfo<PaginaDeSeriesDto> PaginaDeSeries => ContextoJson.Default.PaginaDeSeriesDto;
 
     /// <summary>Una serie con la serialización de origen compartida.</summary>
     public static JsonTypeInfo<SerieDto> SerieUnica => ContextoJson.Default.SerieDto;

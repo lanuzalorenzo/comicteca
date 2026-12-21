@@ -15,10 +15,20 @@ public sealed class ClienteApi(HttpClient http)
 {
     private static readonly MediaTypeHeaderValue TipoJson = new("application/json");
 
-    public async Task<IReadOnlyList<SerieDto>> ListarAsync(CancellationToken ct = default)
+    public async Task<PaginaDeSeriesDto> ListarAsync(
+        int pagina = 1,
+        string? texto = null,
+        string? editorial = null,
+        CancellationToken ct = default)
     {
-        using var respuesta = await EnviarAsync(HttpMethod.Get, ApiRutas.Series, null, ct);
-        return await respuesta.Content.ReadFromJsonAsync(ContextoJson.Default.ListSerieDto, ct) ?? [];
+        using var respuesta = await EnviarAsync(
+            HttpMethod.Get,
+            ApiRutas.Listado(pagina, texto, editorial),
+            null,
+            ct);
+        return await respuesta.Content.ReadFromJsonAsync(
+            ContextoJson.Default.PaginaDeSeriesDto,
+            ct) ?? PaginaDeSeriesDto.Vacia;
     }
 
     /// <summary>Una serie por identificador; <c>null</c> si ya no existe.</summary>

@@ -172,10 +172,24 @@ async function leerAlmacenamiento(pagina) {
     check(await pagina.getByLabel('Filtrar por editorial').count() === 1, 'el listado filtra por editorial');
     const editoriales = await pagina.getByLabel('Filtrar por editorial').locator('option').allTextContents();
     const editorial = editoriales.map((e) => e.trim()).find((e) => e && e !== 'Todas las editoriales');
+    const respuestaEditorial = pagina.waitForResponse((respuesta) => {
+      const url = new URL(respuesta.url());
+      return url.pathname.endsWith('/api/series') && url.searchParams.get('editorial') === editorial;
+    });
     await pagina.getByLabel('Filtrar por editorial').selectOption(editorial);
+    check((await respuestaEditorial).ok(), 'la API aplica el filtro de editorial');
+    await pagina.waitForFunction((inicial) => document.querySelectorAll('.ficha').length < inicial,
+      seriesIniciales);
     check(await pagina.locator('.ficha').count() > 0 && await pagina.locator('.ficha').count() < seriesIniciales,
       'el filtro reduce la lista');
+    const respuestaLimpiar = pagina.waitForResponse((respuesta) => {
+      const url = new URL(respuesta.url());
+      return url.pathname.endsWith('/api/series') && !url.searchParams.has('editorial');
+    });
     await pagina.getByLabel('Filtrar por editorial').selectOption('');
+    check((await respuestaLimpiar).ok(), 'la API retira el filtro de editorial');
+    await pagina.waitForFunction((inicial) => document.querySelectorAll('.ficha').length === inicial,
+      seriesIniciales);
     check(await pagina.getByRole('navigation', { name: 'Páginas de la colección' }).count() === 1,
       'el listado tiene paginado');
     check(await pagina.getByRole('button', { name: 'Siguiente' }).isDisabled(),
@@ -191,7 +205,12 @@ async function leerAlmacenamiento(pagina) {
     await pagina.getByRole('button', { name: 'Añadir serie' }).click();
     await pagina.getByText(`Serie «${TITULO}» añadida.`).waitFor();
 
+    const respuestaBusqueda = pagina.waitForResponse((respuesta) => {
+      const url = new URL(respuesta.url());
+      return url.pathname.endsWith('/api/series') && url.searchParams.get('texto') === TITULO;
+    });
     await pagina.getByLabel('Buscar por serie o editorial').fill(TITULO);
+    check((await respuestaBusqueda).ok(), 'la API aplica la búsqueda por texto');
     const ficha = pagina.locator('.ficha', { hasText: TITULO });
     await ficha.waitFor();
     check(await ficha.count() === 1, 'la serie nueva aparece sin recargar');
@@ -215,7 +234,13 @@ async function leerAlmacenamiento(pagina) {
     await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor();
     await pagina.getByRole('button', { name: 'Filtros' }).click();
     await pagina.waitForTimeout(350);
+    const respuestaBusquedaVuelta = pagina.waitForResponse((respuesta) => {
+      const url = new URL(respuesta.url());
+      return url.pathname.endsWith('/api/series') && url.searchParams.get('texto') === TITULO;
+    });
     await pagina.getByLabel('Buscar por serie o editorial').fill(TITULO);
+    await respuestaBusquedaVuelta;
+    await pagina.locator('.ficha', { hasText: TITULO }).waitFor();
 
     await pagina.getByRole('button', { name: 'Nueva serie' }).click();
     await pagina.locator('#serie-titulo').fill(TITULO);

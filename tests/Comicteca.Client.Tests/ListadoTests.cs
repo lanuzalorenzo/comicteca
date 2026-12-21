@@ -2,45 +2,41 @@ namespace Comicteca.Client.Tests;
 
 public sealed class ListadoTests
 {
-    private static List<SerieDto> Series() =>
-    [
-        new(Guid.NewGuid(), "Astérix", "Salvat", [1], []),
-        new(Guid.NewGuid(), "Daredevil", "Panini", [1], []),
-        new(Guid.NewGuid(), "Daredevil", "Planeta", [1], []),
-    ];
+    private static string[] Editoriales() => ["Salvat", "Panini", "Planeta", "panini", " "];
 
     [Fact]
-    public void Editoriales_salen_ordenadas_y_sin_repetir()
+    public void Editoriales_salen_ordenadas_sin_repetir_y_sin_vacias()
     {
-        Assert.Equal(["Panini", "Planeta", "Salvat"], Listado.Editoriales(Series()));
+        Assert.Equal(["Panini", "Planeta", "Salvat"], Listado.Editoriales(Editoriales()));
     }
 
     [Fact]
-    public void Filtra_por_editorial_sin_distinguir_mayusculas()
+    public void Las_opciones_de_editorial_llevan_la_entrada_de_todas()
     {
-        var filtradas = Listado.Filtrar(Series(), null, "panini");
+        Assert.Equal(
+            ["Todas las editoriales", "Panini", "Planeta", "Salvat"],
+            Listado.OpcionesDeEditorial(Editoriales()));
+    }
 
-        Assert.Equal("Daredevil", Assert.Single(filtradas).Titulo);
+    [Theory]
+    [InlineData(null, "")]
+    [InlineData("", "")]
+    [InlineData("   ", "")]
+    [InlineData("Todas las editoriales", "")]
+    [InlineData("  Panini ", "Panini")]
+    public void La_editorial_para_la_consulta_quita_el_sentinel_y_recorta(string? editorial, string esperada)
+    {
+        Assert.Equal(esperada, Listado.EditorialParaConsulta(editorial));
     }
 
     [Fact]
-    public void Filtra_por_texto_en_titulo_y_editorial()
+    public void Total_de_paginas_con_el_tamano_de_la_pagina()
     {
-        Assert.Equal(2, Listado.Filtrar(Series(), "dare", null).Count);
-        Assert.Single(Listado.Filtrar(Series(), "planeta", null));
-    }
-
-    [Fact]
-    public void Pagina_de_24_y_total_de_paginas()
-    {
-        var series = Enumerable.Range(1, 25)
-            .Select(numero => new SerieDto(Guid.NewGuid(), $"Serie {numero}", "Editorial", [1], []))
-            .ToList();
-
-        Assert.Equal(24, Listado.Pagina(series, 1).Count);
-        Assert.Single(Listado.Pagina(series, 2));
-        Assert.Equal(2, Listado.TotalPaginas(25));
         Assert.Equal(1, Listado.TotalPaginas(0));
+        Assert.Equal(1, Listado.TotalPaginas(24));
+        Assert.Equal(2, Listado.TotalPaginas(25));
+        Assert.Equal(3, Listado.TotalPaginas(25, 10));
+        Assert.Equal(2, Listado.TotalPaginas(25, 0));
     }
 
     [Fact]
@@ -49,5 +45,22 @@ public sealed class ListadoTests
         Assert.Equal("0 series", Listado.Mostrando(0, 1));
         Assert.Equal("1–24 de 25", Listado.Mostrando(25, 1));
         Assert.Equal("25–25 de 25", Listado.Mostrando(25, 2));
+        Assert.Equal("25–25 de 25", Listado.Mostrando(25, 99));
+    }
+
+    [Fact]
+    public void La_ruta_del_listado_lleva_pagina_tamano_y_filtros_escapados()
+    {
+        Assert.Equal(
+            "api/series?pagina=2&tamano=24&texto=bleach%20%26%20m%C3%A1s&editorial=Gl%C3%A9nat",
+            ApiRutas.Listado(2, "  bleach & más ", " Glénat "));
+    }
+
+    [Fact]
+    public void La_ruta_del_listado_normaliza_pagina_y_tamano_y_omite_filtros_vacios()
+    {
+        Assert.Equal(
+            "api/series?pagina=1&tamano=100",
+            ApiRutas.Listado(0, "   ", null, 999));
     }
 }

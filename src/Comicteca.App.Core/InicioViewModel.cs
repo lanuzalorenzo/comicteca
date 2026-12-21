@@ -64,8 +64,10 @@ public sealed class InicioViewModel : INotifyPropertyChanged
     private readonly PropertyChangedEventHandler _alCambiarPropiedadSesion;
     private bool _suscritoASesion;
 
-    private List<SerieDto> _todas = [];
-    private List<SerieDto> _filtradas = [];
+    private PaginaDeSeriesDto _coleccion = PaginaDeSeriesDto.Vacia;
+    private CancellationTokenSource? _cargaActual;
+    private Task _ultimaCarga = Task.CompletedTask;
+    private int _versionCarga;
     private bool _iniciado;
     private bool _cargando = true;
     private bool _operando;
@@ -237,9 +239,9 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         get => _filtro;
         set
         {
-            if (Set(ref _filtro, value))
+            if (Set(ref _filtro, value ?? string.Empty))
             {
-                Recalcular(resetPagina: true);
+                ProgramarCarga(resetPagina: true);
             }
         }
     }
@@ -251,7 +253,7 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         {
             if (Set(ref _editorialFiltro, value ?? Listado.TodasLasEditoriales))
             {
-                Recalcular(resetPagina: true);
+                ProgramarCarga(resetPagina: true);
             }
         }
     }
@@ -295,9 +297,9 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         }
     }
 
-    public int TotalPaginas => Listado.TotalPaginas(_filtradas.Count);
+    public int TotalPaginas => Listado.TotalPaginas(_coleccion.Total, _coleccion.TamanoPagina);
 
-    public string Mostrando => Listado.Mostrando(_filtradas.Count, Pagina);
+    public string Mostrando => Listado.Mostrando(_coleccion.Total, Pagina, _coleccion.TamanoPagina);
 
     public string PaginaTexto => $"Página {Pagina} de {TotalPaginas} · {Mostrando}";
 
@@ -305,7 +307,7 @@ public sealed class InicioViewModel : INotifyPropertyChanged
 
     public bool PuedeIrSiguiente => Pagina < TotalPaginas && !Operando;
 
-    public bool HayPaginacion => _filtradas.Count > 0;
+    public bool HayPaginacion => _coleccion.Total > 0;
 
     public bool PuedeGuardarSerie => !GuardandoSerie && !Operando;
 
@@ -398,7 +400,9 @@ public sealed class InicioViewModel : INotifyPropertyChanged
 
             if (HaySesion)
             {
-                await CargarInternoAsync(ct);
+                var carga = CargarInternoAsync(ct);
+                _ultimaCarga = carga;
+                await carga;
             }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
@@ -420,12 +424,17 @@ public sealed class InicioViewModel : INotifyPropertyChanged
 
     public Task CerrarSesionAsync(CancellationToken ct = default) => Sesion.CerrarSesionAsync(ct);
 
+    /// <summary>Espera la última recarga lanzada por un filtro o una página.</summary>
+    public Task EsperarCargaAsync() => _ultimaCarga;
+
     public async Task CargarAsync(CancellationToken ct = default)
     {
         Cargando = true;
         try
         {
-            await CargarInternoAsync(ct);
+            var carga = CargarInternoAsync(ct);
+            _ultimaCarga = carga;
+            await carga;
         }
         finally
         {
@@ -453,7 +462,9 @@ public sealed class InicioViewModel : INotifyPropertyChanged
             TituloSerie = string.Empty;
             EditorialSerie = string.Empty;
             Cargando = true;
-            await CargarInternoAsync(ct);
+            var carga = CargarInternoAsync(ct);
+            _ultimaCarga = carga;
+            await carga;
         }
         catch (SesionCaducadaException)
         {
@@ -496,7 +507,9 @@ public sealed class InicioViewModel : INotifyPropertyChanged
             Cargando = true;
             try
             {
-                await CargarInternoAsync(CancellationToken.None);
+                var carga = CargarInternoAsync(CancellationToken.None);
+                _ultimaCarga = carga;
+                await carga;
             }
             finally
             {
@@ -511,8 +524,11 @@ public sealed class InicioViewModel : INotifyPropertyChanged
 
     private void LimpiarListado()
     {
-        _todas = [];
-        _filtradas = [];
+        _versionCarga++;
+        CancelarSeguro(_cargaActual);
+        _cargaActual = null;
+        _coleccion = PaginaDeSeriesDto.Vacia;
+        Pagina = 1;
         SeriesVisibles.Clear();
         Editoriales = [Listado.TodasLasEditoriales];
         OnPropertyChanged(nameof(Editoriales));
@@ -521,52 +537,142 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         ErrorSerie = null;
         Aviso = null;
         ActualizarResumen();
+        OnPropertyChanged(nameof(TotalPaginas));
+        OnPropertyChanged(nameof(Mostrando));
+        OnPropertyChanged(nameof(PaginaTexto));
+        OnPropertyChanged(nameof(HayPaginacion));
+        OnPropertyChanged(nameof(PuedeIrAnterior));
+        OnPropertyChanged(nameof(PuedeIrSiguiente));
+    }
+
+    private void ProgramarCarga(bool resetPagina)
+    {
+        if (!HaySesion)
+        {
+            if (resetPagina)
+            {
+                Pagina = 1;
+            }
+
+            return;
+        }
+
+        _ultimaCarga = RecargarAsync(resetPagina);
+    }
+
+    private async Task RecargarAsync(bool resetPagina)
+    {
+        if (resetPagina)
+        {
+            Pagina = 1;
+        }
+
+        await CargarInternoAsync(CancellationToken.None);
     }
 
     private async Task CargarInternoAsync(CancellationToken ct)
     {
+        var version = ++_versionCarga;
+        var carga = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var anterior = _cargaActual;
+        _cargaActual = carga;
+        CancelarSeguro(anterior);
+
         try
         {
-            var series = await _api.ListarAsync(ct);
-            _todas = series.ToList();
-            Recalcular(resetPagina: false);
-            Error = null;
+            while (true)
+            {
+                var pagina = await _api.ListarAsync(
+                    Pagina,
+                    Filtro,
+                    Listado.EditorialParaConsulta(EditorialFiltro),
+                    carga.Token);
+
+                if (version != _versionCarga)
+                {
+                    return;
+                }
+
+                Error = null;
+                if (!Aplicar(pagina))
+                {
+                    break;
+                }
+            }
         }
         catch (SesionCaducadaException)
         {
-            await Sesion.CaducarAsync(ct);
+            if (version == _versionCarga)
+            {
+                await Sesion.CaducarAsync(ct);
+            }
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
             throw;
         }
+        catch (OperationCanceledException) when (carga.IsCancellationRequested)
+        {
+            // Otra búsqueda o página la sustituyó.
+        }
         catch (ErrorApiException ex)
         {
-            Error = $"No se pudo cargar la colección: {ex.Message}";
+            if (version == _versionCarga)
+            {
+                Error = $"No se pudo cargar la colección: {ex.Message}";
+            }
         }
         catch (Exception ex)
         {
-            RegistroEventos.CargaFallida(_registro, ex.GetType().Name);
-            Error = $"No se pudo cargar la colección: {ex.Message}";
+            if (version == _versionCarga)
+            {
+                RegistroEventos.CargaFallida(_registro, ex.GetType().Name);
+                Error = $"No se pudo cargar la colección: {ex.Message}";
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_cargaActual, carga))
+            {
+                _cargaActual = null;
+            }
+
+            carga.Dispose();
         }
     }
 
-    private Task CambiarPaginaAsync(int delta)
+    private async Task CambiarPaginaAsync(int delta)
     {
-        Pagina = Math.Clamp(Pagina + delta, 1, TotalPaginas);
-        Recalcular(resetPagina: false);
-        return Task.CompletedTask;
+        var destino = Math.Clamp(Pagina + delta, 1, TotalPaginas);
+        if (destino == Pagina)
+        {
+            return;
+        }
+
+        Pagina = destino;
+        var carga = CargarInternoAsync(CancellationToken.None);
+        _ultimaCarga = carga;
+        await carga;
     }
 
-    private void Recalcular(bool resetPagina)
+    private static void CancelarSeguro(CancellationTokenSource? carga)
     {
-        var editorial = EditorialFiltro == Listado.TodasLasEditoriales ? string.Empty : EditorialFiltro;
-        _filtradas = Listado.Filtrar(_todas, Filtro, editorial);
+        try
+        {
+            carga?.Cancel();
+        }
+        catch (ObjectDisposedException)
+        {
+            // La carga anterior terminó y liberó su fuente antes de que esta
+            // petición la sustituyera; ya no hay nada que cancelar.
+        }
+    }
 
-        var editoriales = Listado.Editoriales(_todas);
-        var disponibles = new List<string> { Listado.TodasLasEditoriales };
-        disponibles.AddRange(editoriales);
+    private bool Aplicar(PaginaDeSeriesDto pagina)
+    {
+        _coleccion = pagina;
 
+        var disponibles = Listado.OpcionesDeEditorial(pagina.Editoriales);
         if (!Editoriales.SequenceEqual(disponibles, StringComparer.OrdinalIgnoreCase))
         {
             Editoriales = disponibles;
@@ -575,25 +681,27 @@ public sealed class InicioViewModel : INotifyPropertyChanged
 
         if (!Editoriales.Contains(EditorialFiltro, StringComparer.OrdinalIgnoreCase))
         {
+            // La editorial filtrada desapareció (por ejemplo, al borrar su
+            // última serie): se limpia y se vuelve a pedir la primera página
+            // sin filtro, como hace la web, en vez de dejar una lista vacía.
             _editorialFiltro = Listado.TodasLasEditoriales;
             OnPropertyChanged(nameof(EditorialFiltro));
-        }
-
-        if (resetPagina)
-        {
             Pagina = 1;
+            return true;
         }
 
-        Pagina = Math.Clamp(Pagina, 1, TotalPaginas);
+        Pagina = pagina.Pagina;
 
         SeriesVisibles.Clear();
-        foreach (var serie in Listado.Pagina(_filtradas, Pagina))
+        foreach (var serie in pagina.Series)
         {
             SeriesVisibles.Add(CrearVista(serie));
         }
 
         TextoVacio = string.IsNullOrWhiteSpace(Filtro)
-            ? "No hay series todavía."
+            ? (string.IsNullOrWhiteSpace(Listado.EditorialParaConsulta(EditorialFiltro))
+                ? "No hay series todavía."
+                : $"Ninguna serie coincide con «{EditorialFiltro}».")
             : $"Ninguna serie coincide con «{Filtro}».";
 
         ActualizarResumen();
@@ -603,6 +711,7 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(HayPaginacion));
         OnPropertyChanged(nameof(PuedeIrAnterior));
         OnPropertyChanged(nameof(PuedeIrSiguiente));
+        return false;
     }
 
     private SerieVista CrearVista(SerieDto serie)
@@ -615,8 +724,7 @@ public sealed class InicioViewModel : INotifyPropertyChanged
 
     private void ActualizarResumen()
     {
-        var tomos = _todas.Sum(serie => serie.Total);
-        Resumen = $"{_todas.Count} series · {tomos} tomos";
+        Resumen = $"{_coleccion.TotalSeries} series · {_coleccion.TotalTomos} tomos";
     }
 
     private bool Set<T>(ref T campo, T valor, [CallerMemberName] string? propiedad = null)

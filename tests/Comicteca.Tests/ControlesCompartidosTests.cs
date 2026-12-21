@@ -102,8 +102,10 @@ public sealed class ProblemDetailsTests
 
     private sealed class LectorQueFalla : ISerieReader
     {
-        public Task<IReadOnlyList<SerieDto>> ListarAsync(CancellationToken cancellationToken = default) =>
-            Task.FromException<IReadOnlyList<SerieDto>>(new InvalidOperationException("Fallo de prueba."));
+        public Task<PaginaDeSeriesDto> ListarAsync(
+            ConsultaDeSeries consulta,
+            CancellationToken cancellationToken = default) =>
+            Task.FromException<PaginaDeSeriesDto>(new InvalidOperationException("Fallo de prueba."));
 
         public Task<SerieDto?> ObtenerAsync(Guid id, CancellationToken cancellationToken = default) =>
             Task.FromException<SerieDto?>(new InvalidOperationException("Fallo de prueba."));
