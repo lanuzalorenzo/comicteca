@@ -201,7 +201,7 @@ El workflow `SWA` (`.github/workflows/swa.yml`) publica la web de forma automát
 
 ## Commits
 
-Formato: `type(scope): imperative summary in English`. Scopes: `api`, `web`, `android`, `data`, `tests`, `docs`, `repo`, `deps`. Tipos: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`. Asunto imperativo, conciso y en inglés.
+Formato: `type(scope): imperative summary in English`. Scopes: `api`, `web`, `android`, `data`, `tests`, `docs`, `repo`, `deps`. Tipos: `feat`, `fix`, `docs`, `refactor`, `test`, `chore`. Asunto imperativo, conciso y en inglés. El título de la PR y el commit de squash siguen el mismo formato; Dependabot se normaliza a `chore(deps): bump ...`.
 
 ## Cambios y autorización
 
