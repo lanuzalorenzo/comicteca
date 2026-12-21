@@ -36,7 +36,7 @@ cat "$sistema" "$certificado" >"$bundle"
 export SSL_CERT_FILE="$bundle"
 
 export ConnectionStrings__Comicteca="Data Source=$logs/comicteca-e2e.db"
-export Datos__RutaCsv="$raiz/data/coleccion.csv"
+export Datos__RutaCsv="$dir/coleccion-e2e.csv"
 export Cors__AllowedOrigins__0="http://localhost:5077"
 export Autenticacion__Authority="$autoridad"
 export Autenticacion__Audience="$audiencia"

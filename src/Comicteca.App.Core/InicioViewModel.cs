@@ -70,6 +70,7 @@ public sealed class InicioViewModel : INotifyPropertyChanged
     private int _versionCarga;
     private bool _iniciado;
     private bool _cargando = true;
+    private bool _actualizando;
     private bool _operando;
     private bool _guardandoSerie;
     private string? _error;
@@ -143,6 +144,19 @@ public sealed class InicioViewModel : INotifyPropertyChanged
             if (Set(ref _cargando, value))
             {
                 OnPropertyChanged(nameof(MostrarLista));
+            }
+        }
+    }
+
+    public bool Actualizando
+    {
+        get => _actualizando;
+        private set
+        {
+            if (Set(ref _actualizando, value))
+            {
+                OnPropertyChanged(nameof(PuedeIrAnterior));
+                OnPropertyChanged(nameof(PuedeIrSiguiente));
             }
         }
     }
@@ -303,9 +317,9 @@ public sealed class InicioViewModel : INotifyPropertyChanged
 
     public string PaginaTexto => $"Página {Pagina} de {TotalPaginas} · {Mostrando}";
 
-    public bool PuedeIrAnterior => Pagina > 1 && !Operando;
+    public bool PuedeIrAnterior => Pagina > 1 && !Operando && !Actualizando;
 
-    public bool PuedeIrSiguiente => Pagina < TotalPaginas && !Operando;
+    public bool PuedeIrSiguiente => Pagina < TotalPaginas && !Operando && !Actualizando;
 
     public bool HayPaginacion => _coleccion.Total > 0;
 
@@ -529,6 +543,7 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         _cargaActual = null;
         _coleccion = PaginaDeSeriesDto.Vacia;
         Pagina = 1;
+        Actualizando = false;
         SeriesVisibles.Clear();
         Editoriales = [Listado.TodasLasEditoriales];
         OnPropertyChanged(nameof(Editoriales));
@@ -562,28 +577,24 @@ public sealed class InicioViewModel : INotifyPropertyChanged
 
     private async Task RecargarAsync(bool resetPagina)
     {
-        if (resetPagina)
-        {
-            Pagina = 1;
-        }
-
-        await CargarInternoAsync(CancellationToken.None);
+        await CargarInternoAsync(CancellationToken.None, resetPagina ? 1 : null);
     }
 
-    private async Task CargarInternoAsync(CancellationToken ct)
+    private async Task CargarInternoAsync(CancellationToken ct, int? paginaPedida = null)
     {
         var version = ++_versionCarga;
         var carga = CancellationTokenSource.CreateLinkedTokenSource(ct);
         var anterior = _cargaActual;
         _cargaActual = carga;
         CancelarSeguro(anterior);
+        Actualizando = true;
 
         try
         {
             while (true)
             {
                 var pagina = await _api.ListarAsync(
-                    Pagina,
+                    paginaPedida ?? Pagina,
                     Filtro,
                     Listado.EditorialParaConsulta(EditorialFiltro),
                     carga.Token);
@@ -598,6 +609,8 @@ public sealed class InicioViewModel : INotifyPropertyChanged
                 {
                     break;
                 }
+
+                paginaPedida = null;
             }
         }
         catch (SesionCaducadaException)
@@ -635,6 +648,7 @@ public sealed class InicioViewModel : INotifyPropertyChanged
             if (ReferenceEquals(_cargaActual, carga))
             {
                 _cargaActual = null;
+                Actualizando = false;
             }
 
             carga.Dispose();
@@ -643,14 +657,18 @@ public sealed class InicioViewModel : INotifyPropertyChanged
 
     private async Task CambiarPaginaAsync(int delta)
     {
+        if (Actualizando)
+        {
+            return;
+        }
+
         var destino = Math.Clamp(Pagina + delta, 1, TotalPaginas);
         if (destino == Pagina)
         {
             return;
         }
 
-        Pagina = destino;
-        var carga = CargarInternoAsync(CancellationToken.None);
+        var carga = CargarInternoAsync(CancellationToken.None, destino);
         _ultimaCarga = carga;
         await carga;
     }
