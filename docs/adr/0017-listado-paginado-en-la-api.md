@@ -1,7 +1,7 @@
 # 0017 — Listado paginado y filtrado en la API
 
 **Fecha:** 21 de diciembre de 2026
-**Estado:** Aceptada (implementada y verificada en local; desplegada en Azure el 21 de diciembre de 2026; pendiente la medida de tiempos en frío y caliente)
+**Estado:** Aceptada (implementada y verificada en local; desplegada y medida en Azure el 21 de diciembre de 2026)
 
 ## De qué iba
 
@@ -31,7 +31,9 @@ Gano que la respuesta y la lectura de base estén acotadas por página y que el 
 
 Pierdo la lectura completa en una sola petición y rompo el contrato anterior de `/api/series`; por eso la web y Android cambian en el mismo lote y la suite de contrato cubre la página, los totales, las editoriales, la normalización y los filtros. El tamaño de página máximo de 100 evita que un cliente pida la colección entera con un `tamano` desmesurado. El texto de búsqueda y la editorial viajan en la URL; el registro de la app Android usa solo la ruta sin consulta y la API no registra las lecturas, y sigue siendo un único propietario el que usa la API.
 
-## Medida en Azure (versión anterior)
+## Medida en Azure
+
+### Versión anterior
 
 El 21 de diciembre de 2026, con autorización del propietario y en solo lectura, se midió la revisión desplegada `ca-comicteca-dev-eus2-ynl2xg--0000004` (anterior a este ADR) con un token de cliente público con consentimiento existente. No se cambió infraestructura ni se desplegó Application Insights; el despliegue no tiene `APPLICATIONINSIGHTS_CONNECTION_STRING`, así que no hay `AppRequests` históricos y las cifras salen de métricas de plataforma y de sondas sintéticas.
 
@@ -40,7 +42,13 @@ El 21 de diciembre de 2026, con autorización del propietario y en solo lectura,
 - En caliente tras ese arranque, `/api/series` tardó 1,38–1,43 s en total y 1,17–1,22 s hasta el primer byte; en una tanda anterior, 1,03–1,29 s y 0,83–1,09 s. `/health` caliente tarda 0,34–0,42 s.
 - El plan de Container Apps es `minReplicas: 0` y `maxReplicas: 1`; Azure SQL tiene `autoPauseDelay` de 60 minutos. El arranque en frío de Container Apps domina la primera visita; la pausa de SQL no llegó a activarse en esta medida y queda por comprobar en una inactividad más larga.
 
-La paginación nueva está desplegada en la revisión `ca-comicteca-dev-eus2-ynl2xg--0000005` desde el 21 de diciembre de 2026, con la imagen firmada `ghcr.io/lanuzalorenzo/comicteca-api@sha256:75e5a8f2814d746f70cac32cd4eccf50f9ced97319d0346174b6477a74f99982`. Comprobada con un token de cliente público, `pagina=1` y `pagina=2` devuelven páginas distintas y los totales y editoriales coinciden; el tamaño exacto de la respuesta y el recuento de la colección no se publican. La medida de tiempos en frío y en caliente de esta revisión queda pendiente: durante la ventana de espera la réplica no bajó a 0 por tráfico concurrente, así que no se puede presentar como arranque en frío.
+### Revisión paginada
+
+La paginación nueva está desplegada en la revisión `ca-comicteca-dev-eus2-ynl2xg--0000005` desde el 21 de diciembre de 2026, con la imagen firmada `ghcr.io/lanuzalorenzo/comicteca-api@sha256:75e5a8f2814d746f70cac32cd4eccf50f9ced97319d0346174b6477a74f99982`. Se midió el mismo día en solo lectura, con un token de cliente público y tras confirmar con la CLI de Azure que la revisión tenía 0 réplicas:
+
+- La primera petición a `/api/series?pagina=1&tamano=24` respondió 200 en 31,65 s de tiempo total y 31,65 s hasta el primer byte. La base estaba `Online` (`autoPauseDelay` de 60 minutos), así que la muestra mide sobre todo el arranque en frío de Container Apps, igual que la versión anterior.
+- En caliente, tras ese arranque, `pagina=1` y `pagina=2` tardaron 2,74–3,81 s en total y hasta el primer byte (dieciséis peticiones alternas en dos tandas), y `/health` 0,34–0,67 s en tres muestras. La página en caliente es más lenta que los 1,38–1,43 s de la versión anterior; esta medida no desglosa el tiempo por consulta ni el despliegue tiene Application Insights, así que no permite atribuir la diferencia a una causa concreta y el desglose queda pendiente.
+- `pagina=1` y `pagina=2` devuelven páginas distintas, ambas con 24 series y la misma forma de totales y editoriales; el tamaño exacto de la respuesta y el recuento de la colección no se publican.
 
 ## Medida local
 
