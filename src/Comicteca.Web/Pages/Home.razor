@@ -33,7 +33,10 @@
 
         @if (Cargando)
         {
-            <p class="aviso">Cargando la colección…</p>
+            <p class="aviso estado-carga" role="status" aria-live="polite">
+                <span class="cargador" aria-hidden="true"></span>
+                <span>Cargando la colección…</span>
+            </p>
         }
         else if (Error is not null)
         {
@@ -86,39 +89,57 @@
                 </aside>
 
                 <div class="coleccion-lista">
-                    @if (Mensaje is not null)
-                    {
-                        <p class="aviso exito" role="status">@Mensaje</p>
-                    }
-
-                    <ul class="lista">
-                        @foreach (var serie in PaginaActual)
+                    <p class="estado-carga" role="status" aria-live="polite">
+                        @if (Actualizando)
                         {
-                            <li class="ficha" @key="serie.Id">
-                                <a class="ficha-enlace" href="serie/@serie.Id">
-                                    <span class="titulo">@serie.Titulo</span>
-                                    <span class="editorial">@serie.Editorial</span>
-                                    <span class="tomos">@Formato.Texto(serie)</span>
-                                </a>
-                            </li>
+                            <span class="cargador" aria-hidden="true"></span>
+                            <span>Actualizando la colección…</span>
                         }
-                    </ul>
+                    </p>
 
-                    @if (HaySeries)
-                    {
-                        <nav class="paginado" aria-label="Páginas de la colección">
-                            <button type="button" class="boton boton-secundario" disabled="@(Pagina <= 1)"
-                                    @onclick="PaginaAnteriorAsync">Anterior</button>
-                            <span>Página @Pagina de @TotalPaginas · @Mostrando</span>
-                            <button type="button" class="boton boton-secundario" disabled="@(Pagina >= TotalPaginas)"
-                                    @onclick="PaginaSiguienteAsync">Siguiente</button>
-                        </nav>
-                    }
+                    <div class="coleccion-contenido" aria-busy="@(Actualizando ? "true" : "false")">
+                        @if (Mensaje is not null)
+                        {
+                            <p class="aviso exito" role="status">@Mensaje</p>
+                        }
 
-                    @if (!HaySeries)
-                    {
-                        <p class="aviso">@TextoVacio</p>
-                    }
+                        <ul class="lista">
+                            @foreach (var serie in PaginaActual)
+                            {
+                                <li class="ficha" @key="serie.Id">
+                                    <a class="ficha-enlace" href="serie/@serie.Id">
+                                        <span class="titulo">@serie.Titulo</span>
+                                        <span class="editorial">@serie.Editorial</span>
+                                        <span class="tomos">@Formato.Texto(serie)</span>
+                                    </a>
+                                </li>
+                            }
+                        </ul>
+
+                        @if (HaySeries)
+                        {
+                            <nav class="paginado" aria-label="Páginas de la colección" aria-busy="@(Actualizando ? "true" : "false")">
+                                <button type="button" class="boton boton-secundario"
+                                        disabled="@(Actualizando || Pagina <= 1)"
+                                        @onclick="PaginaAnteriorAsync">Anterior</button>
+                                <span class="paginado-texto">
+                                    @if (Actualizando)
+                                    {
+                                        <span class="cargador" aria-hidden="true"></span>
+                                    }
+                                    <span>Página @Pagina de @TotalPaginas · @Mostrando</span>
+                                </span>
+                                <button type="button" class="boton boton-secundario"
+                                        disabled="@(Actualizando || Pagina >= TotalPaginas)"
+                                        @onclick="PaginaSiguienteAsync">Siguiente</button>
+                            </nav>
+                        }
+
+                        @if (!HaySeries)
+                        {
+                            <p class="aviso">@TextoVacio</p>
+                        }
+                    </div>
                 </div>
             </div>
 
@@ -153,6 +174,7 @@
     private PaginaDeSeriesDto _coleccion = PaginaDeSeriesDto.Vacia;
     private CancellationTokenSource? _carga;
     private bool Cargando { get; set; } = true;
+    private bool Actualizando { get; set; }
     private string? Error { get; set; }
     private string? Mensaje { get; set; }
     private string Filtro { get; set; } = string.Empty;
@@ -186,40 +208,28 @@
                 ? $"Ninguna serie coincide con «{EditorialFiltro}»."
                 : "No hay series todavía.";
 
-    private async Task FiltrarAsync()
-    {
-        Pagina = 1;
-        await CargarAsync();
-    }
+    private Task FiltrarAsync() => CargarAsync(1);
 
-    private async Task LimpiarFiltrosAsync()
+    private Task LimpiarFiltrosAsync()
     {
         Filtro = string.Empty;
         EditorialFiltro = string.Empty;
-        Pagina = 1;
-        await CargarAsync();
+        return CargarAsync(1);
     }
 
-    private async Task PaginaAnteriorAsync()
+    private Task PaginaAnteriorAsync() => CambiarPaginaAsync(-1);
+
+    private Task PaginaSiguienteAsync() => CambiarPaginaAsync(1);
+
+    private Task CambiarPaginaAsync(int delta)
     {
-        if (Pagina <= 1)
+        if (Actualizando)
         {
-            return;
+            return Task.CompletedTask;
         }
 
-        Pagina--;
-        await CargarAsync();
-    }
-
-    private async Task PaginaSiguienteAsync()
-    {
-        if (Pagina >= TotalPaginas)
-        {
-            return;
-        }
-
-        Pagina++;
-        await CargarAsync();
+        var destino = Math.Clamp(Pagina + delta, 1, TotalPaginas);
+        return destino == Pagina ? Task.CompletedTask : CargarAsync(destino);
     }
 
     protected override async Task OnInitializedAsync()
@@ -240,17 +250,18 @@
         await CargarAsync();
     }
 
-    private async Task CargarAsync()
+    private async Task CargarAsync(int? paginaPedida = null)
     {
         _carga?.Cancel();
         using var carga = new CancellationTokenSource();
         _carga = carga;
         Error = null;
+        Actualizando = true;
 
         try
         {
             var ruta = ApiRutas.Listado(
-                Pagina,
+                paginaPedida ?? Pagina,
                 Filtro,
                 Listado.EditorialParaConsulta(EditorialFiltro));
 
@@ -271,8 +282,7 @@
                 !resultado.Editoriales.Contains(EditorialFiltro, StringComparer.OrdinalIgnoreCase))
             {
                 EditorialFiltro = string.Empty;
-                Pagina = 1;
-                await CargarAsync();
+                await CargarAsync(1);
             }
         }
         catch (OperationCanceledException) when (carga.IsCancellationRequested)
@@ -294,6 +304,7 @@
             {
                 _carga = null;
                 Cargando = false;
+                Actualizando = false;
             }
         }
     }
