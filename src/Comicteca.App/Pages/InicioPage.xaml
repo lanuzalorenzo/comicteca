@@ -118,10 +118,14 @@
                                     Unfocused="AlDesenfocar" />
                         </Border>
 
-                        <Button Text="Diagnóstico"
-                                Clicked="AlAbrirDiagnostico"
-                                Style="{StaticResource BotonSecundario}"
-                                HorizontalOptions="End" />
+                        <HorizontalStackLayout Spacing="8" HorizontalOptions="End">
+                            <Button Text="Cuarentena"
+                                    Clicked="AlAbrirCuarentena"
+                                    Style="{StaticResource BotonSecundario}" />
+                            <Button Text="Diagnóstico"
+                                    Clicked="AlAbrirDiagnostico"
+                                    Style="{StaticResource BotonSecundario}" />
+                        </HorizontalStackLayout>
 
                         <Label Text="{Binding Aviso}"
                                IsVisible="{Binding HayAviso}"

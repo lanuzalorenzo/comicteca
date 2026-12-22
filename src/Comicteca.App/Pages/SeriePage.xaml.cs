@@ -33,24 +33,6 @@ public partial class SeriePage : ContentPage, IInteraccion
 
     private async void AlVolver(object? sender, EventArgs e) => await VolverAsync();
 
-    private void AlEnfocar(object? sender, FocusEventArgs e)
-    {
-        if (sender is VisualElement { Parent: Border borde })
-        {
-            borde.Stroke = (Color)Application.Current!.Resources["Accent"];
-            borde.StrokeThickness = 2;
-        }
-    }
-
-    private void AlDesenfocar(object? sender, FocusEventArgs e)
-    {
-        if (sender is VisualElement { Parent: Border borde })
-        {
-            borde.Stroke = (Color)Application.Current!.Resources["LineStrong"];
-            borde.StrokeThickness = 1;
-        }
-    }
-
     Task<bool> IInteraccion.ConfirmarAsync(string titulo, string mensaje, string aceptar, string cancelar) =>
         DisplayAlertAsync(titulo, mensaje, aceptar, cancelar);
 

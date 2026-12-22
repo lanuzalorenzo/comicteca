@@ -31,6 +31,14 @@ public sealed class ClienteApi(HttpClient http)
             ct) ?? PaginaDeSeriesDto.Vacia;
     }
 
+    public async Task<FilaCuarentenaDto[]> ListarCuarentenaAsync(CancellationToken ct = default)
+    {
+        using var respuesta = await EnviarAsync(HttpMethod.Get, ApiRutas.Cuarentena, null, ct);
+        return await respuesta.Content.ReadFromJsonAsync(
+            ContextoJson.Default.FilaCuarentenaDtoArray,
+            ct) ?? [];
+    }
+
     /// <summary>Una serie por identificador; <c>null</c> si ya no existe.</summary>
     public async Task<SerieDto?> ObtenerSerieAsync(Guid id, CancellationToken ct = default)
     {
@@ -61,10 +69,10 @@ public sealed class ClienteApi(HttpClient http)
         using var respuesta = await EnviarAsync(HttpMethod.Delete, ApiRutas.Serie(id), null, ct);
     }
 
-    public async Task<Guid> AgregarTomoAsync(Guid serieId, int? numero, string? edicion, CancellationToken ct = default)
+    public async Task<Guid> AgregarTomoAsync(Guid serieId, Guid fichaBibliotecaId, CancellationToken ct = default)
     {
         using var contenido = JsonContent.Create(
-            new PeticionTomo(numero, edicion),
+            new PeticionTomo(fichaBibliotecaId),
             ContextoJson.Default.PeticionTomo,
             TipoJson);
 

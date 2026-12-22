@@ -7,20 +7,20 @@ public sealed class ModelosJsonTests
     [Fact]
     public void La_peticion_usa_camel_case_y_omite_los_nulos()
     {
-        var json = JsonSerializer.Serialize(
-            new PeticionTomo(null, null),
+        var sinFicha = JsonSerializer.Serialize(
+            new PeticionTomo(null),
+            ContextoJson.Default.PeticionTomo);
+        Assert.Equal("{}", sinFicha);
+
+        var fichaId = Guid.NewGuid();
+        var conFicha = JsonSerializer.Serialize(
+            new PeticionTomo(fichaId),
             ContextoJson.Default.PeticionTomo);
 
-        Assert.Equal("{}", json);
-
-        var conDatos = JsonSerializer.Serialize(
-            new PeticionTomo(3, "Edición"),
-            ContextoJson.Default.PeticionTomo);
-
-        Assert.Contains("\"numero\":3", conDatos, StringComparison.Ordinal);
+        Assert.Contains($"\"fichaBibliotecaId\":\"{fichaId}\"", conFicha, StringComparison.Ordinal);
         Assert.Equal(
-            "Edición",
-            JsonSerializer.Deserialize(conDatos, ContextoJson.Default.PeticionTomo)!.Edicion);
+            fichaId,
+            JsonSerializer.Deserialize(conFicha, ContextoJson.Default.PeticionTomo)!.FichaBibliotecaId);
     }
 
     [Fact]
@@ -35,7 +35,15 @@ public sealed class ModelosJsonTests
                   "editorial": "Editorial",
                   "numeros": [1, null],
                   "tomos": [
-                    { "id": "22222222-2222-2222-2222-222222222222", "numero": 1, "edicion": "Normal" }
+                    {
+                      "id": "22222222-2222-2222-2222-222222222222",
+                      "numero": 1,
+                      "edicion": "Normal",
+                      "fichaBibliotecaId": "33333333-3333-3333-3333-333333333333",
+                      "titulo": "Título de catálogo",
+                      "editorial": "Editorial de catálogo",
+                      "codigoEan": "9780306406157"
+                    }
                   ]
                 }
               ],
@@ -53,7 +61,13 @@ public sealed class ModelosJsonTests
         var serie = Assert.Single(pagina!.Series);
         Assert.Equal("Serie", serie.Titulo);
         Assert.Equal(2, serie.Total);
-        Assert.Equal(1, Assert.Single(serie.Tomos).Numero);
+        var tomo = Assert.Single(serie.Tomos);
+        Assert.Equal(1, tomo.Numero);
+        Assert.Equal("Normal", tomo.Edicion);
+        Assert.Equal(Guid.Parse("33333333-3333-3333-3333-333333333333"), tomo.FichaBibliotecaId);
+        Assert.Equal("Título de catálogo", tomo.Titulo);
+        Assert.Equal("Editorial de catálogo", tomo.Editorial);
+        Assert.Equal("9780306406157", tomo.CodigoEan);
         Assert.Equal(1, pagina.Total);
         Assert.Equal(2, pagina.TotalTomos);
         Assert.Equal(["Editorial"], pagina.Editoriales);

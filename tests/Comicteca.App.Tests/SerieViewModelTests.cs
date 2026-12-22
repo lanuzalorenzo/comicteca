@@ -55,9 +55,6 @@ public sealed class SerieViewModelTests
             "GET" when ruta == $"/api/series/{SerieId}" => ServidorFalso.Respuesta(
                 HttpStatusCode.OK,
                 JsonSerializer.Serialize(SerieDePrueba(), ContextoJson.Default.SerieDto)),
-            "POST" when ruta.EndsWith("/tomos", StringComparison.Ordinal) => ServidorFalso.Respuesta(
-                HttpStatusCode.Created,
-                $$"""{ "id": "{{Guid.NewGuid()}}" }"""),
             "DELETE" => ServidorFalso.Respuesta(HttpStatusCode.NoContent),
             _ => ServidorFalso.Respuesta(HttpStatusCode.NotFound),
         };
@@ -130,50 +127,6 @@ public sealed class SerieViewModelTests
 
         Assert.True(contexto.Vm.HayError);
         Assert.Contains("No se pudo cargar la serie", contexto.Vm.Error!, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Alta_de_tomo_valida_crea_y_recarga()
-    {
-        var contexto = Crear();
-        await contexto.Vm.IniciarAsync(SerieId);
-        contexto.Vm.NumeroTomo = "3";
-        contexto.Vm.EdicionTomo = "Deluxe";
-
-        await contexto.Vm.AgregarTomoAsync();
-
-        var peticion = Assert.Single(contexto.Api.Peticiones, p => p.Metodo == "POST");
-        Assert.Contains("\"numero\":3", peticion.Cuerpo, StringComparison.Ordinal);
-        Assert.Contains("\"edicion\":\"Deluxe\"", peticion.Cuerpo, StringComparison.Ordinal);
-        Assert.Equal("Tomo 3 añadido.", contexto.Vm.Mensaje);
-        Assert.Equal(string.Empty, contexto.Vm.NumeroTomo);
-    }
-
-    [Fact]
-    public async Task Alta_de_tomo_con_numero_invalido_no_llama_a_la_api()
-    {
-        var contexto = Crear();
-        await contexto.Vm.IniciarAsync(SerieId);
-        contexto.Vm.NumeroTomo = "0";
-
-        await contexto.Vm.AgregarTomoAsync();
-
-        Assert.Equal("El número de tomo debe ser positivo.", contexto.Vm.ErrorTomo);
-        Assert.DoesNotContain(contexto.Api.Peticiones, peticion => peticion.Metodo == "POST");
-    }
-
-    [Fact]
-    public async Task Alta_de_tomo_sobre_serie_borrada_avisa()
-    {
-        var contexto = Crear(new ServidorFalso((peticion, _) => Task.FromResult(
-            peticion.Method == HttpMethod.Post
-                ? ServidorFalso.Respuesta(HttpStatusCode.NotFound)
-                : ServidorFalso.Respuesta(HttpStatusCode.OK, JsonUnaSerie()))));
-        await contexto.Vm.IniciarAsync(SerieId);
-
-        await contexto.Vm.AgregarTomoAsync();
-
-        Assert.Equal("La serie ya no existe. Vuelve a la colección.", contexto.Vm.ErrorTomo);
     }
 
     [Fact]
@@ -270,19 +223,6 @@ public sealed class SerieViewModelTests
 
         Assert.True(contexto.Vm.HayError);
         Assert.Contains("No se pudo cargar la serie", contexto.Vm.Error!, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Un_fallo_de_red_al_agregar_tomo_se_muestra()
-    {
-        var contexto = Crear(new ServidorFalso((peticion, _) => peticion.Method == HttpMethod.Post
-            ? throw new HttpRequestException("sin red")
-            : Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonUnaSerie()))));
-        await contexto.Vm.IniciarAsync(SerieId);
-
-        await contexto.Vm.AgregarTomoAsync();
-
-        Assert.Contains("No se pudo añadir el tomo", contexto.Vm.ErrorTomo!, StringComparison.Ordinal);
     }
 
     [Fact]
