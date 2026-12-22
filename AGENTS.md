@@ -106,7 +106,7 @@ El backlog no vive aquí: las prioridades, el diario y las reglas transversales 
 
 - La documentación versionada —README, `docs/`, bitácora— solo describe lo que cualquiera puede leer.
 - Las herramientas locales, como `/retomar`, viven en `.opencode/`, que no se versiona.
-- Ningún archivo versionado contiene rutas ni referencias a repositorios privados.
+- No se añaden rutas locales o del equipo (prefijos de directorio personal o `~`) ni referencias a repositorios privados en archivos nuevos, modificados o commits nuevos; en scripts, documentos y evidencias se usan rutas relativas al clon o variables. El historial completo se revisa antes de abrir o publicar un cambio: las rutas locales y las menciones privadas también cuentan aunque ya se hayan quitado del árbol, y la exposición histórica se documenta sin reescribir para ocultar errores.
 
 ## Datos y privacidad
 
