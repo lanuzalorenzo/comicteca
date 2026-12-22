@@ -1,11 +1,12 @@
 # Cliente Android
 
-El cliente Android es un corte vertical en **Parcial**: compila y se prueba en el CI, el APK firmado se instaló y abrió en el emulador el 28 de noviembre de 2026, y faltan el login con la cuenta real y la prueba en un móvil físico. Lo que falta está al final.
+El cliente Android es un corte vertical en **Parcial**: compila y se prueba en el CI, el APK firmado se instaló y abrió en el emulador el 28 de noviembre de 2026, y el 22 de diciembre de 2026 se compiló en local y se recorrió en el emulador la parte previa al login con configuración falsa; faltan el login con la cuenta real, la pantalla de cuarentena con sesión y la prueba en un móvil físico. Lo que falta está al final.
 
 ## Alcance
 
 - Entra y sale con Entra ID mediante MSAL.NET, navegador del sistema y PKCE.
-- El listado general muestra solo series con título, editorial y recuento. Cada una abre su detalle con los tomos, el alta de tomo y el borrado de tomo y de serie, con confirmación. No hay tomos ni formularios de tomo anidados en el listado.
+- El listado general muestra solo series con título, editorial y recuento. Cada una abre su detalle con los tomos y el borrado de tomo y de serie, con confirmación. El alta de tomos se hará desde la Biblioteca: el detalle muestra ese aviso y no ofrece formulario libre. No hay tomos ni formularios de tomo anidados en el listado. El alta de tomos desde la Biblioteca todavía no tiene pantalla en Android.
+- La cuarentena se abre desde el botón «Cuarentena» del inicio en una pantalla propia, separada de la colección y de la Biblioteca: lista las filas «sin conciliar» en solo lectura con carga, error con reintento, sesión, lista vacía, marca, detalle y código, sin acciones de editar, borrar, crear ni enlazar.
 - Pide páginas de 24 al servidor y filtra por editorial y texto en la API; cambiar cualquiera de los dos reinicia la página.
 - Cabecera y pie de identidad en todas las pantallas: marca, nombre, sesión y cierre; pie con marca, nombre y copyright.
 - Mismos estados y mensajes que la web: carga, error con reintento, serie o tomo que ya no existe, vacío, validaciones y confirmaciones.
@@ -96,7 +97,9 @@ dotnet build src/Comicteca.App/Comicteca.App.csproj -c Release -f net10.0-androi
   -p:AndroidClientId=00000000-0000-0000-0000-000000000000
 ```
 
-El 28 de noviembre de 2026 se instaló el SDK de Android en `$HOME/Android` (herramientas de línea de comandos, `platform-tools`, `emulator` y la imagen de API 35) y el emulador arrancó. La compilación local de C# y XAML con `dotnet build -f net10.0-android` no se ha repetido en este equipo después de instalar el SDK: el build verificable sigue siendo el del workflow de Android, que trae el SDK y el JDK y compila en cada PR. El APK firmado de la release se instaló y abrió en el emulador con `adb install -r`.
+El 28 de noviembre de 2026 se instaló el SDK de Android en `$HOME/Android` (herramientas de línea de comandos, `platform-tools`, `emulator` y la imagen de API 35) y el emulador arrancó. En esa fecha la compilación local de C# y XAML con `dotnet build -f net10.0-android` no se había repetido en este equipo después de instalar el SDK: el build verificable era el del workflow de Android, que trae el SDK y el JDK y compila en cada PR. El APK firmado de la release se instaló y abrió en el emulador con `adb install -r`. El 22 de diciembre de 2026 sí se repitió el build local (ver el párrafo siguiente).
+
+El 22 de diciembre de 2026, la comprobación local de `dotnet build src/Comicteca.App/Comicteca.App.csproj -c Release` sin configurar `AndroidSdkDirectory` y con el JDK 25 del `PATH` falló con `XA5300`: no encontró el directorio del Android SDK y el JDK no contiene `jar`. Después se instalaron en el equipo el JDK 21 local (Temurin, sin root) y los paquetes de SDK `build-tools;36.0.0` y `platforms;android-36`; con ellos el build local de `net10.0-android` terminó con 0 errores, también con configuración local falsa para probar la interfaz en el emulador. La compilación del workflow de Android sigue pendiente de ejecutar. El detalle de la prueba está en «Probar en el emulador».
 
 ## Firmar y publicar
 
@@ -150,6 +153,13 @@ La primera vez, el cliente abre el navegador del sistema para entrar con Entra I
 El emulador sirve para comprobar la instalación, el arranque, el listado, el detalle y los estados de error sin depender de un móvil. No sustituye la prueba en el móvil real.
 
 **Sesión del 2026-11-28:** ejecutado. El SDK se instaló en `$HOME/Android` con `cmdline-tools`, `platform-tools`, `emulator` y la imagen `system-images;android-35;google_apis;x86_64`. El AVD `comicteca` (Pixel 6, Android 15) arrancó con KVM en unos 20 s, el APK firmado de la release privada se instaló con `adb install -r` y la app abrió en la pantalla de acceso. `adb shell dumpsys window` muestra `FLAG_SECURE` en la ventana de Comicteca, así que una captura sale en negro por diseño; el contenido se comprobó con `uiautomator dump`. Falta entrar con la cuenta real, que necesita las credenciales del propietario.
+
+**Sesión del 2026-12-22:** ejecutado el build local y la prueba en `emulator-5554` con el APK compilado en el equipo, instalado con `adb install -r`. Se probaron dos builds:
+
+- **Sin configuración local** (client ID de ceros): la app muestra la pantalla «Falta configurar la sesión» con `Autenticacion:Authority`, `Autenticacion:ClientId` y `Api:BaseUrl`. Es el APK final que queda instalado.
+- **Con configuración local falsa** (`ClientId 11111111-1111-1111-1111-111111111111`, `Authority https://login.example.invalid/tenant/v2.0`, `Api:BaseUrl http://10.0.2.2:18080`): la app muestra la cabecera «Comicteca», el botón «Iniciar sesión», el mensaje «Inicia sesión para ver la colección…» y el pie «© 2026 Lorenzo Lanuza · Aplicación personal». Al pulsar «Iniciar sesión» con la Authority falsa aparece el error controlado «No se pudo iniciar sesión: AADSTS50049: Unknown or invalid instance…», sin cierre inesperado. Con una API falsa en el puerto 18080 se observaron `GET /health 200` y `GET /health 503`, pero en ninguno de los dos casos aparece un aviso de conexión en la interfaz: `AvisoConexion` se calcula en `InicioViewModel.IniciarAsync`, pero no está enlazado en `InicioPage.xaml`; solo `DiagnosticoPage` muestra `EstadoApi`, y esa pantalla requiere sesión. Es un fallo abierto del cliente, no un límite del emulador.
+
+Para la prueba con `http://10.0.2.2:18080` se permitió temporalmente tráfico en claro solo para `10.0.2.2` en `network_security_config.xml`; después se restauró el archivo y se borraron `appsettings.Local.json` y `Android.props`, y se rehízo e instaló el build final sin configuración local. El repositorio mantiene `cleartextTrafficPermitted="false"` para todas las configuraciones. `FLAG_SECURE` vuelve a dejar las capturas en negro; la interfaz se leyó con `uiautomator dump`.
 
 ### Requisito: KVM
 
@@ -214,7 +224,7 @@ El APK compilado en local queda en `src/Comicteca.App/bin/Release/net10.0-androi
 
 ### API local y sesión
 
-Desde el emulador, `10.0.2.2` es el equipo anfitrión. La validación de configuración admite `http://10.0.2.2:5094` como base de la API, pero el manifiesto fija `android:usesCleartextTraffic="false"` y `networkSecurityConfig` bloquea el tráfico en claro también en Debug: la dirección pasa la validación y el sistema corta la conexión. Hoy no hay excepción de depuración. Para probar contra la API local hace falta HTTPS con un certificado que el emulador acepte, lo que exige un almacén de confianza del sistema; la vía directa es la API desplegada, que ya es HTTPS.
+Desde el emulador, `10.0.2.2` es el equipo anfitrión. La validación de configuración admite `http://10.0.2.2:5094` como base de la API, pero el manifiesto fija `android:usesCleartextTraffic="false"` y `networkSecurityConfig` bloquea el tráfico en claro también en Debug: la dirección pasa la validación y el sistema corta la conexión. Hoy no hay excepción de depuración en el repositorio. Para probar contra la API local hace falta HTTPS con un certificado que el emulador acepte, lo que exige un almacén de confianza del sistema, o una excepción temporal de laboratorio como la usada el 2026-12-22 solo para `10.0.2.2`, que debe restaurarse antes de cerrar; la vía directa es la API desplegada, que ya es HTTPS.
 
 El inicio de sesión abre el navegador del sistema. La imagen `google_apis` trae uno; la imagen `default` (AOSP) puede no traerlo y entonces el flujo de MSAL no se puede completar. La URI de vuelta sigue siendo `msal<client-id>://auth`, con el client ID de `Android.props` y el registro de `docs/entra-id.md`.
 
@@ -254,11 +264,12 @@ dotnet test tests/Comicteca.App.Tests/Comicteca.App.Tests.csproj -c Release \
   /p:Threshold=70 /p:ThresholdType=line /p:ThresholdStat=total
 ```
 
-Cubre 137 pruebas del núcleo Android y de las piezas compartidas que consume: validación y formato, DTOs del contrato, listado paginado y filtros en servidor —incluido el cambio de página que mantiene la actual y muestra `Actualizando` hasta la respuesta—, ViewModels de listado y detalle (entrar, salir, cargar, error, reintento, alta de serie y de tomo, bajas con y sin confirmación), sesión, almacén, redacción del registro, configuración ausente, el cliente HTTP contra un servidor falso —200, 401, 403, 409, 429, 500, timeout, cancelación y fallo de red— y la resiliencia: un `POST` no se reintenta ante un fallo de red y un `GET` con 5xx se intenta tres veces. La cobertura se queda como artefacto del workflow; el umbral es 70 % de línea en Core y el 28 de noviembre de 2026 se midió 72,5 %.
+Cubre 134 pruebas del núcleo Android y de las piezas compartidas que consume: validación y formato, DTOs del contrato —incluidos los campos de catálogo de solo lectura de `TomoDto`—, listado paginado y filtros en servidor —incluido el cambio de página que mantiene la actual y muestra `Actualizando` hasta la respuesta—, ViewModels de listado, detalle y cuarentena (entrar, salir, cargar, vacío, error, reintento, alta de serie y bajas con y sin confirmación; el detalle remite a la Biblioteca sin alta libre; la cuarentena es de solo lectura y sin sesión no llama a la API), sesión, almacén, redacción del registro, configuración ausente, el cliente HTTP contra un servidor falso —200, 401, 403, 409, 429, 500, timeout, cancelación y fallo de red, incluido `GET /api/cuarentena`— y la resiliencia: un `POST` no se reintenta ante un fallo de red y un `GET` con 5xx se intenta tres veces. La cobertura se queda como artefacto del workflow; el umbral es 70 % de línea en Core y el 28 de noviembre de 2026 se midió 72,5 %.
 
 ## Límites
 
-- No se ha probado en un móvil real: ni el login, ni la instalación, ni el listado paginado, ni el detalle con sus acciones, ni el flujo con la cuenta del propietario.
+- No se ha probado en un móvil real: ni el login, ni la instalación, ni el listado paginado, ni el detalle con sus acciones, ni la cuarentena, ni el flujo con la cuenta del propietario.
+- El 22 de diciembre de 2026 el cliente compiló en local con SDK de Android y JDK 21 y se recorrió en el emulador la parte previa al login; no se recorrió la pantalla XAML de la cuarentena ni el listado con datos reales porque requieren una sesión válida. El fallo `XA5300` de la primera comprobación quedó resuelto al configurar el SDK y el JDK con `jar`. Sigue abierto que `AvisoConexion` no está enlazado en `InicioPage.xaml`, por lo que el aviso de salud no se ve sin sesión; cliente, contrato y ViewModel están cubiertos por las 134 pruebas ejecutadas en Linux.
 - El emulador arrancó y la app se instaló y abrió en la pantalla de acceso el 2026-11-28 (Android 15, API 35); falta entrar con la cuenta real y la prueba en un móvil físico.
 - No se ha instalado un APK firmado con la clave de distribución en un móvil real; en el emulador sí se instaló el APK firmado de la release.
 - No tiene límite de error global equivalente al `ErrorBoundary` de la web: `PantallaSinConfiguracionPage` cubre claves ausentes y configuración inválida al arrancar, pero un fallo de render no tiene pantalla propia.
