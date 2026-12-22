@@ -2,10 +2,13 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Net.Http.Headers;
 using System.Security.Claims;
 using System.Security.Cryptography;
+using Comicteca.Domain;
+using Comicteca.Infrastructure;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.IdentityModel.Tokens;
@@ -72,6 +75,78 @@ public class ApiFactory : WebApplicationFactory<Program>
     /// <summary>Cliente con un token válido de la cuenta permitida.</summary>
     public HttpClient Cliente() => ConToken(CuentaPermitida);
 
+    /// <summary>Crea una ficha de Biblioteca en la base temporal y devuelve su identificador.</summary>
+    public async Task<Guid> CrearFichaBibliotecaAsync(
+        int? numero = null,
+        string? edicion = null,
+        string? codigoEan = null,
+        string? titulo = null,
+        string? editorial = null)
+    {
+        _ = Services;
+
+        var opciones = new DbContextOptionsBuilder<ComictecaDbContext>()
+            .UseSqlite($"Data Source={_baseDatos}")
+            .Options;
+        await using var db = new ComictecaDbContext(opciones);
+
+        var coleccion = new ColeccionBiblioteca(Guid.NewGuid(), $"Colección {Guid.NewGuid():N}");
+        var obra = new ObraBiblioteca(Guid.NewGuid(), coleccion.Id, titulo ?? $"Obra {Guid.NewGuid():N}");
+        var ficha = new FichaBiblioteca(
+            Guid.NewGuid(),
+            obra.Id,
+            editorial ?? "Editorial Z",
+            numero,
+            edicion,
+            codigoEan is null ? null : new CodigoEan(codigoEan));
+
+        db.ColeccionesBiblioteca.Add(coleccion);
+        db.ObrasBiblioteca.Add(obra);
+        db.FichasBiblioteca.Add(ficha);
+        await db.SaveChangesAsync();
+        return ficha.Id;
+    }
+
+    /// <summary>Recuento de fichas de Biblioteca y valores actuales de una ficha en la base temporal.</summary>
+    public async Task<FichaBibliotecaInstantanea> LeerFichaBibliotecaAsync(Guid fichaId)
+    {
+        _ = Services;
+
+        var opciones = new DbContextOptionsBuilder<ComictecaDbContext>()
+            .UseSqlite($"Data Source={_baseDatos}")
+            .Options;
+        await using var db = new ComictecaDbContext(opciones);
+
+        var total = await db.FichasBiblioteca.AsNoTracking().CountAsync();
+        var ficha = await db.FichasBiblioteca.AsNoTracking().SingleAsync(otra => otra.Id == fichaId);
+        return new FichaBibliotecaInstantanea(
+            total,
+            ficha.Id,
+            ficha.ObraId,
+            ficha.Editorial,
+            ficha.Numero,
+            ficha.Edicion,
+            ficha.CodigoEan?.Valor);
+    }
+
+    /// <summary>Inserta una fila heredada de Tomo sin ficha, como las conservadas por la migración.</summary>
+    public async Task<Guid> CrearTomoHeredadoConCodigoAsync(Guid serieId, string codigoEan)
+    {
+        _ = Services;
+
+        var opciones = new DbContextOptionsBuilder<ComictecaDbContext>()
+            .UseSqlite($"Data Source={_baseDatos}")
+            .Options;
+        await using var db = new ComictecaDbContext(opciones);
+
+        var tomoId = Guid.NewGuid();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "Tomos" ("Id", "SerieId", "FichaBibliotecaId", "NumeroHeredado", "EdicionHeredada", "Codigo")
+            VALUES ({tomoId}, {serieId}, NULL, NULL, NULL, {codigoEan});
+            """);
+        return tomoId;
+    }
+
     /// <summary>Cliente sin cabecera Authorization.</summary>
     public HttpClient Anonimo() => base.CreateClient();
 
@@ -126,3 +201,13 @@ public class ApiFactory : WebApplicationFactory<Program>
         }
     }
 }
+
+/// <summary>Valores observados de una ficha de Biblioteca y recuento total de fichas.</summary>
+public sealed record FichaBibliotecaInstantanea(
+    int Total,
+    Guid Id,
+    Guid ObraId,
+    string Editorial,
+    int? Numero,
+    string? Edicion,
+    string? CodigoEan);

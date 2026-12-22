@@ -1,10 +1,21 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace Comicteca.Api;
 
 /// <summary>Alta de una serie desde la API.</summary>
 public sealed record PeticionSerie(string? Titulo, string? Editorial);
 
-/// <summary>Alta de un tomo desde la API. Sin número, es un tomo único.</summary>
-public sealed record PeticionTomo(int? Numero, string? Edicion);
+/// <summary>
+/// Alta de un tomo desde la API: solo referencia una ficha de Biblioteca existente.
+/// El número, la edición y el código se derivan de la ficha y no se aceptan del cliente.
+/// </summary>
+public sealed record PeticionTomo(Guid? FichaBibliotecaId)
+{
+    /// <summary>Campos fuera del contrato: se rechazan en lugar de ignorarse.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? CamposExtra { get; init; }
+}
 
 /// <summary>Respuesta del alta: el identificador generado.</summary>
 public sealed record RespuestaCreada(Guid Id);

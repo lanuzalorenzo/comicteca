@@ -202,7 +202,33 @@ token="$(curl -sk -X POST "$autoridad/oauth2/v2.0/token" \
     | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).access_token")"
 [ -n "$token" ] && [ "$token" != "undefined" ] || { echo "Sin token de acceso" >&2; exit 1; }
 
+como_app() {
+    docker exec "$contenedor" /opt/mssql-tools18/bin/sqlcmd \
+        -C -S localhost -U "$usuario_app" -P "$clave_app" -d "$base" "$@"
+}
+
+como_migra() {
+    docker exec "$contenedor" /opt/mssql-tools18/bin/sqlcmd \
+        -C -S localhost -U "$usuario_migra" -P "$clave_migra" -d "$base" "$@"
+}
+
 echo "== La API escribe con el usuario limitado: alta y baja"
+# Los tomos nuevos solo se vinculan a una ficha de Biblioteca existente. Se
+# libera una de las fichas sembradas borrando su tomo y se reutiliza en el alta.
+semilla="$(como_app -h -1 -W -s '|' -Q "SET NOCOUNT ON; SELECT TOP 1 CONVERT(varchar(36), SerieId), CONVERT(varchar(36), Id), CONVERT(varchar(36), FichaBibliotecaId) FROM dbo.Tomos WHERE FichaBibliotecaId IS NOT NULL ORDER BY Id" | tr -d '\r' | head -n 1)"
+serie_semilla="$(printf '%s' "$semilla" | cut -d'|' -f1 | tr -d '[:space:]')"
+tomo_semilla="$(printf '%s' "$semilla" | cut -d'|' -f2 | tr -d '[:space:]')"
+ficha_semilla="$(printf '%s' "$semilla" | cut -d'|' -f3 | tr -d '[:space:]')"
+[ -n "$serie_semilla" ] && [ -n "$tomo_semilla" ] && [ -n "$ficha_semilla" ] || {
+    echo "No hay ningún tomo sembrado con ficha para liberar" >&2
+    exit 1
+}
+
+liberar="$(curl -s -o /dev/null -w '%{http_code}' \
+    -X DELETE "http://localhost:$puerto_api/api/series/$serie_semilla/tomos/$tomo_semilla" \
+    -H "Authorization: Bearer $token")"
+[ "$liberar" = "204" ] || { echo "La baja del tomo sembrado devolvió $liberar" >&2; exit 1; }
+
 alta="$(curl -s -o "$trabajo/alta.json" -w '%{http_code}' \
     -X POST "http://localhost:$puerto_api/api/series" \
     -H "Authorization: Bearer $token" \
@@ -215,23 +241,13 @@ tomo="$(curl -s -o /dev/null -w '%{http_code}' \
     -X POST "http://localhost:$puerto_api/api/series/$id/tomos" \
     -H "Authorization: Bearer $token" \
     -H "Content-Type: application/json" \
-    --data '{"numero":1,"edicion":"Ensayo"}')"
+    --data "{\"fichaBibliotecaId\":\"$ficha_semilla\"}")"
 [ "$tomo" = "201" ] || { echo "El alta del tomo devolvió $tomo" >&2; exit 1; }
 
 baja="$(curl -s -o /dev/null -w '%{http_code}' \
     -X DELETE "http://localhost:$puerto_api/api/series/$id" \
     -H "Authorization: Bearer $token")"
 [ "$baja" = "204" ] || { echo "La baja devolvió $baja" >&2; exit 1; }
-
-como_app() {
-    docker exec "$contenedor" /opt/mssql-tools18/bin/sqlcmd \
-        -C -S localhost -U "$usuario_app" -P "$clave_app" -d "$base" "$@"
-}
-
-como_migra() {
-    docker exec "$contenedor" /opt/mssql-tools18/bin/sqlcmd \
-        -C -S localhost -U "$usuario_migra" -P "$clave_migra" -d "$base" "$@"
-}
 
 filas="$(como_app -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.Series" | tr -d '[:space:]')"
 esperadas="$(awk -F, 'NR > 1 { print $1 "," $2 }' "$repo/data/coleccion.csv" | sort -u | wc -l)"

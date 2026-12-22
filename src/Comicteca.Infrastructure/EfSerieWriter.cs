@@ -71,21 +71,77 @@ public sealed class EfSerieWriter(ComictecaDbContext db) : ISerieWriter
         return true;
     }
 
-    public async Task<Guid?> AgregarTomoAsync(Guid serieId, int? numero, string? edicion, CancellationToken cancellationToken = default)
+    public async Task<AltaTomo> AgregarTomoAsync(Guid serieId, Guid fichaBibliotecaId, CancellationToken cancellationToken = default)
     {
+        if (fichaBibliotecaId == Guid.Empty)
+        {
+            throw new ArgumentException("La ficha de Biblioteca es obligatoria.", nameof(fichaBibliotecaId));
+        }
+
         var serie = await db.Series
             .Include(otra => otra.Tomos)
             .SingleOrDefaultAsync(otra => otra.Id == serieId, cancellationToken);
 
         if (serie is null)
         {
-            return null;
+            return new AltaTomo(EstadoAltaTomo.NoEncontrado);
         }
 
-        var tomo = serie.AgregarTomo(numero, edicion);
+        var ficha = await db.FichasBiblioteca
+            .AsNoTracking()
+            .SingleOrDefaultAsync(candidata => candidata.Id == fichaBibliotecaId, cancellationToken);
+
+        if (ficha is null)
+        {
+            return new AltaTomo(EstadoAltaTomo.NoEncontrado);
+        }
+
+        var yaVinculada = await db.Tomos
+            .AsNoTracking()
+            .AnyAsync(tomo => tomo.FichaBibliotecaId == ficha.Id, cancellationToken);
+
+        if (yaVinculada)
+        {
+            return new AltaTomo(EstadoAltaTomo.FichaDuplicada);
+        }
+
+        if (ficha.CodigoEan is not null &&
+            await db.Tomos.AsNoTracking().AnyAsync(tomo => tomo.Codigo == ficha.CodigoEan, cancellationToken))
+        {
+            return new AltaTomo(EstadoAltaTomo.CodigoDuplicado);
+        }
+
+        var tomo = serie.AgregarTomo(ficha.Id, ficha.CodigoEan);
         db.Tomos.Add(tomo);
-        await db.SaveChangesAsync(cancellationToken);
-        return tomo.Id;
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            // Otra petición pudo vincular la misma ficha o el mismo código entre
+            // la comprobación y el guardado.
+            db.Entry(tomo).State = EntityState.Detached;
+            var choca = await db.Tomos
+                .AsNoTracking()
+                .AnyAsync(otro => otro.FichaBibliotecaId == ficha.Id, cancellationToken);
+
+            if (choca)
+            {
+                return new AltaTomo(EstadoAltaTomo.FichaDuplicada);
+            }
+
+            if (ficha.CodigoEan is not null &&
+                await db.Tomos.AsNoTracking().AnyAsync(otro => otro.Codigo == ficha.CodigoEan, cancellationToken))
+            {
+                return new AltaTomo(EstadoAltaTomo.CodigoDuplicado);
+            }
+
+            throw;
+        }
+
+        return new AltaTomo(EstadoAltaTomo.Creado, tomo.Id);
     }
 
     public async Task<bool> BorrarTomoAsync(Guid serieId, Guid tomoId, CancellationToken cancellationToken = default)

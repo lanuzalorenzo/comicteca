@@ -17,7 +17,7 @@ namespace Comicteca.Infrastructure.SqlServer.Migrations
         {
 #pragma warning disable 612, 618
             modelBuilder
-                .HasAnnotation("ProductVersion", "10.0.14")
+                .HasAnnotation("ProductVersion", "10.0.15")
                 .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -72,6 +72,125 @@ namespace Comicteca.Infrastructure.SqlServer.Migrations
                     b.ToTable("Auditoria", (string)null);
                 });
 
+            modelBuilder.Entity("Comicteca.Domain.ColeccionBiblioteca", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Nombre")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("ColeccionesBiblioteca", (string)null);
+                });
+
+            modelBuilder.Entity("Comicteca.Domain.FichaBiblioteca", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CodigoEan")
+                        .HasMaxLength(13)
+                        .HasColumnType("nvarchar(13)");
+
+                    b.Property<string>("Edicion")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("EdicionNormalizada")
+                        .IsRequired()
+                        .HasMaxLength(400)
+                        .HasColumnType("nvarchar(400)");
+
+                    b.Property<string>("Editorial")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("EditorialNormalizada")
+                        .IsRequired()
+                        .HasMaxLength(240)
+                        .HasColumnType("nvarchar(240)");
+
+                    b.Property<int?>("Numero")
+                        .HasColumnType("int");
+
+                    b.Property<int>("NumeroNormalizado")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("ObraId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CodigoEan")
+                        .IsUnique()
+                        .HasFilter("[CodigoEan] IS NOT NULL");
+
+                    b.HasIndex("ObraId", "EditorialNormalizada", "NumeroNormalizado", "EdicionNormalizada")
+                        .IsUnique();
+
+                    b.ToTable("FichasBiblioteca", (string)null);
+                });
+
+            modelBuilder.Entity("Comicteca.Domain.FilaEnCuarentena", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Codigo")
+                        .HasMaxLength(13)
+                        .HasColumnType("nvarchar(13)");
+
+                    b.Property<string>("Edicion")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Editorial")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int?>("Numero")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Serie")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("Cuarentena", (string)null);
+                });
+
+            modelBuilder.Entity("Comicteca.Domain.ObraBiblioteca", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ColeccionId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ColeccionId");
+
+                    b.ToTable("ObrasBiblioteca", (string)null);
+                });
+
             modelBuilder.Entity("Comicteca.Domain.Serie", b =>
                 {
                     b.Property<Guid>("Id")
@@ -102,11 +221,18 @@ namespace Comicteca.Infrastructure.SqlServer.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("Edicion")
+                    b.Property<string>("Codigo")
+                        .HasMaxLength(13)
+                        .HasColumnType("nvarchar(13)");
+
+                    b.Property<string>("EdicionHeredada")
                         .HasMaxLength(200)
                         .HasColumnType("nvarchar(200)");
 
-                    b.Property<int?>("Numero")
+                    b.Property<Guid?>("FichaBibliotecaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("NumeroHeredado")
                         .HasColumnType("int");
 
                     b.Property<Guid>("SerieId")
@@ -114,13 +240,44 @@ namespace Comicteca.Infrastructure.SqlServer.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("SerieId", "Numero");
+                    b.HasIndex("Codigo")
+                        .IsUnique()
+                        .HasFilter("[Codigo] IS NOT NULL");
+
+                    b.HasIndex("FichaBibliotecaId")
+                        .IsUnique()
+                        .HasFilter("[FichaBibliotecaId] IS NOT NULL");
+
+                    b.HasIndex("SerieId", "NumeroHeredado");
 
                     b.ToTable("Tomos", (string)null);
                 });
 
+            modelBuilder.Entity("Comicteca.Domain.FichaBiblioteca", b =>
+                {
+                    b.HasOne("Comicteca.Domain.ObraBiblioteca", null)
+                        .WithMany()
+                        .HasForeignKey("ObraId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Comicteca.Domain.ObraBiblioteca", b =>
+                {
+                    b.HasOne("Comicteca.Domain.ColeccionBiblioteca", null)
+                        .WithMany()
+                        .HasForeignKey("ColeccionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Comicteca.Domain.Tomo", b =>
                 {
+                    b.HasOne("Comicteca.Domain.FichaBiblioteca", null)
+                        .WithMany()
+                        .HasForeignKey("FichaBibliotecaId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("Comicteca.Domain.Serie", null)
                         .WithMany("Tomos")
                         .HasForeignKey("SerieId")

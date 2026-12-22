@@ -46,16 +46,33 @@ public static class CsvSeeder
             tomos.Add((numero, edicion));
         }
 
+        var biblioteca = new Biblioteca();
+        var coleccion = biblioteca.AgregarColeccion(Guid.NewGuid(), "Colección de demostración");
+        var obras = new Dictionary<string, ObraBiblioteca>(StringComparer.Ordinal);
+        var series = new List<Serie>();
+
         foreach (var ((titulo, editorial), tomos) in grupos)
         {
+            if (!obras.TryGetValue(titulo, out var obra))
+            {
+                obra = biblioteca.AgregarObra(Guid.NewGuid(), coleccion.Id, titulo);
+                obras[obra.Titulo] = obra;
+            }
+
             var serie = new Serie(Guid.NewGuid(), titulo, editorial);
             foreach (var (numero, edicion) in tomos)
             {
-                serie.AgregarTomo(numero, edicion);
+                var ficha = biblioteca.AgregarFicha(Guid.NewGuid(), obra.Id, editorial, numero, edicion);
+                serie.AgregarTomo(ficha.Id, ficha.CodigoEan);
             }
 
-            db.Series.Add(serie);
+            series.Add(serie);
         }
+
+        db.ColeccionesBiblioteca.Add(coleccion);
+        db.ObrasBiblioteca.AddRange(obras.Values);
+        db.FichasBiblioteca.AddRange(biblioteca.Fichas);
+        db.Series.AddRange(series);
 
         await db.SaveChangesAsync(cancellationToken);
     }

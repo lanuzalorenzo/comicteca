@@ -51,9 +51,11 @@ public sealed class Serie
 
     public IReadOnlyCollection<Tomo> Tomos => _tomos;
 
-    public Tomo AgregarTomo(int? numero, string? edicion)
+    public Tomo AgregarTomo(
+        Guid fichaBibliotecaId,
+        CodigoEan? codigo = null)
     {
-        var tomo = new Tomo(Guid.NewGuid(), Id, numero, edicion);
+        var tomo = new Tomo(Guid.NewGuid(), Id, fichaBibliotecaId, codigo);
         _tomos.Add(tomo);
         return tomo;
     }

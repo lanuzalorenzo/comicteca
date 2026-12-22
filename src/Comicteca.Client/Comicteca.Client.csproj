@@ -5,7 +5,11 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Microsoft.Extensions.Http.Resilience" />
+    <!-- Solo la normalización y validación del código lo consume la API; el
+         paquete de resiliencia es privado del cliente para no arrastrar red. -->
+    <PackageReference Include="Microsoft.Extensions.Http.Resilience">
+      <PrivateAssets>all</PrivateAssets>
+    </PackageReference>
   </ItemGroup>
 
 </Project>
