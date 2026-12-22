@@ -917,3 +917,82 @@ body {
 .enlace-secundario:hover {
     color: var(--accent-hover);
 }
+
+.cuarentena-cabecera {
+    margin: 0 0 24px;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid var(--line);
+}
+
+.cuarentena-cabecera h1 {
+    margin: 0 0 0.25rem;
+    font-size: clamp(2rem, 6vw, 3rem);
+    font-weight: 760;
+    letter-spacing: -0.06em;
+    line-height: 1.2;
+}
+
+.cuarentena-ayuda {
+    max-width: 68ch;
+    margin: 12px 0 0;
+    color: var(--muted);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.cuarentena-resumen {
+    margin: 0 0 16px;
+    font-size: 12px;
+    font-weight: 750;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+}
+
+.cuarentena-lista {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
+    align-items: start;
+    gap: clamp(16px, 1.6vw, 24px);
+}
+
+.cuarentena-fila {
+    display: grid;
+    gap: 0.35rem;
+    padding: clamp(16px, 1.6vw, 24px);
+    background: var(--surface);
+    border: 1px solid var(--line-strong);
+}
+
+.cuarentena-marca {
+    justify-self: start;
+    margin: 0;
+    padding: 2px 10px;
+    border: 1px solid var(--line-strong);
+    border-radius: 999px;
+    color: var(--accent-hover);
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+}
+
+.cuarentena-titulo {
+    margin: 0;
+    font-size: 1rem;
+    font-weight: 600;
+    line-height: 1.35;
+    letter-spacing: -0.02em;
+    overflow-wrap: anywhere;
+}
+
+.cuarentena-detalle,
+.cuarentena-codigo {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.85rem;
+    overflow-wrap: anywhere;
+}
