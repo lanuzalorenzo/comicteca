@@ -147,6 +147,20 @@ public static class ServiciosApp
             or >= HttpStatusCode.InternalServerError;
     }
 
-    private static bool EsFallo(Outcome<HttpResponseMessage> resultado) =>
-        resultado.Exception is not null || resultado.Result is { IsSuccessStatusCode: false };
+    // Cancelar una petición (por ejemplo, porque otra búsqueda la sustituye) no
+    // es un fallo de la API y no debe abrir el cortocircuito. Un 4xx esperado
+    // (404, 409, 401…) tampoco: el cortocircuito es para fallos de transporte,
+    // timeout, 408, 429 y 5xx, igual que los reintentos.
+    private static bool EsFallo(Outcome<HttpResponseMessage> resultado)
+    {
+        if (resultado.Exception is not null)
+        {
+            return resultado.Exception is not OperationCanceledException;
+        }
+
+        return resultado.Result is { IsSuccessStatusCode: false } respuesta
+            && (respuesta.StatusCode is HttpStatusCode.RequestTimeout
+                or HttpStatusCode.TooManyRequests
+                or >= HttpStatusCode.InternalServerError);
+    }
 }

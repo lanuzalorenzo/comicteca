@@ -70,6 +70,7 @@ public sealed class SerieViewModel : INotifyPropertyChanged
             {
                 OnPropertyChanged(nameof(MostrarDetalle));
                 OnPropertyChanged(nameof(HayNoExiste));
+                OnPropertyChanged(nameof(PuedeOperar));
             }
         }
     }

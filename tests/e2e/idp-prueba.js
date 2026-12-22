@@ -31,6 +31,12 @@ if (!CERT || !CLAVE) {
 // Las rutas salen de la autoridad de `emisor.json`: cambiar el prefijo en un
 // solo sitio no descuadra el descubrimiento.
 const RUTA = new URL(AUTORIDAD).pathname;
+// MSAL para Android construye los extremos desde la autoridad quitando el
+// sufijo de versión (`/comicteca/v2.0` -> `/comicteca/oauth2/v2.0/...`),
+// mientras que el descubrimiento de la web usa la ruta completa. El emisor
+// atiende las dos formas para que ambos clientes recorran el mismo flujo.
+const RUTA_BASE = RUTA.replace(/\/v2\.0$/, '');
+const coincide = (ruta, sufijo) => ruta === `${RUTA}${sufijo}` || ruta === `${RUTA_BASE}${sufijo}`;
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const KID = 'comicteca-e2e';
@@ -38,9 +44,11 @@ const VIUDO = 300;
 
 const jwk = { ...publicKey.export({ format: 'jwk' }), kid: KID, alg: 'RS256', use: 'sig' };
 
-// Los códigos de autorización viven en memoria: el emisor es de un solo uso y
-// de un solo proceso.
+// Los códigos de autorización y los tokens de refresco viven en memoria: el
+// emisor es de un solo uso y de un solo proceso.
 const codigos = new Map();
+const refrescos = new Map();
+const VIDA_REFRESCO = 8 * 60 * 60;
 
 function base64url(datos) {
   return Buffer.from(datos).toString('base64url');
@@ -65,7 +73,7 @@ function reclamacionesBase(extra) {
     oid: emisor.cuenta,
     tid: '00000000-0000-0000-0000-000000000000',
     name: emisor.nombre,
-    preferred_username: 'prueba@comicteca.test',
+    preferred_username: emisor.usuario,
     ver: '2.0',
     iat: tiempo,
     nbf: tiempo,
@@ -74,17 +82,19 @@ function reclamacionesBase(extra) {
   };
 }
 
-function tokenDeAcceso() {
+const CLIENTES = new Set([emisor.clientId, emisor.clientIdAndroid].filter(Boolean));
+
+function tokenDeAcceso(azp) {
   return firmar(reclamacionesBase({
     aud: emisor.audience,
     scp: emisor.scope.split('/').pop(),
-    azp: emisor.clientId
+    azp: azp ?? emisor.clientId
   }));
 }
 
-function tokenDeIdentidad(nonce) {
+function tokenDeIdentidad(nonce, aud) {
   return firmar(reclamacionesBase({
-    aud: emisor.clientId,
+    aud: aud ?? emisor.clientId,
     nonce,
     amr: ['pwd']
   }));
@@ -99,7 +109,7 @@ function descubrimiento() {
     jwks_uri: `${AUTORIDAD}/discovery/keys`,
     response_modes_supported: ['query', 'fragment'],
     response_types_supported: ['code'],
-    grant_types_supported: ['authorization_code'],
+    grant_types_supported: ['authorization_code', 'refresh_token'],
     scopes_supported: ['openid', 'profile', 'email', emisor.scope],
     subject_types_supported: ['public'],
     id_token_signing_alg_values_supported: ['RS256'],
@@ -133,9 +143,22 @@ function autorizar(url, peticion, respuesta) {
   const parametros = url.searchParams;
   const devolver = parametros.get('redirect_uri');
   const estado = parametros.get('state');
+  const cliente = parametros.get('client_id') ?? emisor.clientId;
 
   if (!devolver || parametros.get('response_type') !== 'code') {
     json(respuesta, peticion, 400, { error: 'invalid_request' });
+    return;
+  }
+
+  if (!CLIENTES.has(cliente)) {
+    json(respuesta, peticion, 400, { error: 'invalid_client' });
+    return;
+  }
+
+  // Cada registro tiene su URI de vuelta: el cliente Android usa el esquema
+  // privado que lleva su GUID; la web sigue con su callback local.
+  if (cliente === emisor.clientIdAndroid && devolver !== `msal${cliente}://auth`) {
+    json(respuesta, peticion, 400, { error: 'invalid_redirect_uri' });
     return;
   }
 
@@ -148,6 +171,7 @@ function autorizar(url, peticion, respuesta) {
   codigos.set(codigo, {
     reto: parametros.get('code_challenge'),
     devolver,
+    cliente,
     nonce: parametros.get('nonce'),
     expira: ahora() + 60
   });
@@ -165,12 +189,49 @@ function autorizar(url, peticion, respuesta) {
   }
 }
 
+function nuevoRefresco(cliente) {
+  const token = crypto.randomBytes(32).toString('base64url');
+  refrescos.set(token, { cliente, expira: ahora() + VIDA_REFRESCO });
+  return token;
+}
+
 async function canjear(peticion, respuesta) {
   let cuerpo = '';
   for await (const trozo of peticion) cuerpo += trozo;
   const datos = new URLSearchParams(cuerpo);
+  const tipo = datos.get('grant_type');
+  const ambito = `openid profile email ${emisor.scope}`;
 
-  if (datos.get('grant_type') !== 'authorization_code') {
+  if (tipo === 'refresh_token') {
+    const token = datos.get('refresh_token');
+    const refresco = refrescos.get(token);
+
+    if (!refresco || refresco.expira < ahora()) {
+      refrescos.delete(token);
+      json(respuesta, peticion, 400, { error: 'invalid_grant' });
+      return;
+    }
+
+    if (datos.get('client_id') && datos.get('client_id') !== refresco.cliente) {
+      json(respuesta, peticion, 400, { error: 'invalid_grant', error_description: 'client_id' });
+      return;
+    }
+
+    // Rotación de un solo uso: el refresco válido presentado deja de valer.
+    refrescos.delete(token);
+
+    json(respuesta, peticion, 200, {
+      token_type: 'Bearer',
+      expires_in: VIUDO,
+      scope: ambito,
+      access_token: tokenDeAcceso(refresco.cliente),
+      refresh_token: nuevoRefresco(refresco.cliente),
+      id_token: tokenDeIdentidad(undefined, refresco.cliente)
+    });
+    return;
+  }
+
+  if (tipo !== 'authorization_code') {
     json(respuesta, peticion, 400, { error: 'unsupported_grant_type' });
     return;
   }
@@ -180,6 +241,11 @@ async function canjear(peticion, respuesta) {
 
   if (!codigo || codigo.expira < ahora() || codigo.devolver !== datos.get('redirect_uri')) {
     json(respuesta, peticion, 400, { error: 'invalid_grant' });
+    return;
+  }
+
+  if (datos.get('client_id') && datos.get('client_id') !== codigo.cliente) {
+    json(respuesta, peticion, 400, { error: 'invalid_grant', error_description: 'client_id' });
     return;
   }
 
@@ -196,13 +262,17 @@ async function canjear(peticion, respuesta) {
   json(respuesta, peticion, 200, {
     token_type: 'Bearer',
     expires_in: VIUDO,
-    scope: `openid profile email ${emisor.scope}`,
-    access_token: tokenDeAcceso(),
-    id_token: tokenDeIdentidad(codigo.nonce)
+    scope: ambito,
+    access_token: tokenDeAcceso(codigo.cliente),
+    refresh_token: nuevoRefresco(codigo.cliente),
+    id_token: tokenDeIdentidad(codigo.nonce, codigo.cliente)
   });
 }
 
 function cerrarSesion(url, respuesta) {
+  // El emisor de prueba no modela sesiones por cuenta: el cierre invalida
+  // todos los refrescos emitidos para que renovar tras salir falle.
+  refrescos.clear();
   const destino = url.searchParams.get('post_logout_redirect_uri');
   if (!destino) {
     respuesta.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });
@@ -230,27 +300,27 @@ const servidor = https.createServer({ cert: fs.readFileSync(CERT), key: fs.readF
       return;
     }
 
-    if (url.pathname === `${RUTA}/.well-known/openid-configuration`) {
+    if (coincide(url.pathname, '/.well-known/openid-configuration')) {
       json(respuesta, peticion, 200, descubrimiento());
       return;
     }
 
-    if (url.pathname === `${RUTA}/discovery/keys`) {
+    if (coincide(url.pathname, '/discovery/keys')) {
       json(respuesta, peticion, 200, { keys: [jwk] });
       return;
     }
 
-    if (url.pathname === `${RUTA}/oauth2/v2.0/authorize`) {
+    if (coincide(url.pathname, '/oauth2/v2.0/authorize')) {
       autorizar(url, peticion, respuesta);
       return;
     }
 
-    if (url.pathname === `${RUTA}/oauth2/v2.0/token` && peticion.method === 'POST') {
+    if (coincide(url.pathname, '/oauth2/v2.0/token') && peticion.method === 'POST') {
       await canjear(peticion, respuesta);
       return;
     }
 
-    if (url.pathname === `${RUTA}/oauth2/v2.0/logout`) {
+    if (coincide(url.pathname, '/oauth2/v2.0/logout')) {
       cerrarSesion(url, respuesta);
       return;
     }

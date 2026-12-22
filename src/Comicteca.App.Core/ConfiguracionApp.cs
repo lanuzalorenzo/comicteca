@@ -21,6 +21,7 @@ public sealed class ConfiguracionApp
     public const string ClaveAuthority = "Autenticacion:Authority";
     public const string ClaveClientId = "Autenticacion:ClientId";
     public const string ClaveApiScope = "Autenticacion:ApiScope";
+    public const string ClaveValidarAuthority = "Autenticacion:ValidarAuthority";
     public const string ClaveApiBase = "Api:BaseUrl";
     public const string ClaveOtlp = "Telemetria:OtlpEndpoint";
 
@@ -37,6 +38,12 @@ public sealed class ConfiguracionApp
     public required string ClientId { get; init; }
 
     public required string ApiScope { get; init; }
+
+    /// <summary>
+    /// MSAL valida la autoridad contra la instancia conocida. Solo la prueba
+    /// con emisor local lo desactiva; con el valor por defecto sigue activo.
+    /// </summary>
+    public bool ValidarAuthority { get; init; } = true;
 
     public required string ApiBaseUrl { get; init; }
 
@@ -103,6 +110,20 @@ public sealed class ConfiguracionApp
                 $"{ClaveClientId} debe ser el GUID del registro del cliente Android.");
         }
 
+        var validarAuthority = true;
+        var valorValidar = configuracion[ClaveValidarAuthority]?.Trim();
+        if (!string.IsNullOrEmpty(valorValidar) && !bool.TryParse(valorValidar, out validarAuthority))
+        {
+            throw new ConfiguracionInvalidaException(
+                $"{ClaveValidarAuthority} debe ser true o false.");
+        }
+
+        if (!validarAuthority && !autoridad.IsLoopback)
+        {
+            throw new ConfiguracionInvalidaException(
+                $"{ClaveValidarAuthority} solo se puede desactivar para una autoridad local.");
+        }
+
         var apiScope = configuracion[ClaveApiScope]!.Trim();
         if (apiScope.Length == 0)
         {
@@ -130,6 +151,7 @@ public sealed class ConfiguracionApp
             Authority = authority,
             ClientId = clientId,
             ApiScope = apiScope,
+            ValidarAuthority = validarAuthority,
             ApiBaseUrl = apiBase,
             OtlpEndpoint = string.IsNullOrEmpty(otlp) ? null : otlp,
         };

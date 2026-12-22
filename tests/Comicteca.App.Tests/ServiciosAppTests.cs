@@ -1,4 +1,8 @@
+using System.Net;
+using System.Text;
+using System.Text.Json;
 using Comicteca.App.Core;
+using Comicteca.Client;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -84,6 +88,51 @@ public sealed class ServiciosAppTests
         Assert.Equal(3, handler.Llamadas);
     }
 
+    [Fact]
+    public async Task Las_cancelaciones_no_abren_el_cortocircuito()
+    {
+        var handler = new HandlerCancelable();
+        using var proveedor = Construir(handler);
+        var api = proveedor.GetRequiredService<ClienteApi>();
+
+        handler.Cancelar = true;
+        for (var i = 0; i < 10; i++)
+        {
+            handler.PrepararCancelacion();
+            using var cancelacion = new CancellationTokenSource();
+            var tarea = api.ListarAsync(ct: cancelacion.Token);
+            await handler.Entrada.WaitAsync(TimeSpan.FromSeconds(5));
+            cancelacion.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => tarea);
+        }
+
+        handler.Cancelar = false;
+        var pagina = await api.ListarAsync();
+
+        Assert.Empty(pagina.Series);
+        Assert.Equal(1, handler.Exitosas);
+    }
+
+    [Fact]
+    public async Task Los_4xx_esperados_no_abren_el_cortocircuito()
+    {
+        var handler = new HandlerCancelable { Estado = HttpStatusCode.NotFound };
+        using var proveedor = Construir(handler);
+        var api = proveedor.GetRequiredService<ClienteApi>();
+
+        for (var i = 0; i < 10; i++)
+        {
+            await Assert.ThrowsAsync<ErrorApiException>(() => api.ListarAsync());
+        }
+
+        handler.Estado = HttpStatusCode.OK;
+        var pagina = await api.ListarAsync();
+
+        Assert.Empty(pagina.Series);
+        Assert.Equal(10, handler.Fallidas);
+        Assert.Equal(1, handler.Exitosas);
+    }
+
     private static ServiceProvider Construir(HttpMessageHandler handler)
     {
         var servicios = new ServiceCollection();
@@ -101,6 +150,62 @@ public sealed class ServiciosAppTests
             .ConfigurePrimaryHttpMessageHandler(() => handler);
 
         return servicios.BuildServiceProvider();
+    }
+
+    private sealed class HandlerCancelable : HttpMessageHandler
+    {
+        private TaskCompletionSource _entrada = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public bool Cancelar { get; set; }
+
+        public HttpStatusCode Estado { get; set; } = HttpStatusCode.OK;
+
+        public int Llamadas { get; private set; }
+
+        public int Exitosas { get; private set; }
+
+        public int Fallidas { get; private set; }
+
+        public Task Entrada => _entrada.Task;
+
+        public void PrepararCancelacion()
+        {
+            _entrada = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        }
+
+        protected override async Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request,
+            CancellationToken cancellationToken)
+        {
+            Llamadas++;
+
+            if (Cancelar)
+            {
+                _entrada.TrySetResult();
+                var espera = new TaskCompletionSource<HttpResponseMessage>(
+                    TaskCreationOptions.RunContinuationsAsynchronously);
+                using (cancellationToken.Register(() => espera.TrySetCanceled(cancellationToken)))
+                {
+                    return await espera.Task;
+                }
+            }
+
+            if (Estado != HttpStatusCode.OK)
+            {
+                Fallidas++;
+                return new HttpResponseMessage(Estado) { RequestMessage = request };
+            }
+
+            Exitosas++;
+            var json = JsonSerializer.Serialize(
+                PaginaDeSeriesDto.Vacia,
+                ContextoJson.Default.PaginaDeSeriesDto);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                RequestMessage = request,
+                Content = new StringContent(json, Encoding.UTF8, "application/json"),
+            };
+        }
     }
 
     private sealed class HandlerContador(bool fallarPorRed) : HttpMessageHandler

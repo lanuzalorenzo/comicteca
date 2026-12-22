@@ -290,6 +290,8 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         private set => Set(ref _textoVacio, value);
     }
 
+    public bool HayVacio => _coleccion.Total == 0;
+
     public string Resumen
     {
         get => _resumen;
@@ -542,6 +544,7 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         CancelarSeguro(_cargaActual);
         _cargaActual = null;
         _coleccion = PaginaDeSeriesDto.Vacia;
+        OnPropertyChanged(nameof(HayVacio));
         Pagina = 1;
         Actualizando = false;
         SeriesVisibles.Clear();
@@ -689,6 +692,7 @@ public sealed class InicioViewModel : INotifyPropertyChanged
     private bool Aplicar(PaginaDeSeriesDto pagina)
     {
         _coleccion = pagina;
+        OnPropertyChanged(nameof(HayVacio));
 
         var disponibles = Listado.OpcionesDeEditorial(pagina.Editoriales);
         if (!Editoriales.SequenceEqual(disponibles, StringComparer.OrdinalIgnoreCase))
@@ -710,10 +714,30 @@ public sealed class InicioViewModel : INotifyPropertyChanged
 
         Pagina = pagina.Pagina;
 
-        SeriesVisibles.Clear();
-        foreach (var serie in pagina.Series)
+        // Se sincroniza en sitio en vez de vaciar y volver a llenar: el
+        // CollectionView conserva el encabezado (y el foco del buscador)
+        // cuando cambia el filtro.
+        var nuevas = pagina.Series.Select(CrearVista).ToList();
+        var comunes = Math.Min(SeriesVisibles.Count, nuevas.Count);
+        for (var i = 0; i < comunes; i++)
         {
-            SeriesVisibles.Add(CrearVista(serie));
+            var actual = SeriesVisibles[i];
+            var nueva = nuevas[i];
+            if (actual.Id != nueva.Id || actual.Titulo != nueva.Titulo
+                || actual.Editorial != nueva.Editorial || actual.Resumen != nueva.Resumen)
+            {
+                SeriesVisibles[i] = nueva;
+            }
+        }
+
+        for (var i = SeriesVisibles.Count - 1; i >= nuevas.Count; i--)
+        {
+            SeriesVisibles.RemoveAt(i);
+        }
+
+        for (var i = comunes; i < nuevas.Count; i++)
+        {
+            SeriesVisibles.Add(nuevas[i]);
         }
 
         TextoVacio = string.IsNullOrWhiteSpace(Filtro)
