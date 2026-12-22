@@ -7,6 +7,7 @@ namespace Comicteca.Client;
 public static class ApiRutas
 {
     public const string Series = "api/series";
+    public const string Cuarentena = "api/cuarentena";
     public const string Salud = "health";
 
     public static string Serie(Guid id) => $"{Series}/{id}";
@@ -14,6 +15,9 @@ public static class ApiRutas
     public static string Tomos(Guid serieId) => $"{Serie(serieId)}/tomos";
 
     public static string Tomo(Guid serieId, Guid tomoId) => $"{Tomos(serieId)}/{tomoId}";
+
+    public static string TomoPorCodigo(string codigo) =>
+        $"api/tomos/por-codigo/{Uri.EscapeDataString(codigo)}";
 
     public static string Listado(
         int pagina,
@@ -136,4 +140,7 @@ public static class Formato
 
     /// <summary>Una serie con la serialización de origen compartida.</summary>
     public static JsonTypeInfo<SerieDto> SerieUnica => ContextoJson.Default.SerieDto;
+
+    /// <summary>Listado de cuarentena con la serialización de origen compartida.</summary>
+    public static JsonTypeInfo<FilaCuarentenaDto[]> Cuarentena => ContextoJson.Default.FilaCuarentenaDtoArray;
 }

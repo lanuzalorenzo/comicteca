@@ -13,6 +13,7 @@ public sealed class ContratoDelListadoTests
     {
         var idSerie = Guid.NewGuid();
         var idTomo = Guid.NewGuid();
+        var idFicha = Guid.NewGuid();
         var servidor = new Aplicacion.PaginaDeSeriesDto(
             [
                 new Aplicacion.SerieDto(
@@ -20,7 +21,14 @@ public sealed class ContratoDelListadoTests
                     "Óxido",
                     "Cómic Nova",
                     [1],
-                    [new Aplicacion.TomoDto(idTomo, 1, "Rústica")]),
+                    [new Aplicacion.TomoDto(
+                        idTomo,
+                        1,
+                        "Rústica",
+                        idFicha,
+                        "Título de catálogo",
+                        "Cómic Nova",
+                        "9780306406157")]),
             ],
             1,
             24,
@@ -47,5 +55,9 @@ public sealed class ContratoDelListadoTests
         Assert.Equal(idTomo, tomo.Id);
         Assert.Equal(1, tomo.Numero);
         Assert.Equal("Rústica", tomo.Edicion);
+        Assert.Equal(idFicha, tomo.FichaBibliotecaId);
+        Assert.Equal("Título de catálogo", tomo.Titulo);
+        Assert.Equal("Cómic Nova", tomo.Editorial);
+        Assert.Equal("9780306406157", tomo.CodigoEan);
     }
 }

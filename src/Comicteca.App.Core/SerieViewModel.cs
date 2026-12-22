@@ -6,8 +6,8 @@ using Microsoft.Extensions.Logging;
 namespace Comicteca.App.Core;
 
 /// <summary>
-/// Detalle de una serie: tomos, alta de tomo y bajas. Las acciones
-/// destructivas piden confirmación y no viven en el listado.
+/// Detalle de una serie: tomos y bajas. Las altas de tomos se harán desde la
+/// Biblioteca; las acciones destructivas piden confirmación y no viven en el listado.
 /// </summary>
 public sealed class SerieViewModel : INotifyPropertyChanged
 {
@@ -20,14 +20,10 @@ public sealed class SerieViewModel : INotifyPropertyChanged
     private bool _iniciado;
     private bool _cargando = true;
     private bool _operando;
-    private bool _guardandoTomo;
     private bool _noExiste;
     private string? _error;
     private string? _mensaje;
     private string? _errorAccion;
-    private string? _errorTomo;
-    private string _numeroTomo = string.Empty;
-    private string _edicionTomo = string.Empty;
     private SerieVista? _actual;
 
     public SerieViewModel(
@@ -47,7 +43,6 @@ public sealed class SerieViewModel : INotifyPropertyChanged
             }
         };
 
-        AgregarTomoCommand = new ComandoAsync(AgregarTomoAsync, () => PuedeGuardarTomo);
         BorrarSerieCommand = new ComandoAsync(BorrarSerieAsync, () => PuedeOperar);
         ReintentarCommand = new ComandoAsync(CargarAsync);
     }
@@ -57,8 +52,6 @@ public sealed class SerieViewModel : INotifyPropertyChanged
     public IInteraccion? Interaccion { get; set; }
 
     public SesionPagina Sesion { get; }
-
-    public ICommand AgregarTomoCommand { get; }
 
     public ICommand BorrarSerieCommand { get; }
 
@@ -89,19 +82,6 @@ public sealed class SerieViewModel : INotifyPropertyChanged
             if (Set(ref _operando, value))
             {
                 OnPropertyChanged(nameof(PuedeOperar));
-                OnPropertyChanged(nameof(PuedeGuardarTomo));
-            }
-        }
-    }
-
-    public bool GuardandoTomo
-    {
-        get => _guardandoTomo;
-        private set
-        {
-            if (Set(ref _guardandoTomo, value))
-            {
-                OnPropertyChanged(nameof(PuedeGuardarTomo));
             }
         }
     }
@@ -155,30 +135,6 @@ public sealed class SerieViewModel : INotifyPropertyChanged
         }
     }
 
-    public string? ErrorTomo
-    {
-        get => _errorTomo;
-        private set
-        {
-            if (Set(ref _errorTomo, value))
-            {
-                OnPropertyChanged(nameof(HayErrorTomo));
-            }
-        }
-    }
-
-    public string NumeroTomo
-    {
-        get => _numeroTomo;
-        set => Set(ref _numeroTomo, value);
-    }
-
-    public string EdicionTomo
-    {
-        get => _edicionTomo;
-        set => Set(ref _edicionTomo, value);
-    }
-
     public string Titulo => _actual?.Titulo ?? string.Empty;
 
     public string Editorial => _actual?.Editorial ?? string.Empty;
@@ -204,15 +160,11 @@ public sealed class SerieViewModel : INotifyPropertyChanged
 
     public bool HayErrorAccion => !string.IsNullOrWhiteSpace(ErrorAccion);
 
-    public bool HayErrorTomo => !string.IsNullOrWhiteSpace(ErrorTomo);
-
     public bool MostrarDetalle => HaySerie && !Cargando && !HayError;
 
     public bool HayNoExiste => NoExiste && !Cargando;
 
     public bool PuedeOperar => !Operando && !Cargando;
-
-    public bool PuedeGuardarTomo => !GuardandoTomo && !Operando;
 
     /// <summary>
     /// Se suscribe al estado de sesión mientras la pantalla se ve: el detalle es
@@ -288,60 +240,6 @@ public sealed class SerieViewModel : INotifyPropertyChanged
         finally
         {
             Cargando = false;
-        }
-    }
-
-    public async Task AgregarTomoAsync(CancellationToken ct = default)
-    {
-        ErrorTomo = Validacion.LeerNumero(NumeroTomo, out var numero);
-        if (ErrorTomo is null)
-        {
-            ErrorTomo = Validacion.ValidarTomo(numero, EdicionTomo);
-        }
-
-        if (ErrorTomo is not null)
-        {
-            return;
-        }
-
-        GuardandoTomo = true;
-        Mensaje = null;
-        ErrorAccion = null;
-
-        try
-        {
-            await _api.AgregarTomoAsync(_id, numero, EdicionTomo, ct);
-            Mensaje = numero is null ? "Tomo único añadido." : $"Tomo {numero} añadido.";
-            NumeroTomo = string.Empty;
-            EdicionTomo = string.Empty;
-            Cargando = true;
-            await CargarInternoAsync(ct);
-        }
-        catch (SesionCaducadaException)
-        {
-            await Sesion.CaducarAsync(ct);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (ErrorApiException ex) when (ex.Estado == 404)
-        {
-            ErrorTomo = "La serie ya no existe. Vuelve a la colección.";
-        }
-        catch (ErrorApiException ex)
-        {
-            ErrorTomo = $"No se pudo añadir el tomo: {ex.Message}";
-        }
-        catch (Exception ex)
-        {
-            RegistroEventos.AltaTomoFallida(_registro, ex.GetType().Name);
-            ErrorTomo = $"No se pudo añadir el tomo: {ex.Message}";
-        }
-        finally
-        {
-            Cargando = false;
-            GuardandoTomo = false;
         }
     }
 

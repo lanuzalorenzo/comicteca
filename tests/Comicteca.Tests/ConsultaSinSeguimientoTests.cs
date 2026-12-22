@@ -25,7 +25,8 @@ public sealed class ConsultaSinSeguimientoTests : IDisposable
         await using var db = await CrearContextoAsync(ruta);
 
         var serie = new Serie(Guid.NewGuid(), "Serie Leída", "Editorial X");
-        serie.AgregarTomo(1, "Rústica");
+        var fichaId = await CrearFichaAsync(db, "Editorial X", 1, "Rústica");
+        serie.AgregarTomo(fichaId);
         db.Series.Add(serie);
         await db.SaveChangesAsync();
         db.ChangeTracker.Clear();
@@ -57,8 +58,12 @@ public sealed class ConsultaSinSeguimientoTests : IDisposable
         // Segunda fase: la serie ya existe y se carga para añadirle un tomo. El
         // Include del escritor deja la serie y el tomo nuevos en el ChangeTracker.
         db.ChangeTracker.Clear();
-        var tomoId = await escritor.AgregarTomoAsync(id.Value, 1, "Rústica");
+        var fichaId = await CrearFichaAsync(db, "Editorial Y", 1, "Rústica");
+        db.ChangeTracker.Clear();
+        var alta = await escritor.AgregarTomoAsync(id.Value, fichaId);
 
+        Assert.Equal(EstadoAltaTomo.Creado, alta.Estado);
+        var tomoId = alta.Id;
         Assert.NotNull(tomoId);
 
         var existente = Assert.Single(db.ChangeTracker.Entries<Serie>());
@@ -72,6 +77,18 @@ public sealed class ConsultaSinSeguimientoTests : IDisposable
         await using var comprobacion = new ComictecaDbContext(Opciones(ruta));
         Assert.True(await comprobacion.Series.AsNoTracking().AnyAsync(serie => serie.Id == id));
         Assert.True(await comprobacion.Tomos.AsNoTracking().AnyAsync(tomo => tomo.Id == tomoId));
+    }
+
+    private static async Task<Guid> CrearFichaAsync(ComictecaDbContext db, string editorial, int? numero, string? edicion)
+    {
+        var coleccion = new ColeccionBiblioteca(Guid.NewGuid(), $"Colección {Guid.NewGuid():N}");
+        var obra = new ObraBiblioteca(Guid.NewGuid(), coleccion.Id, $"Obra {Guid.NewGuid():N}");
+        var ficha = new FichaBiblioteca(Guid.NewGuid(), obra.Id, editorial, numero, edicion);
+        db.ColeccionesBiblioteca.Add(coleccion);
+        db.ObrasBiblioteca.Add(obra);
+        db.FichasBiblioteca.Add(ficha);
+        await db.SaveChangesAsync();
+        return ficha.Id;
     }
 
     private static async Task<ComictecaDbContext> CrearContextoAsync(string ruta)

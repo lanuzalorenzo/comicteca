@@ -1,38 +1,45 @@
 namespace Comicteca.Domain;
 
-/// <summary>Un ejemplar concreto dentro de una serie. Sin número significa tomo único.</summary>
+/// <summary>
+/// Una edición de la colección dentro de una serie. El número y la edición se leen de
+/// la ficha de Biblioteca cuando el tomo la referencia; las columnas heredadas solo
+/// conservan datos de filas anteriores a la Biblioteca hasta la conciliación.
+/// </summary>
 public sealed class Tomo
 {
-    public const int EdicionMaxima = 200;
-
     private Tomo()
     {
     }
 
-    public Tomo(Guid id, Guid serieId, int? numero, string? edicion)
+    public Tomo(Guid id, Guid serieId, Guid fichaBibliotecaId, CodigoEan? codigo = null)
     {
-        if (numero is <= 0)
+        if (fichaBibliotecaId == Guid.Empty)
         {
-            throw new ArgumentOutOfRangeException(nameof(numero), "El número de tomo debe ser positivo.");
-        }
-
-        var edicionLimpia = string.IsNullOrWhiteSpace(edicion) ? null : edicion.Trim();
-        if (edicionLimpia is not null && edicionLimpia.Length > EdicionMaxima)
-        {
-            throw new ArgumentException($"La edición no puede superar los {EdicionMaxima} caracteres.", nameof(edicion));
+            throw new ArgumentException("La ficha de Biblioteca es obligatoria.", nameof(fichaBibliotecaId));
         }
 
         Id = id;
         SerieId = serieId;
-        Numero = numero;
-        Edicion = edicionLimpia;
+        FichaBibliotecaId = fichaBibliotecaId;
+        Codigo = codigo;
     }
 
     public Guid Id { get; private set; }
 
     public Guid SerieId { get; private set; }
 
-    public int? Numero { get; private set; }
+    /// <summary>
+    /// Referencia a la ficha de Biblioteca. Es obligatoria en el dominio y en las
+    /// escrituras nuevas; solo queda nula al materializar filas heredadas que se
+    /// conservan hasta la conciliación.
+    /// </summary>
+    public Guid? FichaBibliotecaId { get; private set; }
 
-    public string? Edicion { get; private set; }
+    /// <summary>Número conservado de una fila heredada sin ficha; no se edita ni se copia en altas nuevas.</summary>
+    public int? NumeroHeredado { get; private set; }
+
+    /// <summary>Edición conservada de una fila heredada sin ficha; no se edita ni se copia en altas nuevas.</summary>
+    public string? EdicionHeredada { get; private set; }
+
+    public CodigoEan? Codigo { get; private set; }
 }

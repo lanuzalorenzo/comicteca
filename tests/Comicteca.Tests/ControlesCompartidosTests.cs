@@ -109,6 +109,11 @@ public sealed class ProblemDetailsTests
 
         public Task<SerieDto?> ObtenerAsync(Guid id, CancellationToken cancellationToken = default) =>
             Task.FromException<SerieDto?>(new InvalidOperationException("Fallo de prueba."));
+
+        public Task<TomoPorCodigoDto?> ObtenerPorCodigoAsync(
+            string codigo,
+            CancellationToken cancellationToken = default) =>
+            Task.FromException<TomoPorCodigoDto?>(new InvalidOperationException("Fallo de prueba."));
     }
 }
 

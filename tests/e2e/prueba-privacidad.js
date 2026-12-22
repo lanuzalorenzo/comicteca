@@ -4,18 +4,23 @@ const { chromium } = require('playwright');
 
 const emisor = require('./emisor.json');
 
-const WEB = process.env.COMICTECA_WEB ?? 'http://localhost:5077';
-const API = process.env.COMICTECA_API ?? 'http://localhost:5094';
+const WEB = process.env.COMICTECA_WEB ?? `http://localhost:${process.env.COMICTECA_WEB_PORT ?? 5077}`;
+const API = process.env.COMICTECA_API ?? `http://localhost:${process.env.COMICTECA_API_PORT ?? 5094}`;
 const ARTIFACTS = path.join(__dirname, 'artifacts');
 const AVISO_SEGURIDAD = 'https://github.com/lanuzalorenzo/comicteca/security/advisories/new';
 
+const AUTORIDAD = (() => {
+  const url = new URL(emisor.authority);
+  if (process.env.COMICTECA_IDP_PORT) url.port = process.env.COMICTECA_IDP_PORT;
+  return url.toString().replace(/\/$/, '');
+})();
 const CONFIGURACION = {
   ApiBaseUrl: API,
   Autenticacion: {
-    Authority: emisor.authority,
+    Authority: AUTORIDAD,
     ClientId: emisor.clientId,
     ApiScope: emisor.scope,
-    AuthoritiesConocidas: [new URL(emisor.authority).origin]
+    AuthoritiesConocidas: [new URL(AUTORIDAD).origin]
   }
 };
 

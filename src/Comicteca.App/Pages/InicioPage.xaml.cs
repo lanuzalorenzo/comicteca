@@ -46,6 +46,11 @@ public partial class InicioPage : ContentPage, IInteraccion
         await Navigation.PushAsync(_servicios.GetRequiredService<DiagnosticoPage>());
     }
 
+    private async void AlAbrirCuarentena(object? sender, EventArgs e)
+    {
+        await Navigation.PushAsync(_servicios.GetRequiredService<CuarentenaPage>());
+    }
+
     private void AlEnfocar(object? sender, FocusEventArgs e)
     {
         if (sender is VisualElement { Parent: Border borde })

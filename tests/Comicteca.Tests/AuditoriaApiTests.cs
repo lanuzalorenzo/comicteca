@@ -55,8 +55,14 @@ public sealed class AuditoriaApiTests(ApiFactory factory) : IClassFixture<ApiFac
             new { titulo = "Serie Con Tomos", editorial = "Editorial Z" });
         var creada = await alta.Content.ReadFromJsonAsync<RespuestaCreada>();
 
-        await cliente.PostAsJsonAsync($"/api/series/{creada!.Id}/tomos", new { numero = 1, edicion = "Rústica" });
-        await cliente.PostAsJsonAsync($"/api/series/{creada.Id}/tomos", new { numero = 2, edicion = (string?)null });
+        var fichaUno = await factory.CrearFichaBibliotecaAsync(1, "Rústica");
+        var fichaDos = await factory.CrearFichaBibliotecaAsync(2, null);
+        await cliente.PostAsJsonAsync(
+            $"/api/series/{creada!.Id}/tomos",
+            new { fichaBibliotecaId = fichaUno });
+        await cliente.PostAsJsonAsync(
+            $"/api/series/{creada.Id}/tomos",
+            new { fichaBibliotecaId = fichaDos });
 
         var baja = await cliente.DeleteAsync($"/api/series/{creada.Id}");
         Assert.Equal(HttpStatusCode.NoContent, baja.StatusCode);

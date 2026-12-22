@@ -1,12 +1,12 @@
 const { chromium } = require('playwright');
 
-const WEB = process.env.COMICTECA_WEB ?? 'http://localhost:5077';
+const WEB = process.env.COMICTECA_WEB ?? `http://localhost:${process.env.COMICTECA_WEB_PORT ?? 5077}`;
 // El perfil de producción escucha HTTPS y deja el HTTP solo como redirección.
 const TLS = WEB.startsWith('https://');
 const WEB_HTTP = process.env.COMICTECA_WEB_HTTP ?? (TLS ? 'http://comicteca.localhost:5080' : '');
 // En local la API es otro puerto; en el perfil de producción nginx la proxea y
 // comparte origen con la web.
-const API = TLS ? WEB : (process.env.COMICTECA_API ?? 'http://localhost:5094');
+const API = TLS ? WEB : (process.env.COMICTECA_API ?? `http://localhost:${process.env.COMICTECA_API_PORT ?? 5094}`);
 
 // Esta prueba mira cabeceras y CSP, no datos: no inicia sesión. La web no
 // arranca sin valores de sesión y Git no los lleva, así que se sirven

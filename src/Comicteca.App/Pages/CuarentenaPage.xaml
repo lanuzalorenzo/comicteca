@@ -1,0 +1,104 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:modelos="clr-namespace:Comicteca.App.Core;assembly=Comicteca.App.Core"
+             xmlns:vm="clr-namespace:Comicteca.App.Core;assembly=Comicteca.App.Core"
+             xmlns:views="clr-namespace:Comicteca.App.Views"
+             x:Class="Comicteca.App.Pages.CuarentenaPage"
+             x:DataType="vm:CuarentenaViewModel"
+             Title="Cuarentena"
+             NavigationPage.HasNavigationBar="False">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <views:CabeceraApp x:Name="Cabecera" Grid.Row="0" />
+
+        <Grid Grid.Row="1">
+
+            <VerticalStackLayout IsVisible="{Binding Cargando}"
+                                 VerticalOptions="Center"
+                                 HorizontalOptions="Center"
+                                 Spacing="12">
+                <ActivityIndicator IsRunning="{Binding Cargando}"
+                                   Color="{StaticResource Accent}" />
+                <Label Text="{Binding TextoCargando}"
+                       TextColor="{StaticResource Muted}" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout IsVisible="{Binding SinSesion}"
+                                 Padding="24"
+                                 Spacing="8">
+                <Label Text="{Binding TextoSinSesion}"
+                       FontSize="16" />
+            </VerticalStackLayout>
+
+            <ScrollView IsVisible="{Binding HayError}">
+                <VerticalStackLayout Padding="24" Spacing="12">
+                    <Label Text="{Binding TextoError}"
+                           TextColor="{StaticResource Warning}" />
+                    <Button Text="{Binding TextoReintentar}"
+                            Command="{Binding ReintentarCommand}"
+                            Style="{StaticResource BotonSecundario}" />
+                </VerticalStackLayout>
+            </ScrollView>
+
+            <ScrollView IsVisible="{Binding MostrarLista}">
+                <VerticalStackLayout Padding="16,4,16,16" Spacing="12">
+
+                    <Button Text="{Binding TextoVolver}"
+                            Clicked="AlVolver"
+                            Style="{StaticResource BotonSecundario}"
+                            HorizontalOptions="Start" />
+
+                    <Label Text="{Binding Titulo}"
+                           FontSize="26"
+                           FontAttributes="Bold" />
+                    <Label Text="{Binding Subtitulo}"
+                           TextColor="{StaticResource Muted}"
+                           FontSize="13" />
+                    <Label Text="{Binding Ayuda}"
+                           TextColor="{StaticResource Muted}"
+                           FontSize="12" />
+
+                    <Label Text="{Binding Resumen}"
+                           IsVisible="{Binding HayFilas}"
+                           TextColor="{StaticResource Muted}"
+                           FontSize="12" />
+
+                    <Label Text="{Binding TextoVacio}"
+                           IsVisible="{Binding MostrarVacio}"
+                           TextColor="{StaticResource Muted}" />
+
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Filas}"
+                                         IsVisible="{Binding HayFilas}"
+                                         Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="modelos:FilaCuarentenaVista">
+                                <Border Style="{StaticResource Tarjeta}">
+                                    <VerticalStackLayout Spacing="2">
+                                        <Label Text="{Binding Marca}"
+                                               TextColor="{StaticResource AccentHover}"
+                                               FontSize="11"
+                                               FontAttributes="Bold" />
+                                        <Label Text="{Binding Titulo}"
+                                               FontSize="16"
+                                               FontAttributes="Bold" />
+                                        <Label Text="{Binding Detalle}"
+                                               TextColor="{StaticResource Muted}"
+                                               FontSize="12" />
+                                        <Label Text="{Binding Codigo}"
+                                               IsVisible="{Binding HayCodigo}"
+                                               TextColor="{StaticResource Muted}"
+                                               FontSize="12" />
+                                    </VerticalStackLayout>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </ScrollView>
+        </Grid>
+
+        <views:PieApp Grid.Row="2" />
+    </Grid>
+</ContentPage>

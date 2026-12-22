@@ -68,6 +68,7 @@ public static class ServiciosApp
 
         servicios.AddTransient<InicioViewModel>();
         servicios.AddTransient<SerieViewModel>();
+        servicios.AddTransient<CuarentenaViewModel>();
         servicios.AddTransient<DiagnosticoViewModel>();
 
         return servicios;

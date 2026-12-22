@@ -4,8 +4,13 @@ const { chromium } = require('playwright');
 
 const emisor = require('./emisor.json');
 
-const WEB = process.env.COMICTECA_WEB ?? 'http://localhost:5077';
-const API = process.env.COMICTECA_API ?? 'http://localhost:5094';
+const WEB = process.env.COMICTECA_WEB ?? `http://localhost:${process.env.COMICTECA_WEB_PORT ?? 5077}`;
+const API = process.env.COMICTECA_API ?? `http://localhost:${process.env.COMICTECA_API_PORT ?? 5094}`;
+const AUTORIDAD = (() => {
+  const url = new URL(emisor.authority);
+  if (process.env.COMICTECA_IDP_PORT) url.port = process.env.COMICTECA_IDP_PORT;
+  return url.toString().replace(/\/$/, '');
+})();
 const ARTIFACTS = path.join(__dirname, 'artifacts');
 const TITULO = `Serie E2E ${Date.now()}`;
 const EDITORIAL = 'Editorial E2E';
@@ -16,10 +21,10 @@ const EDITORIAL = 'Editorial E2E';
 const CONFIGURACION = {
   ApiBaseUrl: API,
   Autenticacion: {
-    Authority: emisor.authority,
+    Authority: AUTORIDAD,
     ClientId: emisor.clientId,
     ApiScope: emisor.scope,
-    AuthoritiesConocidas: [new URL(emisor.authority).origin]
+    AuthoritiesConocidas: [new URL(AUTORIDAD).origin]
   }
 };
 
@@ -286,17 +291,12 @@ async function leerAlmacenamiento(pagina) {
 
     await ficha.locator('a.ficha-enlace').click();
     await pagina.getByRole('heading', { name: TITULO }).waitFor();
-    check(true, 'la serie abre su propia página de detalle');
-
-    await pagina.getByRole('button', { name: 'Nuevo tomo' }).click();
-    await pagina.locator('#tomo-numero').fill('7');
-    await pagina.locator('#tomo-edicion').fill('Cartoné');
-    await pagina.getByRole('button', { name: 'Añadir tomo' }).click();
-    await pagina.getByText('Tomo 7 añadido.').waitFor();
-
-    const filaTomo = pagina.locator('li.tomo', { hasText: 'Tomo 7' });
-    await filaTomo.waitFor();
-    check((await filaTomo.innerText()).includes('Cartoné'), 'el tomo nuevo aparece con su edición');
+    await pagina.getByText('El alta de tomos se hará desde la Biblioteca.').waitFor();
+    check(await pagina.getByRole('button', { name: 'Nuevo tomo' }).count() === 0,
+      'el detalle no ofrece alta libre de tomos');
+    check(await pagina.locator('li.tomo').count() === 0,
+      'una serie nueva no tiene tomos');
+    check(true, 'la serie abre su página de detalle y remite a la Biblioteca');
 
     await pagina.getByRole('link', { name: /Colección/ }).click();
     await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor();
@@ -320,18 +320,9 @@ async function leerAlmacenamiento(pagina) {
 
     await pagina.locator('.ficha', { hasText: TITULO }).locator('a.ficha-enlace').click();
     await pagina.getByRole('heading', { name: TITULO }).waitFor();
-    await pagina.getByRole('button', { name: 'Nuevo tomo' }).click();
-    await pagina.locator('#tomo-numero').fill('0');
-    await pagina.getByRole('button', { name: 'Añadir tomo' }).click();
-    await pagina.getByText('El número de tomo debe ser positivo.').waitFor();
-    check(true, 'el número cero muestra la validación');
-    await pagina.getByRole('button', { name: 'Cancelar' }).click();
-
-    await filaTomo.getByRole('button', { name: 'Borrar' }).click();
-    await pagina.locator('#dialogo-borrar-tomo').getByRole('button', { name: 'Borrar tomo', exact: true }).click();
-    await pagina.getByText('Tomo 7 · Cartoné borrado.').waitFor();
-    check(await pagina.locator('li.tomo', { hasText: 'Tomo 7' }).count() === 0,
-      'el tomo se borra desde el navegador');
+    await pagina.getByText('El alta de tomos se hará desde la Biblioteca.').waitFor();
+    check(await pagina.locator('li.tomo').count() === 0,
+      'el detalle mantiene el aviso de Biblioteca sin alta libre');
 
     await pagina.getByRole('button', { name: 'Borrar serie' }).click();
     await pagina.getByRole('button', { name: 'Sí, borrar serie' }).click();
@@ -439,6 +430,186 @@ async function leerAlmacenamiento(pagina) {
     });
     check(conToken.status === 200, 'el token guardado vale contra la API con la sesión abierta');
 
+    // La cuarentena se abre desde el menú de la cuenta, separada de la
+    // colección y de la Biblioteca. Se recorren carga, vacío, error con
+    // reintento, fila sin conciliar y ausencia de acciones de escritura.
+    const cabecerasApi = { Authorization: `Bearer ${tokenDeApi}` };
+    const leerJson = async (ruta) => {
+      const respuesta = await fetch(`${API}${ruta}`, { headers: cabecerasApi });
+      check(respuesta.ok, `la API responde ${respuesta.status} a ${ruta}`);
+      return respuesta.json();
+    };
+    const paginaSeriesAntes = await leerJson('/api/series');
+    const paginaBibliotecaAntes = await leerJson('/api/biblioteca/fichas');
+    const cuarentenaAntes = await leerJson('/api/cuarentena');
+    check(cuarentenaAntes.length === 0, 'la cuarentena arranca vacía');
+    const sinSesionCuarentena = await fetch(`${API}/api/cuarentena`);
+    check(sinSesionCuarentena.status === 401,
+      'la API rechaza la lectura de la cuarentena sin sesión');
+
+    const esCuarentena = (url) => url.pathname.endsWith('/api/cuarentena');
+    const cerrarMenuCuenta = async () => {
+      const abierto = await pagina.locator('details.cuenta').evaluate((menu) => menu.open);
+      if (abierto) await pagina.locator('.cuenta summary').click();
+    };
+    const abrirMenuCuenta = async () => {
+      const abierto = await pagina.locator('details.cuenta').evaluate((menu) => menu.open);
+      if (!abierto) await pagina.locator('.cuenta summary').click();
+    };
+    let soltarCuarentena;
+    const esperaCuarentena = new Promise((resolver) => { soltarCuarentena = resolver; });
+    let avisarCuarentena;
+    const peticionCuarentena = new Promise((resolver) => { avisarCuarentena = resolver; });
+    const retenerCuarentena = async (ruta) => {
+      if (ruta.request().method() !== 'GET') {
+        await ruta.continue();
+        return;
+      }
+      avisarCuarentena();
+      await esperaCuarentena;
+      await ruta.continue();
+    };
+    await pagina.route(esCuarentena, retenerCuarentena);
+    await abrirMenuCuenta();
+    const clicCuarentena = pagina.locator('.cuenta-menu')
+      .getByRole('link', { name: 'Cuarentena' }).click();
+    await peticionCuarentena;
+    await pagina.getByText('Cargando la cuarentena…').waitFor({ timeout: 10000 });
+    check(await pagina.getByRole('heading', { name: 'Cuarentena' }).isVisible(),
+      'el enlace del menú abre la pantalla de cuarentena');
+    soltarCuarentena();
+    await clicCuarentena;
+    await pagina.getByText('No hay filas en cuarentena.').waitFor({ timeout: 30000 });
+    await pagina.unroute(esCuarentena, retenerCuarentena);
+    check(await pagina.locator('.cuarentena-fila').count() === 0,
+      'sin filas sin conciliar la cuarentena muestra el estado vacío');
+    check(await pagina.locator('main').getByRole('button').count() === 0,
+      'la cuarentena vacía no ofrece acciones de escritura');
+    check((await pagina.locator('.cuarentena-cabecera').textContent()).includes('solo lectura')
+        && (await pagina.locator('.cuarentena-ayuda').textContent()).includes('Biblioteca'),
+    'la cabecera de cuarentena declara la solo lectura y su separación de Biblioteca');
+    await cerrarMenuCuenta();
+    await pagina.screenshot({
+      path: path.join(ARTIFACTS, 'cuarentena-vacia-375.png'),
+      fullPage: true
+    });
+
+    await pagina.locator('a.volver').click();
+    await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor({ timeout: 30000 });
+    let fallosCuarentena = 2;
+    const fallarCuarentena = async (ruta) => {
+      if (ruta.request().method() === 'GET' && fallosCuarentena > 0) {
+        fallosCuarentena -= 1;
+        await ruta.fulfill({
+          status: 500,
+          headers: { 'access-control-allow-origin': new URL(WEB).origin },
+          contentType: 'application/problem+json',
+          body: '{}'
+        });
+        return;
+      }
+      await ruta.continue();
+    };
+    await pagina.route(esCuarentena, fallarCuarentena);
+    await abrirMenuCuenta();
+    await pagina.locator('.cuenta-menu').getByRole('link', { name: 'Cuarentena' }).click();
+    await pagina.getByText('No se pudo cargar la cuarentena. Inténtalo de nuevo.')
+      .waitFor({ timeout: 30000 });
+    await cerrarMenuCuenta();
+    check(await pagina.getByRole('button', { name: 'Reintentar' }).isVisible(),
+      'un error de carga de la cuarentena ofrece reintentar');
+    check(await pagina.locator('.cuarentena-fila').count() === 0,
+      'el error de carga no deja filas a medias');
+    fallosCuarentena = 0;
+    await pagina.getByRole('button', { name: 'Reintentar' }).click();
+    await pagina.getByText('No hay filas en cuarentena.').waitFor({ timeout: 30000 });
+    check(true, 'reintentar recupera la cuarentena');
+    await pagina.unroute(esCuarentena, fallarCuarentena);
+
+    const tituloCuarentena = `Serie Cuarentena E2E ${Date.now()}`;
+    const editorialCuarentena = 'Editorial Cuarentena E2E';
+    const codigoCuarentena = '9780306406157';
+    const csvCuarentena = `Serie,Editorial,Numero,Edicion,Codigo\n${tituloCuarentena},${editorialCuarentena},7,Integral,${codigoCuarentena}\n`;
+    const respuestaConciliacion = await fetch(`${API}/api/conciliacion`, {
+      method: 'POST',
+      headers: { ...cabecerasApi, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ csv: csvCuarentena })
+    });
+    check(respuestaConciliacion.ok,
+      'la conciliación acepta una fila sin ficha de Biblioteca');
+    const resultadoConciliacion = await respuestaConciliacion.json();
+    check(resultadoConciliacion.aplicada
+        && resultadoConciliacion.sinConciliar >= 1
+        && resultadoConciliacion.nuevasEnCuarentena >= 1,
+    'la fila sin resolver se guarda en cuarentena');
+
+    const cuarentenaApi = await leerJson('/api/cuarentena');
+    const filaApi = cuarentenaApi.find((fila) => fila.serie === tituloCuarentena);
+    check(Boolean(filaApi)
+        && filaApi.marca === 'sin conciliar'
+        && filaApi.editorial === editorialCuarentena
+        && filaApi.numero === 7
+        && filaApi.edicion === 'Integral'
+        && filaApi.codigo === codigoCuarentena,
+    'la API de cuarentena devuelve la fila sin conciliar con su código');
+
+    await pagina.locator('a.volver').click();
+    await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor({ timeout: 30000 });
+    await abrirMenuCuenta();
+    await pagina.locator('.cuenta-menu').getByRole('link', { name: 'Cuarentena' }).click();
+    await pagina.locator('.cuarentena-fila').first().waitFor({ timeout: 30000 });
+    await cerrarMenuCuenta();
+    const filasCuarentena = pagina.locator('.cuarentena-fila');
+    check(await filasCuarentena.count() === 1, 'la cuarentena muestra una fila sin conciliar');
+    check((await pagina.locator('.cuarentena-resumen').textContent()).trim()
+        === '1 fila sin conciliar',
+    'el resumen de cuarentena no cuenta las filas como colección');
+    const filaCuarentena = filasCuarentena.first();
+    check((await filaCuarentena.locator('.cuarentena-marca').textContent()).trim()
+        === 'sin conciliar',
+    'la fila se marca como sin conciliar');
+    check((await filaCuarentena.locator('.cuarentena-titulo').textContent()).trim()
+        === tituloCuarentena,
+    'la fila de cuarentena muestra su serie');
+    check((await filaCuarentena.locator('.cuarentena-detalle').textContent()).trim()
+        === `${editorialCuarentena} · N.º 7 · Integral`,
+    'la fila de cuarentena muestra editorial, número y edición');
+    check((await filaCuarentena.locator('.cuarentena-codigo').textContent()).trim()
+        === `Código: ${codigoCuarentena}`,
+    'la fila de cuarentena muestra su código EAN/ISBN');
+    check(await pagina.locator('.cuarentena-fila button, .cuarentena-fila a, .cuarentena-fila form, '
+        + '.cuarentena-fila input, .cuarentena-fila select, .cuarentena-fila textarea').count() === 0,
+    'las filas de cuarentena no ofrecen editar, borrar, crear ni enlazar');
+    check(await pagina.locator('main').getByRole('button').count() === 0,
+    'la cuarentena en lista no tiene botones de acción');
+    check(await pagina.locator('.ficha, li.tomo').count() === 0,
+      'la cuarentena no mezcla fichas ni tomos de la colección');
+
+    const paginaSeriesDespues = await leerJson('/api/series');
+    const paginaBibliotecaDespues = await leerJson('/api/biblioteca/fichas');
+    check(paginaSeriesDespues.total === paginaSeriesAntes.total,
+      'la cuarentena no altera el recuento de la colección');
+    check(paginaBibliotecaDespues.total === paginaBibliotecaAntes.total,
+      'la cuarentena no altera el recuento de la Biblioteca');
+
+    for (const ancho of [320, 375, 768, 1024, 1440]) {
+      await pagina.setViewportSize({ width: ancho, height: 900 });
+      await pagina.waitForTimeout(150);
+      check(await pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        `la cuarentena no desborda horizontalmente a ${ancho} px`);
+    }
+    await pagina.setViewportSize({ width: 375, height: 900 });
+    await pagina.waitForTimeout(150);
+    await pagina.screenshot({
+      path: path.join(ARTIFACTS, 'cuarentena-fila-375.png'),
+      fullPage: true
+    });
+    await pagina.locator('a.volver').click();
+    await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor({ timeout: 30000 });
+    if (await pagina.locator('details.cuenta').evaluate((menu) => menu.open)) {
+      await pagina.locator('.cuenta summary').click();
+    }
+
     await pagina.locator('.cuenta summary').click();
     await pagina.getByRole('button', { name: 'Cerrar sesión' }).click();
     await pagina.getByText('Inicia sesión para ver la colección.').waitFor({ timeout: 30000 });
@@ -458,6 +629,13 @@ async function leerAlmacenamiento(pagina) {
       'el cierre de sesión vacía el almacenamiento y nada de lo que queda obtiene un 200');
     console.log(`observado - tras salir: ${almacenSinSesion.local.length} token(s) en localStorage y ${
       almacenSinSesion.sesion.length} en sessionStorage`);
+
+    await pagina.goto(`${WEB}/cuarentena`, { waitUntil: 'domcontentloaded' });
+    await pagina.getByText('Inicia sesión para ver la cuarentena.')
+      .waitFor({ timeout: 30000 });
+    check(await pagina.locator('.cuarentena-fila').count() === 0
+        && await pagina.locator('.ficha').count() === 0,
+    'sin sesión la cuarentena pide entrar y no muestra filas');
 
     // La API valida el JWT, no la sesión: un token ya copiado sigue sirviendo
     // hasta caducar. Se deja observado para la bitácora; no es un fallo del

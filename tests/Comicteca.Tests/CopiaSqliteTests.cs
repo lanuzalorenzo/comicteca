@@ -30,9 +30,17 @@ public sealed class CopiaSqliteTests : IDisposable
         {
             await db.Database.MigrateAsync();
 
+            var coleccion = new ColeccionBiblioteca(Guid.NewGuid(), "Colección Copiada");
+            var obra = new ObraBiblioteca(Guid.NewGuid(), coleccion.Id, "Obra Copiada");
+            var fichaUno = new FichaBiblioteca(Guid.NewGuid(), obra.Id, "Editorial Z", 1, "Rústica");
+            var fichaDos = new FichaBiblioteca(Guid.NewGuid(), obra.Id, "Editorial Z", 2, null);
+            db.ColeccionesBiblioteca.Add(coleccion);
+            db.ObrasBiblioteca.Add(obra);
+            db.FichasBiblioteca.AddRange(fichaUno, fichaDos);
+
             var serie = new Serie(Guid.NewGuid(), "Serie Copiada", "Editorial Z");
-            serie.AgregarTomo(1, "Rústica");
-            serie.AgregarTomo(2, null);
+            serie.AgregarTomo(fichaUno.Id);
+            serie.AgregarTomo(fichaDos.Id);
             db.Series.Add(serie);
             db.Series.Add(new Serie(Guid.NewGuid(), "Serie Suelta", "Editorial Y"));
 
