@@ -44,9 +44,11 @@ const VIUDO = 300;
 
 const jwk = { ...publicKey.export({ format: 'jwk' }), kid: KID, alg: 'RS256', use: 'sig' };
 
-// Los códigos de autorización viven en memoria: el emisor es de un solo uso y
-// de un solo proceso.
+// Los códigos de autorización y los tokens de refresco viven en memoria: el
+// emisor es de un solo uso y de un solo proceso.
 const codigos = new Map();
+const refrescos = new Map();
+const VIDA_REFRESCO = 8 * 60 * 60;
 
 function base64url(datos) {
   return Buffer.from(datos).toString('base64url');
@@ -107,7 +109,7 @@ function descubrimiento() {
     jwks_uri: `${AUTORIDAD}/discovery/keys`,
     response_modes_supported: ['query', 'fragment'],
     response_types_supported: ['code'],
-    grant_types_supported: ['authorization_code'],
+    grant_types_supported: ['authorization_code', 'refresh_token'],
     scopes_supported: ['openid', 'profile', 'email', emisor.scope],
     subject_types_supported: ['public'],
     id_token_signing_alg_values_supported: ['RS256'],
@@ -187,12 +189,49 @@ function autorizar(url, peticion, respuesta) {
   }
 }
 
+function nuevoRefresco(cliente) {
+  const token = crypto.randomBytes(32).toString('base64url');
+  refrescos.set(token, { cliente, expira: ahora() + VIDA_REFRESCO });
+  return token;
+}
+
 async function canjear(peticion, respuesta) {
   let cuerpo = '';
   for await (const trozo of peticion) cuerpo += trozo;
   const datos = new URLSearchParams(cuerpo);
+  const tipo = datos.get('grant_type');
+  const ambito = `openid profile email ${emisor.scope}`;
 
-  if (datos.get('grant_type') !== 'authorization_code') {
+  if (tipo === 'refresh_token') {
+    const token = datos.get('refresh_token');
+    const refresco = refrescos.get(token);
+
+    if (!refresco || refresco.expira < ahora()) {
+      refrescos.delete(token);
+      json(respuesta, peticion, 400, { error: 'invalid_grant' });
+      return;
+    }
+
+    if (datos.get('client_id') && datos.get('client_id') !== refresco.cliente) {
+      json(respuesta, peticion, 400, { error: 'invalid_grant', error_description: 'client_id' });
+      return;
+    }
+
+    // Rotación de un solo uso: el refresco válido presentado deja de valer.
+    refrescos.delete(token);
+
+    json(respuesta, peticion, 200, {
+      token_type: 'Bearer',
+      expires_in: VIUDO,
+      scope: ambito,
+      access_token: tokenDeAcceso(refresco.cliente),
+      refresh_token: nuevoRefresco(refresco.cliente),
+      id_token: tokenDeIdentidad(undefined, refresco.cliente)
+    });
+    return;
+  }
+
+  if (tipo !== 'authorization_code') {
     json(respuesta, peticion, 400, { error: 'unsupported_grant_type' });
     return;
   }
@@ -223,13 +262,17 @@ async function canjear(peticion, respuesta) {
   json(respuesta, peticion, 200, {
     token_type: 'Bearer',
     expires_in: VIUDO,
-    scope: `openid profile email ${emisor.scope}`,
+    scope: ambito,
     access_token: tokenDeAcceso(codigo.cliente),
+    refresh_token: nuevoRefresco(codigo.cliente),
     id_token: tokenDeIdentidad(codigo.nonce, codigo.cliente)
   });
 }
 
 function cerrarSesion(url, respuesta) {
+  // El emisor de prueba no modela sesiones por cuenta: el cierre invalida
+  // todos los refrescos emitidos para que renovar tras salir falle.
+  refrescos.clear();
   const destino = url.searchParams.get('post_logout_redirect_uri');
   if (!destino) {
     respuesta.writeHead(200, { 'content-type': 'text/plain; charset=utf-8' });

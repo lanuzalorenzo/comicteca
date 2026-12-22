@@ -1,6 +1,6 @@
 # Cliente Android
 
-El cliente Android es un corte vertical en **Parcial**: compila y se prueba en el CI, el APK firmado se instaló y abrió en el emulador el 28 de noviembre de 2026, y el 22 de diciembre de 2026 se validó en el emulador la prueba e2e completa contra el emisor OIDC de prueba —54 comprobaciones, incluidas las pantallas con sesión y la cuarentena— y se añadió el job `e2e` al workflow; faltan el login con la cuenta real, la prueba en un móvil físico y ver el job `e2e` en verde en GitHub. Lo que falta está al final.
+El cliente Android es un corte vertical en **Parcial**: compila y se prueba en el CI, el APK firmado se instaló y abrió en el emulador el 28 de noviembre de 2026, y el 22 de diciembre de 2026 se validó en el emulador la prueba e2e completa contra el emisor OIDC de prueba —54 comprobaciones, incluidas las pantallas con sesión y la cuarentena— y se añadió el workflow aparte `.github/workflows/android-e2e.yml` (manual y nocturno, fuera de los checks de PR); faltan el login con la cuenta real y la prueba en un móvil físico. Lo que falta está al final.
 
 ## Alcance
 
@@ -26,7 +26,7 @@ No sustituye a la web: consume la misma API, el mismo registro de Entra ID y el 
 | `src/Comicteca.App` | XAML, MSAL, SecureStorage, manifiesto y arranque. `net10.0-android` |
 | `tests/Comicteca.App.Tests` | xUnit, coverlet y un servidor HTTP falso: unitarios y de integración sin emulador |
 
-El proyecto Android no está en `Comicteca.slnx`. Su CI es `.github/workflows/android.yml`; el CI de la web no instala el workload de Android.
+El proyecto Android no está en `Comicteca.slnx`. Su CI es `.github/workflows/android.yml` y la e2e de emulador vive en `.github/workflows/android-e2e.yml`, separada para no bloquear las PR; el CI de la web no instala el workload de Android.
 
 ## Requisitos
 
@@ -99,7 +99,7 @@ dotnet build src/Comicteca.App/Comicteca.App.csproj -c Release -f net10.0-androi
 
 El 28 de noviembre de 2026 se instaló el SDK de Android en `$HOME/Android` (herramientas de línea de comandos, `platform-tools`, `emulator` y la imagen de API 35) y el emulador arrancó. En esa fecha la compilación local de C# y XAML con `dotnet build -f net10.0-android` no se había repetido en este equipo después de instalar el SDK: el build verificable era el del workflow de Android, que trae el SDK y el JDK y compila en cada PR. El APK firmado de la release se instaló y abrió en el emulador con `adb install -r`. El 22 de diciembre de 2026 sí se repitió el build local (ver el párrafo siguiente).
 
-El 22 de diciembre de 2026, la comprobación local de `dotnet build src/Comicteca.App/Comicteca.App.csproj -c Release` sin configurar `AndroidSdkDirectory` y con el JDK 25 del `PATH` falló con `XA5300`: no encontró el directorio del Android SDK y el JDK no contiene `jar`. Después se instalaron en el equipo el JDK 21 local (Temurin, sin root) y los paquetes de SDK `build-tools;36.0.0` y `platforms;android-36`; con ellos el build local de `net10.0-android` terminó con 0 errores, también con configuración local falsa para probar la interfaz en el emulador. La compilación del workflow de Android sigue pendiente de ejecutar. El detalle de la prueba está en «Probar en el emulador».
+El 22 de diciembre de 2026, la comprobación local de `dotnet build src/Comicteca.App/Comicteca.App.csproj -c Release` sin configurar `AndroidSdkDirectory` y con el JDK 25 del `PATH` falló con `XA5300`: no encontró el directorio del Android SDK y el JDK no contiene `jar`. Después se instalaron en el equipo el JDK 21 local (Temurin, sin root) y los paquetes de SDK `build-tools;36.0.0` y `platforms;android-36`; con ellos el build local de `net10.0-android` terminó con 0 errores, también con configuración local falsa para probar la interfaz en el emulador. La compilación del workflow de Android quedó validada en el CI de la PR #98 el 22 de diciembre de 2026. El detalle de la prueba está en «Probar en el emulador».
 
 ## Firmar y publicar
 
@@ -247,7 +247,7 @@ JavaSdkDirectory="$HOME/.local/opt/jdk-21-download/jdk-21.0.13.1+2" \
 bash tests/e2e/android/run.sh
 ```
 
-Validado en local el 22 de diciembre de 2026 desde un emulador recién reiniciado: **54 comprobaciones en verde**, con puertos y procesos limpios al terminar. El workflow `.github/workflows/android.yml` tiene el job `e2e` (emulador API 35, KVM, `ReactiveCircus/android-emulator-runner` fijado a `v2.38.0`, `-writable-system`), que ejecuta `tests/e2e/android/run.sh` y sube los registros y el XML de pantalla si falla; **pendiente de ejecutarse en GitHub** al escribir esto.
+Validado en local el 22 de diciembre de 2026 desde un emulador recién reiniciado: **54 comprobaciones en verde**, con puertos y procesos limpios al terminar. El workflow aparte `.github/workflows/android-e2e.yml` (manual con `workflow_dispatch` y nocturno, sin ser check de PR) define el job `e2e` (emulador API 35, KVM, `ReactiveCircus/android-emulator-runner` fijado a `v2.38.0`, `-writable-system`), que ejecuta `tests/e2e/android/run.sh` y sube los registros y el XML de pantalla si falla; **pendiente de su primera ejecución en GitHub** al escribir esto.
 
 La prueba destapó y se corrigieron en la app: la cancelación de una petición ya no cuenta como fallo del cortocircuito; el listado sincroniza `SeriesVisibles` en sitio para que el buscador no pierda el foco; el vacío y el aviso de conexión viven en el encabezado en todos los estados; el detalle notifica `PuedeOperar` al terminar la carga; y MSAL solo desactiva la validación de autoridad con `Autenticacion:ValidarAuthority=false` en loopback.
 
@@ -295,7 +295,7 @@ Cubre 142 pruebas del núcleo Android y de las piezas compartidas que consume: v
 
 - No se ha probado en un móvil real: ni el login, ni la instalación, ni el listado paginado, ni el detalle con sus acciones, ni la cuarentena, ni el flujo con la cuenta del propietario.
 - El 22 de diciembre de 2026 el cliente compiló en local con SDK de Android y JDK 21 y la e2e recorrió en el emulador la app completa contra el emisor OIDC de prueba, incluida la pantalla de cuarentena con sesión; el fallo `XA5300` de la primera comprobación quedó resuelto al configurar el SDK y el JDK con `jar`, y `AvisoConexion` ya está enlazado en `InicioPage.xaml`. La suite local quedó en 142 pruebas en verde.
-- El emulador arrancó y la app se instaló y abrió en la pantalla de acceso el 2026-11-28 (Android 15, API 35); falta entrar con la cuenta real y la prueba en un móvil físico. El job `e2e` del workflow de Android está añadido pero pendiente de ejecutarse en GitHub.
+- El emulador arrancó y la app se instaló y abrió en la pantalla de acceso el 2026-11-28 (Android 15, API 35); falta entrar con la cuenta real y la prueba en un móvil físico. El job `e2e` del workflow aparte `.github/workflows/android-e2e.yml` está añadido pero pendiente de su primera ejecución en GitHub.
 - No se ha instalado un APK firmado con la clave de distribución en un móvil real; en el emulador sí se instaló el APK firmado de la release.
 - No tiene límite de error global equivalente al `ErrorBoundary` de la web: `PantallaSinConfiguracionPage` cubre claves ausentes y configuración inválida al arrancar, pero un fallo de render no tiene pantalla propia.
 - La pantalla no se ha revisado con lector de pantalla ni en un dispositivo de gama baja.
