@@ -1,11 +1,27 @@
 namespace Comicteca.Client;
 
+/// <summary>Resultado de normalizar un código EAN/ISBN tecleado o escaneado.</summary>
+public sealed record CodigoNormalizado(string? Codigo, string? Error)
+{
+    public bool EsValido => Error is null;
+}
+
 /// <summary>Reglas que comparten la web y el cliente Android.</summary>
 public static class Validacion
 {
     public const int TituloMaximo = 200;
     public const int EditorialMaxima = 120;
-    public const int EdicionMaxima = 200;
+
+    public const int LongitudCodigoEan = 13;
+
+    private const string ErrorFormatoCodigo =
+        "El código EAN debe tener exactamente 13 dígitos.";
+
+    private const string ErrorControlEan =
+        "El código EAN tiene un dígito de control inválido.";
+
+    private const string ErrorControlIsbn =
+        "El código ISBN tiene un dígito de control inválido.";
 
     public static string? ValidarSerie(string? titulo, string? editorial)
     {
@@ -32,43 +48,126 @@ public static class Validacion
         return null;
     }
 
-    /// <summary>Valida un número ya convertido y la edición.</summary>
-    public static string? ValidarTomo(int? numero, string? edicion)
+    /// <summary>
+    /// Convierte a EAN-13 canónico lo que teclea o escanea el usuario: quita
+    /// espacios y guiones, admite ISBN-10 (prefijo 978) y UPC-A (cero inicial)
+    /// y exige el dígito de control. La misma invariante final la comprueba
+    /// <c>CodigoEan</c> en el dominio; este método replica la conversión porque
+    /// el contrato compartido no referencia capas del servidor, y las pruebas
+    /// de paridad vigilan que ambos criterios no se separen.
+    /// </summary>
+    public static CodigoNormalizado NormalizarCodigo(string? valor)
     {
-        if (numero is <= 0)
+        if (string.IsNullOrWhiteSpace(valor))
         {
-            return "El número de tomo debe ser positivo.";
+            return new CodigoNormalizado(null, "El código EAN es obligatorio.");
         }
 
-        if (!string.IsNullOrWhiteSpace(edicion) && edicion.Trim().Length > EdicionMaxima)
+        var limpio = new string(valor
+            .Where(caracter => !char.IsWhiteSpace(caracter) && caracter != '-')
+            .ToArray())
+            .ToUpperInvariant();
+
+        if (limpio.Length == 0)
         {
-            return $"La edición no puede superar los {EdicionMaxima} caracteres.";
+            return new CodigoNormalizado(null, "El código EAN es obligatorio.");
         }
 
-        return null;
+        if (limpio.Length == LongitudCodigoEan)
+        {
+            if (!EsSoloDigitos(limpio))
+            {
+                return new CodigoNormalizado(null, ErrorFormatoCodigo);
+            }
+
+            return TieneDigitoDeControlValido(limpio)
+                ? new CodigoNormalizado(limpio, null)
+                : new CodigoNormalizado(null, ErrorControlEan);
+        }
+
+        if (limpio.Length == 12)
+        {
+            if (!EsSoloDigitos(limpio))
+            {
+                return new CodigoNormalizado(null, ErrorFormatoCodigo);
+            }
+
+            var ean = "0" + limpio;
+            return TieneDigitoDeControlValido(ean)
+                ? new CodigoNormalizado(ean, null)
+                : new CodigoNormalizado(null, ErrorControlEan);
+        }
+
+        if (limpio.Length == 10)
+        {
+            if (!EsIsbn10(limpio))
+            {
+                return new CodigoNormalizado(null, ErrorFormatoCodigo);
+            }
+
+            if (!TieneDigitoDeControlIsbn10Valido(limpio))
+            {
+                return new CodigoNormalizado(null, ErrorControlIsbn);
+            }
+
+            var cuerpo = "978" + limpio[..9];
+            return new CodigoNormalizado(cuerpo + CalcularDigitoDeControl(cuerpo), null);
+        }
+
+        return new CodigoNormalizado(null, ErrorFormatoCodigo);
     }
 
-    /// <summary>Convierte el número de la interfaz; vacío es un tomo único.</summary>
-    public static string? LeerNumero(string? texto, out int? numero)
+    private static bool EsSoloDigitos(string valor)
     {
-        numero = null;
-
-        if (string.IsNullOrWhiteSpace(texto))
+        foreach (var caracter in valor)
         {
-            return null;
+            if (!char.IsAsciiDigit(caracter))
+            {
+                return false;
+            }
         }
 
-        if (!int.TryParse(texto.Trim(), out var valor))
+        return true;
+    }
+
+    private static bool EsIsbn10(string valor)
+    {
+        for (var posicion = 0; posicion < 9; posicion++)
         {
-            return "El número de tomo debe ser un entero positivo.";
+            if (!char.IsAsciiDigit(valor[posicion]))
+            {
+                return false;
+            }
         }
 
-        if (valor <= 0)
+        var control = valor[9];
+        return char.IsAsciiDigit(control) || control == 'X';
+    }
+
+    private static bool TieneDigitoDeControlIsbn10Valido(string valor)
+    {
+        var suma = 0;
+        for (var posicion = 0; posicion < 9; posicion++)
         {
-            return "El número de tomo debe ser positivo.";
+            suma += (10 - posicion) * (valor[posicion] - '0');
         }
 
-        numero = valor;
-        return null;
+        var control = valor[9] == 'X' ? 10 : valor[9] - '0';
+        return (suma + control) % 11 == 0;
+    }
+
+    private static bool TieneDigitoDeControlValido(string valor) =>
+        valor[LongitudCodigoEan - 1] == CalcularDigitoDeControl(valor[..(LongitudCodigoEan - 1)]);
+
+    private static char CalcularDigitoDeControl(string cuerpo)
+    {
+        var suma = 0;
+        for (var posicion = 0; posicion < cuerpo.Length; posicion++)
+        {
+            var digito = cuerpo[posicion] - '0';
+            suma += posicion % 2 == 0 ? digito : digito * 3;
+        }
+
+        return (char)('0' + (10 - suma % 10) % 10);
     }
 }

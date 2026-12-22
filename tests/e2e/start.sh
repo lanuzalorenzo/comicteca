@@ -16,7 +16,11 @@ valor() {
   node -p "require('$dir/emisor.json').$1"
 }
 
-autoridad="$(valor authority)"
+web_port="${COMICTECA_WEB_PORT:-5077}"
+api_port="${COMICTECA_API_PORT:-5094}"
+idp_port="${COMICTECA_IDP_PORT:-5095}"
+
+autoridad="$(IDP_PORT="$idp_port" node -e "const e=require('$dir/emisor.json'); const u=new URL(e.authority); u.port=process.env.IDP_PORT; console.log(u.toString().replace(/\/$/, ''));")"
 audiencia="$(valor audience)"
 cuenta="$(valor cuenta)"
 
@@ -37,7 +41,7 @@ export SSL_CERT_FILE="$bundle"
 
 export ConnectionStrings__Comicteca="Data Source=$logs/comicteca-e2e.db"
 export Datos__RutaCsv="$dir/coleccion-e2e.csv"
-export Cors__AllowedOrigins__0="http://localhost:5077"
+export Cors__AllowedOrigins__0="http://localhost:$web_port"
 export Autenticacion__Authority="$autoridad"
 export Autenticacion__Audience="$audiencia"
 export Autenticacion__CuentaPermitida="$cuenta"
@@ -47,10 +51,10 @@ cd "$raiz"
 IDP_CERT="$certificado" IDP_CLAVE="$clave" node "$dir/idp-prueba.js" >"$logs/idp.log" 2>&1 &
 
 # Production a propósito: la prueba recorre la configuración que se despliega.
-ASPNETCORE_ENVIRONMENT=Production ASPNETCORE_URLS=http://localhost:5094 \
+ASPNETCORE_ENVIRONMENT=Production ASPNETCORE_URLS="http://localhost:$api_port" \
   dotnet run --project src/Comicteca.Api -c Release --no-build --no-launch-profile >"$logs/api.log" 2>&1 &
 
-ASPNETCORE_ENVIRONMENT=Production ASPNETCORE_URLS=http://localhost:5077 \
+ASPNETCORE_ENVIRONMENT=Production ASPNETCORE_URLS="http://localhost:$web_port" \
   dotnet run --project src/Comicteca.Web -c Release --no-build --no-launch-profile >"$logs/web.log" 2>&1 &
 
 wait

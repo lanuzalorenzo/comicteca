@@ -121,8 +121,13 @@ public sealed class Auditoria
 
     private static string Describir(Tomo tomo)
     {
-        var numero = tomo.Numero is null ? "tomo único" : $"tomo {tomo.Numero}";
-        return tomo.Edicion is null ? numero : $"{numero} ({tomo.Edicion})";
+        if (tomo.FichaBibliotecaId is not null)
+        {
+            return "tomo de Biblioteca";
+        }
+
+        var numero = tomo.NumeroHeredado is null ? "tomo único heredado" : $"tomo heredado {tomo.NumeroHeredado}";
+        return tomo.EdicionHeredada is null ? numero : $"{numero} ({tomo.EdicionHeredada})";
     }
 
     private static string? Recortar(string? detalle)

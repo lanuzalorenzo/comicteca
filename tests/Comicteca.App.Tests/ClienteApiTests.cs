@@ -169,12 +169,17 @@ public sealed class ClienteApiTests
             : Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.NoContent)));
 
         var api = Api(servidor);
-        var creado = await api.AgregarTomoAsync(serieId, 3, "Edición");
+        var fichaId = Guid.NewGuid();
+        var creado = await api.AgregarTomoAsync(serieId, fichaId);
         await api.BorrarTomoAsync(serieId, tomoId);
         await api.BorrarSerieAsync(serieId);
 
         Assert.Equal(tomoId, creado);
         Assert.Equal($"/api/series/{serieId}/tomos", servidor.Peticiones[0].Ruta);
+        Assert.Contains(
+            $"\"fichaBibliotecaId\":\"{fichaId}\"",
+            servidor.Peticiones[0].Cuerpo,
+            StringComparison.Ordinal);
         Assert.Equal($"/api/series/{serieId}/tomos/{tomoId}", servidor.Peticiones[1].Ruta);
         Assert.Equal($"/api/series/{serieId}", servidor.Peticiones[2].Ruta);
     }

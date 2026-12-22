@@ -9,9 +9,23 @@ public interface ISerieWriter
     /// <summary>Borra una serie y sus tomos. Devuelve <c>false</c> si no existe.</summary>
     Task<bool> BorrarSerieAsync(Guid id, CancellationToken cancellationToken = default);
 
-    /// <summary>Añade un tomo a una serie. Devuelve <c>null</c> si la serie no existe.</summary>
-    Task<Guid?> AgregarTomoAsync(Guid serieId, int? numero, string? edicion, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Añade un tomo enlazado a una ficha de Biblioteca existente. Distingue la ficha
+    /// inexistente de la ficha que ya está vinculada a otro tomo y del código EAN ya
+    /// presente en la colección.
+    /// </summary>
+    Task<AltaTomo> AgregarTomoAsync(Guid serieId, Guid fichaBibliotecaId, CancellationToken cancellationToken = default);
 
     /// <summary>Borra un tomo de una serie. Devuelve <c>false</c> si no existe.</summary>
     Task<bool> BorrarTomoAsync(Guid serieId, Guid tomoId, CancellationToken cancellationToken = default);
 }
+
+public enum EstadoAltaTomo
+{
+    Creado,
+    NoEncontrado,
+    FichaDuplicada,
+    CodigoDuplicado,
+}
+
+public sealed record AltaTomo(EstadoAltaTomo Estado, Guid? Id = null);

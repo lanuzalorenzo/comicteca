@@ -13,9 +13,13 @@ const https = require('node:https');
 
 const emisor = require('./emisor.json');
 
-const HOST = emisor.authority.replace(/^https:\/\//, '').split(':')[0];
-const PUERTO = emisor.puerto;
-const AUTORIDAD = emisor.authority;
+const AUTORIDAD = (() => {
+  const url = new URL(emisor.authority);
+  if (process.env.COMICTECA_IDP_PORT) url.port = process.env.COMICTECA_IDP_PORT;
+  return url.toString().replace(/\/$/, '');
+})();
+const HOST = new URL(AUTORIDAD).hostname;
+const PUERTO = Number(new URL(AUTORIDAD).port || 443);
 const CERT = process.env.IDP_CERT;
 const CLAVE = process.env.IDP_CLAVE;
 

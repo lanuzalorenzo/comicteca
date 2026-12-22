@@ -33,6 +33,9 @@ internal static partial class RegistroEventos
     [LoggerMessage(EventId = 107, Level = LogLevel.Warning, Message = "No se pudo limpiar la sesión caducada: {Tipo}")]
     public static partial void LimpiezaSesionFallida(ILogger registro, string tipo);
 
+    [LoggerMessage(EventId = 112, Level = LogLevel.Warning, Message = "No se pudo cargar la cuarentena: {Tipo}")]
+    public static partial void CargaCuarentenaFallida(ILogger registro, string tipo);
+
     [LoggerMessage(EventId = 109, Level = LogLevel.Warning, Message = "No se pudo iniciar sesión: {Tipo}")]
     public static partial void InicioSesionPaginaFallido(ILogger registro, string tipo);
 

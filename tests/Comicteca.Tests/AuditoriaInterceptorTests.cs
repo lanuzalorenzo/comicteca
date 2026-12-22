@@ -52,8 +52,15 @@ public sealed class AuditoriaInterceptorTests : IDisposable
         await using var db = new ComictecaDbContext(opciones);
         await db.Database.MigrateAsync();
 
+        var coleccion = new ColeccionBiblioteca(Guid.NewGuid(), "Colección Anotada");
+        var obra = new ObraBiblioteca(Guid.NewGuid(), coleccion.Id, "Obra Anotada");
+        var ficha = new FichaBiblioteca(Guid.NewGuid(), obra.Id, "Editorial Z", 1, null);
+        db.ColeccionesBiblioteca.Add(coleccion);
+        db.ObrasBiblioteca.Add(obra);
+        db.FichasBiblioteca.Add(ficha);
+
         var serie = new Serie(Guid.NewGuid(), "Serie Anotada", "Editorial Z");
-        serie.AgregarTomo(1, null);
+        serie.AgregarTomo(ficha.Id);
         db.Series.Add(serie);
 
         await db.SaveChangesAsync();

@@ -22,6 +22,7 @@
     <ProjectReference Include="..\Comicteca.Infrastructure.SqlServer\Comicteca.Infrastructure.SqlServer.csproj" />
     <ProjectReference Include="..\Comicteca.Application\Comicteca.Application.csproj" />
     <ProjectReference Include="..\Comicteca.Domain\Comicteca.Domain.csproj" />
+    <ProjectReference Include="..\Comicteca.Client\Comicteca.Client.csproj" />
   </ItemGroup>
 
   <ItemGroup>

@@ -117,47 +117,9 @@
                            IsVisible="{Binding SinTomos}"
                            TextColor="{StaticResource Muted}" />
 
-                    <Border Style="{StaticResource Tarjeta}">
-                        <VerticalStackLayout Spacing="8">
-                            <Label Text="Nuevo tomo"
-                                   FontSize="16"
-                                   FontAttributes="Bold" />
-
-                            <VerticalStackLayout Spacing="4">
-                                <Label Text="Número (vacío si es único)"
-                                       FontSize="12"
-                                       TextColor="{StaticResource Muted}" />
-                                <Border Style="{StaticResource Caja}">
-                                    <Entry Placeholder="Número"
-                                           Keyboard="Numeric"
-                                           Text="{Binding NumeroTomo, Mode=TwoWay}"
-                                           Focused="AlEnfocar"
-                                           Unfocused="AlDesenfocar" />
-                                </Border>
-                            </VerticalStackLayout>
-
-                            <VerticalStackLayout Spacing="4">
-                                <Label Text="Edición"
-                                       FontSize="12"
-                                       TextColor="{StaticResource Muted}" />
-                                <Border Style="{StaticResource Caja}">
-                                    <Entry Placeholder="Edición"
-                                           Text="{Binding EdicionTomo, Mode=TwoWay}"
-                                           Focused="AlEnfocar"
-                                           Unfocused="AlDesenfocar" />
-                                </Border>
-                            </VerticalStackLayout>
-
-                            <Label Text="{Binding ErrorTomo}"
-                                   IsVisible="{Binding HayErrorTomo}"
-                                   TextColor="{StaticResource Warning}"
-                                   FontSize="13" />
-
-                            <Button Text="Añadir tomo"
-                                    Command="{Binding AgregarTomoCommand}"
-                                    IsEnabled="{Binding PuedeGuardarTomo}" />
-                        </VerticalStackLayout>
-                    </Border>
+                    <Label Text="El alta de tomos se hará desde la Biblioteca."
+                           TextColor="{StaticResource Muted}"
+                           FontSize="13" />
 
                     <Button Text="Borrar serie"
                             Command="{Binding BorrarSerieCommand}"

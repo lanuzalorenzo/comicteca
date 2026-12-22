@@ -34,10 +34,11 @@ public sealed class ObservabilidadTests
         var serie = await respuesta.Content.ReadFromJsonAsync<RespuestaDePrueba>();
         Assert.NotNull(serie);
 
+        var fichaId = await factory.CrearFichaBibliotecaAsync(1, Edicion);
         var tomoRespuesta = await factory.Cliente()
             .PostAsJsonAsync(
                 $"/api/series/{serie.Id}/tomos",
-                new { numero = 1, edicion = Edicion });
+                new { fichaBibliotecaId = fichaId });
         Assert.Equal(HttpStatusCode.Created, tomoRespuesta.StatusCode);
         var tomo = await tomoRespuesta.Content.ReadFromJsonAsync<RespuestaDePrueba>();
         Assert.NotNull(tomo);
