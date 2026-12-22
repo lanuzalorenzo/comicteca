@@ -16,16 +16,6 @@ public partial class InicioPage : ContentPage, IInteraccion
         BindingContext = vm;
         Cabecera.BindingContext = vm.Sesion;
         vm.Interaccion = this;
-
-        var vacio = new Label
-        {
-            TextColor = (Color)Application.Current!.Resources["Muted"],
-            FontSize = 13,
-            HorizontalTextAlignment = TextAlignment.Center,
-            Padding = new Thickness(24),
-        };
-        vacio.SetBinding(Label.TextProperty, nameof(InicioViewModel.TextoVacio));
-        Coleccion.EmptyView = vacio;
     }
 
     protected override async void OnAppearing()

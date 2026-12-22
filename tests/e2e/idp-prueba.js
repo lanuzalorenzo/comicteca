@@ -31,6 +31,12 @@ if (!CERT || !CLAVE) {
 // Las rutas salen de la autoridad de `emisor.json`: cambiar el prefijo en un
 // solo sitio no descuadra el descubrimiento.
 const RUTA = new URL(AUTORIDAD).pathname;
+// MSAL para Android construye los extremos desde la autoridad quitando el
+// sufijo de versión (`/comicteca/v2.0` -> `/comicteca/oauth2/v2.0/...`),
+// mientras que el descubrimiento de la web usa la ruta completa. El emisor
+// atiende las dos formas para que ambos clientes recorran el mismo flujo.
+const RUTA_BASE = RUTA.replace(/\/v2\.0$/, '');
+const coincide = (ruta, sufijo) => ruta === `${RUTA}${sufijo}` || ruta === `${RUTA_BASE}${sufijo}`;
 
 const { privateKey, publicKey } = crypto.generateKeyPairSync('rsa', { modulusLength: 2048 });
 const KID = 'comicteca-e2e';
@@ -65,7 +71,7 @@ function reclamacionesBase(extra) {
     oid: emisor.cuenta,
     tid: '00000000-0000-0000-0000-000000000000',
     name: emisor.nombre,
-    preferred_username: 'prueba@comicteca.test',
+    preferred_username: emisor.usuario,
     ver: '2.0',
     iat: tiempo,
     nbf: tiempo,
@@ -74,17 +80,19 @@ function reclamacionesBase(extra) {
   };
 }
 
-function tokenDeAcceso() {
+const CLIENTES = new Set([emisor.clientId, emisor.clientIdAndroid].filter(Boolean));
+
+function tokenDeAcceso(azp) {
   return firmar(reclamacionesBase({
     aud: emisor.audience,
     scp: emisor.scope.split('/').pop(),
-    azp: emisor.clientId
+    azp: azp ?? emisor.clientId
   }));
 }
 
-function tokenDeIdentidad(nonce) {
+function tokenDeIdentidad(nonce, aud) {
   return firmar(reclamacionesBase({
-    aud: emisor.clientId,
+    aud: aud ?? emisor.clientId,
     nonce,
     amr: ['pwd']
   }));
@@ -133,9 +141,22 @@ function autorizar(url, peticion, respuesta) {
   const parametros = url.searchParams;
   const devolver = parametros.get('redirect_uri');
   const estado = parametros.get('state');
+  const cliente = parametros.get('client_id') ?? emisor.clientId;
 
   if (!devolver || parametros.get('response_type') !== 'code') {
     json(respuesta, peticion, 400, { error: 'invalid_request' });
+    return;
+  }
+
+  if (!CLIENTES.has(cliente)) {
+    json(respuesta, peticion, 400, { error: 'invalid_client' });
+    return;
+  }
+
+  // Cada registro tiene su URI de vuelta: el cliente Android usa el esquema
+  // privado que lleva su GUID; la web sigue con su callback local.
+  if (cliente === emisor.clientIdAndroid && devolver !== `msal${cliente}://auth`) {
+    json(respuesta, peticion, 400, { error: 'invalid_redirect_uri' });
     return;
   }
 
@@ -148,6 +169,7 @@ function autorizar(url, peticion, respuesta) {
   codigos.set(codigo, {
     reto: parametros.get('code_challenge'),
     devolver,
+    cliente,
     nonce: parametros.get('nonce'),
     expira: ahora() + 60
   });
@@ -183,6 +205,11 @@ async function canjear(peticion, respuesta) {
     return;
   }
 
+  if (datos.get('client_id') && datos.get('client_id') !== codigo.cliente) {
+    json(respuesta, peticion, 400, { error: 'invalid_grant', error_description: 'client_id' });
+    return;
+  }
+
   // PKCE es lo único que impide que un código interceptado sirva: aquí se
   // comprueba igual que lo haría el tenant.
   const reto = datos.get('code_verifier')
@@ -197,8 +224,8 @@ async function canjear(peticion, respuesta) {
     token_type: 'Bearer',
     expires_in: VIUDO,
     scope: `openid profile email ${emisor.scope}`,
-    access_token: tokenDeAcceso(),
-    id_token: tokenDeIdentidad(codigo.nonce)
+    access_token: tokenDeAcceso(codigo.cliente),
+    id_token: tokenDeIdentidad(codigo.nonce, codigo.cliente)
   });
 }
 
@@ -230,27 +257,27 @@ const servidor = https.createServer({ cert: fs.readFileSync(CERT), key: fs.readF
       return;
     }
 
-    if (url.pathname === `${RUTA}/.well-known/openid-configuration`) {
+    if (coincide(url.pathname, '/.well-known/openid-configuration')) {
       json(respuesta, peticion, 200, descubrimiento());
       return;
     }
 
-    if (url.pathname === `${RUTA}/discovery/keys`) {
+    if (coincide(url.pathname, '/discovery/keys')) {
       json(respuesta, peticion, 200, { keys: [jwk] });
       return;
     }
 
-    if (url.pathname === `${RUTA}/oauth2/v2.0/authorize`) {
+    if (coincide(url.pathname, '/oauth2/v2.0/authorize')) {
       autorizar(url, peticion, respuesta);
       return;
     }
 
-    if (url.pathname === `${RUTA}/oauth2/v2.0/token` && peticion.method === 'POST') {
+    if (coincide(url.pathname, '/oauth2/v2.0/token') && peticion.method === 'POST') {
       await canjear(peticion, respuesta);
       return;
     }
 
-    if (url.pathname === `${RUTA}/oauth2/v2.0/logout`) {
+    if (coincide(url.pathname, '/oauth2/v2.0/logout')) {
       cerrarSesion(url, respuesta);
       return;
     }

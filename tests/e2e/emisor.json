@@ -4,6 +4,8 @@
   "audience": "api://comicteca-e2e",
   "scope": "api://comicteca-e2e/acceso",
   "clientId": "comicteca-web-e2e",
+  "clientIdAndroid": "7b2f4c1e-9a3d-4e6b-8c5f-0d1e2f3a4b5c",
   "cuenta": "33333333-3333-3333-3333-333333333333",
+  "usuario": "prueba@comicteca.test",
   "nombre": "Cuenta de prueba"
 }

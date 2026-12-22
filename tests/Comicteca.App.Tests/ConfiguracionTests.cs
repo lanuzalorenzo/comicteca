@@ -55,6 +55,48 @@ public sealed class ConfiguracionTests
 
         Assert.Equal("msal00000000-0000-0000-0000-000000000001://auth", configuracion.Redireccion);
         Assert.Null(configuracion.OtlpEndpoint);
+        Assert.True(configuracion.ValidarAuthority);
+    }
+
+    [Fact]
+    public void Desde_permite_desactivar_la_validacion_solo_en_authority_local()
+    {
+        var json = Completa
+            .Replace("https://login.example.test/tenant/v2.0", "https://127.0.0.1:5195/comicteca/v2.0", StringComparison.Ordinal)
+            .Replace(
+                "\"ApiScope\": \"api://comicteca-api/acceso\"",
+                "\"ApiScope\": \"api://comicteca-api/acceso\", \"ValidarAuthority\": false",
+                StringComparison.Ordinal);
+
+        var configuracion = ConfiguracionApp.Desde(ConfiguracionApp.Cargar(Json(json)).Configuracion);
+
+        Assert.False(configuracion.ValidarAuthority);
+    }
+
+    [Fact]
+    public void Desde_rechaza_desactivar_la_validacion_fuera_de_loopback()
+    {
+        var json = Completa.Replace(
+            "\"ApiScope\": \"api://comicteca-api/acceso\"",
+            "\"ApiScope\": \"api://comicteca-api/acceso\", \"ValidarAuthority\": false",
+            StringComparison.Ordinal);
+
+        var excepcion = Assert.Throws<ConfiguracionInvalidaException>(
+            () => ConfiguracionApp.Desde(ConfiguracionApp.Cargar(Json(json)).Configuracion));
+
+        Assert.Contains(ConfiguracionApp.ClaveValidarAuthority, excepcion.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Desde_rechaza_un_valor_no_booleano_de_validar_authority()
+    {
+        var json = Completa.Replace(
+            "\"ApiScope\": \"api://comicteca-api/acceso\"",
+            "\"ApiScope\": \"api://comicteca-api/acceso\", \"ValidarAuthority\": \"no\"",
+            StringComparison.Ordinal);
+
+        Assert.Throws<ConfiguracionInvalidaException>(
+            () => ConfiguracionApp.Desde(ConfiguracionApp.Cargar(Json(json)).Configuracion));
     }
 
     [Fact]

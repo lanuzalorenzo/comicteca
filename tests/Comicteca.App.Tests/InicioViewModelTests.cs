@@ -486,8 +486,47 @@ public sealed class InicioViewModelTests
         await contexto.Vm.IniciarAsync();
 
         Assert.Empty(contexto.Vm.SeriesVisibles);
+        Assert.True(contexto.Vm.HayVacio);
         Assert.Equal("No hay series todavía.", contexto.Vm.TextoVacio);
         Assert.Equal("0 series · 0 tomos", contexto.Vm.Resumen);
+    }
+
+    [Fact]
+    public async Task Hay_vacio_distingue_coleccion_con_series_y_se_actualiza_al_cerrar_sesion()
+    {
+        var contexto = Crear(conSesion: true);
+        await contexto.Vm.IniciarAsync();
+        Assert.False(contexto.Vm.HayVacio);
+
+        var cambios = new List<string?>();
+        contexto.Vm.PropertyChanged += (_, evento) => cambios.Add(evento.PropertyName);
+
+        await contexto.Vm.CerrarSesionAsync();
+
+        Assert.True(contexto.Vm.HayVacio);
+        Assert.Contains(nameof(InicioViewModel.HayVacio), cambios);
+    }
+
+    [Fact]
+    public async Task El_filtro_conserva_la_instancia_de_las_series_que_siguen()
+    {
+        var contexto = Crear(conSesion: true);
+        await contexto.Vm.IniciarAsync();
+        var bleach = contexto.Vm.SeriesVisibles[0];
+        var akira = contexto.Vm.SeriesVisibles[1];
+
+        contexto.Vm.Filtro = "a";
+        await contexto.Vm.EsperarCargaAsync();
+
+        Assert.Collection(
+            contexto.Vm.SeriesVisibles,
+            primera => Assert.Same(bleach, primera),
+            segunda => Assert.Same(akira, segunda));
+
+        contexto.Vm.Filtro = "glénat";
+        await contexto.Vm.EsperarCargaAsync();
+
+        Assert.Same(bleach, Assert.Single(contexto.Vm.SeriesVisibles));
     }
 
     [Fact]

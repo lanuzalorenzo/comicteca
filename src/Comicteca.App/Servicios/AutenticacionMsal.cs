@@ -17,11 +17,17 @@ public sealed class AutenticacionMsal : IAutenticacion
     {
         _escenarios = [configuracion.ApiScope];
 
-        _aplicacion = PublicClientApplicationBuilder
+        var constructor = PublicClientApplicationBuilder
             .Create(configuracion.ClientId)
-            .WithAuthority(configuracion.Authority)
-            .WithRedirectUri(configuracion.Redireccion)
-            .Build();
+            .WithAuthority(configuracion.Authority, configuracion.ValidarAuthority)
+            .WithRedirectUri(configuracion.Redireccion);
+
+        if (!configuracion.ValidarAuthority)
+        {
+            constructor = constructor.WithInstanceDiscovery(false);
+        }
+
+        _aplicacion = constructor.Build();
     }
 
     public async Task<TokenAcceso> IniciarSesionAsync(CancellationToken ct = default)

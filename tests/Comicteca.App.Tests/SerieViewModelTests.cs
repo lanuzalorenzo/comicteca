@@ -238,6 +238,30 @@ public sealed class SerieViewModelTests
     }
 
     [Fact]
+    public async Task Terminar_la_carga_notifica_puede_operar_y_habilita_el_borrado()
+    {
+        var respuesta = new TaskCompletionSource<HttpResponseMessage>(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var contexto = Crear(new ServidorFalso((_, _) => respuesta.Task));
+        var cambios = new List<string?>();
+        contexto.Vm.PropertyChanged += (_, evento) => cambios.Add(evento.PropertyName);
+
+        var carga = contexto.Vm.IniciarAsync(SerieId);
+
+        Assert.True(contexto.Vm.Cargando);
+        Assert.False(contexto.Vm.PuedeOperar);
+        Assert.False(contexto.Vm.BorrarSerieCommand.CanExecute(null));
+
+        respuesta.SetResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonUnaSerie()));
+        await carga;
+
+        Assert.False(contexto.Vm.Cargando);
+        Assert.True(contexto.Vm.PuedeOperar);
+        Assert.True(contexto.Vm.BorrarSerieCommand.CanExecute(null));
+        Assert.Contains(nameof(SerieViewModel.PuedeOperar), cambios);
+    }
+
+    [Fact]
     public async Task Un_error_inesperado_al_borrar_la_serie_se_muestra()
     {
         var contexto = Crear(new ServidorFalso((peticion, _) => peticion.Method == HttpMethod.Delete
