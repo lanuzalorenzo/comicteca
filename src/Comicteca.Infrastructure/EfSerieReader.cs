@@ -32,14 +32,14 @@ public sealed class EfSerieReader(ComictecaDbContext db) : ISerieReader
 #pragma warning restore CA1304, CA1311, CA1862
 
         var total = await series.CountAsync(cancellationToken);
-        var totalPaginas = Math.Max(1, (int)Math.Ceiling(total / (double)consulta.Tamano));
+        var totalPaginas = Math.Max(1, (int)Math.Ceiling(total / (double)consulta.PorPagina));
         var pagina = Math.Clamp(consulta.Pagina, 1, totalPaginas);
 
         var entidades = await series
             .OrderBy(serie => serie.Titulo)
             .ThenBy(serie => serie.Id)
-            .Skip((pagina - 1) * consulta.Tamano)
-            .Take(consulta.Tamano)
+            .Skip((pagina - 1) * consulta.PorPagina)
+            .Take(consulta.PorPagina)
             .ToListAsync(cancellationToken);
 
         var ids = entidades.Select(serie => serie.Id).ToList();
@@ -72,7 +72,7 @@ public sealed class EfSerieReader(ComictecaDbContext db) : ISerieReader
         return new PaginaDeSeriesDto(
             dtos,
             pagina,
-            consulta.Tamano,
+            consulta.PorPagina,
             total,
             totalSeries,
             totalTomos,

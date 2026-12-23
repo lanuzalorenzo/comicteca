@@ -313,9 +313,9 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         }
     }
 
-    public int TotalPaginas => Listado.TotalPaginas(_coleccion.Total, _coleccion.TamanoPagina);
+    public int TotalPaginas => Listado.TotalPaginas(_coleccion.Total, _coleccion.PorPagina);
 
-    public string Mostrando => Listado.Mostrando(_coleccion.Total, Pagina, _coleccion.TamanoPagina);
+    public string Mostrando => Listado.Mostrando(_coleccion.Total, Pagina, _coleccion.PorPagina);
 
     public string PaginaTexto => $"Página {Pagina} de {TotalPaginas} · {Mostrando}";
 

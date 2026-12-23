@@ -30,7 +30,7 @@ public sealed class ListadoTests
     }
 
     [Fact]
-    public void Total_de_paginas_con_el_tamano_de_la_pagina()
+    public void Total_de_paginas_con_elementos_por_pagina()
     {
         Assert.Equal(1, Listado.TotalPaginas(0));
         Assert.Equal(1, Listado.TotalPaginas(24));
@@ -49,18 +49,18 @@ public sealed class ListadoTests
     }
 
     [Fact]
-    public void La_ruta_del_listado_lleva_pagina_tamano_y_filtros_escapados()
+    public void La_ruta_del_listado_lleva_pagina_por_pagina_y_filtros_escapados()
     {
         Assert.Equal(
-            "api/series?pagina=2&tamano=24&texto=bleach%20%26%20m%C3%A1s&editorial=Gl%C3%A9nat",
+            "api/series?pagina=2&porPagina=24&texto=bleach%20%26%20m%C3%A1s&editorial=Gl%C3%A9nat",
             ApiRutas.Listado(2, "  bleach & más ", " Glénat "));
     }
 
     [Fact]
-    public void La_ruta_del_listado_normaliza_pagina_y_tamano_y_omite_filtros_vacios()
+    public void La_ruta_del_listado_normaliza_pagina_y_por_pagina_y_omite_filtros_vacios()
     {
         Assert.Equal(
-            "api/series?pagina=1&tamano=100",
+            "api/series?pagina=1&porPagina=100",
             ApiRutas.Listado(0, "   ", null, 999));
     }
 }

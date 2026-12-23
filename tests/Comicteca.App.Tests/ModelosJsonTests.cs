@@ -48,7 +48,7 @@ public sealed class ModelosJsonTests
                 }
               ],
               "pagina": 1,
-              "tamanoPagina": 24,
+              "porPagina": 24,
               "total": 1,
               "totalSeries": 1,
               "totalTomos": 2,

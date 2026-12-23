@@ -12,7 +12,7 @@ public static class ConsultaDeBibliotecaApi
 {
     public static (ConsultaDeBiblioteca? Consulta, Dictionary<string, string[]> Errores) Crear(
         int? pagina,
-        int? tamano,
+        int? porPagina,
         string? codigo,
         string? titulo,
         string? coleccion,
@@ -52,7 +52,7 @@ public static class ConsultaDeBibliotecaApi
         return (
             ConsultaDeBiblioteca.Crear(
                 pagina,
-                tamano,
+                porPagina,
                 codigoNormalizado,
                 titulo,
                 coleccion,

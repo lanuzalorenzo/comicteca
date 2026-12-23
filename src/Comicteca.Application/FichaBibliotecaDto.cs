@@ -20,5 +20,5 @@ public sealed record FichaBibliotecaDto(
 public sealed record PaginaDeFichasBibliotecaDto(
     IReadOnlyList<FichaBibliotecaDto> Fichas,
     int Pagina,
-    int TamanoPagina,
+    int PorPagina,
     int Total);

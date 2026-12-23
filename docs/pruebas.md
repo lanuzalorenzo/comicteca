@@ -355,7 +355,7 @@ El CI comprueba cuatro casos en «Compilación y pruebas»: sin valores exige el
 La prueba automática usa Chromium. Antes de cerrar un cambio de interfaz, repásalo también a mano con las herramientas del navegador en los cinco anchos —320, 375, 768, 1024 y 1440 px—:
 
 1. El listado carga con las 20 series del conjunto de demostración y muestra solo título, editorial y recuento; no hay tomos ni botones de edición en el listado.
-2. El buscador filtra por título y editorial; el filtro de editorial reduce la lista; la petición a `/api/series` lleva `texto` o `editorial` además de `pagina` y `tamano`; cambiar cualquiera de los dos vuelve a la página 1.
+2. El buscador filtra por título y editorial; el filtro de editorial reduce la lista; la petición a `/api/series` lleva `texto` o `editorial` además de `pagina` y `porPagina`; cambiar cualquiera de los dos vuelve a la página 1.
 3. Sin título o sin editorial, el alta muestra el mensaje y no envía nada.
 4. Una serie nueva aparece en su orden sin recargar y se resume como «Sin tomos».
 5. Abrir la serie lleva a su página de detalle; el alta libre de tomos ya no está: no hay botón «Nuevo tomo» ni formulario, y la página muestra el aviso «El alta de tomos se hará desde la Biblioteca.». Si la serie tiene un solo tomo sin número, la edición va en la cabecera, no se pinta la lista de tomos y el borrado del tomo queda en la barra de acciones.

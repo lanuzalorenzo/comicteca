@@ -54,9 +54,9 @@ public sealed class InicioViewModelTests
         var numeroPagina = int.TryParse(parametros.GetValueOrDefault("pagina"), out var pagina)
             ? pagina
             : 1;
-        var tamano = int.TryParse(parametros.GetValueOrDefault("tamano"), out var tam)
+        var porPagina = int.TryParse(parametros.GetValueOrDefault("porPagina"), out var tam)
             ? tam
-            : Listado.TamanoPagina;
+            : Listado.PorPagina;
         var texto = parametros.GetValueOrDefault("texto");
         var editorial = parametros.GetValueOrDefault("editorial");
 
@@ -77,17 +77,17 @@ public sealed class InicioViewModelTests
         }
 
         var lista = filtradas.ToList();
-        var totalPaginas = Math.Max(1, (int)Math.Ceiling(lista.Count / (double)tamano));
+        var totalPaginas = Math.Max(1, (int)Math.Ceiling(lista.Count / (double)porPagina));
         var paginaActual = Math.Clamp(numeroPagina, 1, totalPaginas);
         var visibles = lista
-            .Skip((paginaActual - 1) * tamano)
-            .Take(tamano)
+            .Skip((paginaActual - 1) * porPagina)
+            .Take(porPagina)
             .ToArray();
 
         return new PaginaDeSeriesDto(
             visibles,
             paginaActual,
-            tamano,
+            porPagina,
             lista.Count,
             todas.Count,
             todas.Sum(serie => serie.Total),
@@ -427,7 +427,7 @@ public sealed class InicioViewModelTests
             if (!string.IsNullOrWhiteSpace(editorial))
             {
                 normaBorrada = true;
-                pagina = new PaginaDeSeriesDto([], 1, Listado.TamanoPagina, 0, 1, 1, ["Editorial X"]);
+                pagina = new PaginaDeSeriesDto([], 1, Listado.PorPagina, 0, 1, 1, ["Editorial X"]);
             }
             else
             {
@@ -452,7 +452,7 @@ public sealed class InicioViewModelTests
                 pagina = new PaginaDeSeriesDto(
                     series,
                     1,
-                    Listado.TamanoPagina,
+                    Listado.PorPagina,
                     series.Length,
                     series.Length,
                     series.Length,

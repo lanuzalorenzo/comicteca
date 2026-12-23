@@ -12,13 +12,13 @@ public sealed record SerieDto(Guid Id, string Titulo, string Editorial, int?[] N
 public sealed record PaginaDeSeriesDto(
     SerieDto[] Series,
     int Pagina,
-    int TamanoPagina,
+    int PorPagina,
     int Total,
     int TotalSeries,
     int TotalTomos,
     string[] Editoriales)
 {
-    public static PaginaDeSeriesDto Vacia { get; } = new([], 1, Listado.TamanoPagina, 0, 0, 0, []);
+    public static PaginaDeSeriesDto Vacia { get; } = new([], 1, Listado.PorPagina, 0, 0, 0, []);
 }
 
 /// <summary>
