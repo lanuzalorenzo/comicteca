@@ -112,13 +112,13 @@ app.MapApiHealthChecks().DisableRateLimiting().AllowAnonymous();
 
 app.MapGet("/api/series", async (
     int? pagina,
-    int? tamano,
+    int? porPagina,
     string? texto,
     string? editorial,
     ISerieReader lector,
     CancellationToken cancellationToken) =>
     Results.Ok(await lector.ListarAsync(
-        ConsultaDeSeries.Crear(pagina, tamano, texto, editorial),
+        ConsultaDeSeries.Crear(pagina, porPagina, texto, editorial),
         cancellationToken)));
 
 app.MapGet("/api/series/{id:guid}", async Task<Results<Ok<SerieDto>, NotFound>> (
@@ -155,12 +155,12 @@ app.MapGet("/api/biblioteca/fichas", async Task<Results<Ok<PaginaDeFichasBibliot
     string? editorial,
     int? numero,
     int? pagina,
-    int? tamano,
+    int? porPagina,
     IBibliotecaReader lector,
     CancellationToken cancellationToken) =>
 {
     var (consulta, errores) = ConsultaDeBibliotecaApi.Crear(
-        pagina, tamano, codigo, titulo, coleccion, editorial, numero);
+        pagina, porPagina, codigo, titulo, coleccion, editorial, numero);
     if (consulta is null)
     {
         return TypedResults.ValidationProblem(errores);

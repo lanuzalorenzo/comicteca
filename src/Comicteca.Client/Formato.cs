@@ -23,12 +23,12 @@ public static class ApiRutas
         int pagina,
         string? texto = null,
         string? editorial = null,
-        int tamano = Comicteca.Client.Listado.TamanoPagina)
+        int porPagina = Comicteca.Client.Listado.PorPagina)
     {
         var partes = new List<string>
         {
             $"pagina={Math.Max(1, pagina)}",
-            $"tamano={Math.Clamp(tamano, 1, Comicteca.Client.Listado.TamanoMaximo)}",
+            $"porPagina={Math.Clamp(porPagina, 1, Comicteca.Client.Listado.PorPaginaMaximo)}",
         };
 
         if (!string.IsNullOrWhiteSpace(texto))

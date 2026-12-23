@@ -15,7 +15,7 @@ public sealed class SeriesApiTests(ApiFactory factory) : IClassFixture<ApiFactor
 
         Assert.NotNull(pagina);
         Assert.Equal(1, pagina.Pagina);
-        Assert.Equal(24, pagina.TamanoPagina);
+        Assert.Equal(24, pagina.PorPagina);
         Assert.Equal(2, pagina.Total);
         Assert.Equal(2, pagina.TotalSeries);
         Assert.Equal(3, pagina.TotalTomos);
@@ -34,19 +34,19 @@ public sealed class SeriesApiTests(ApiFactory factory) : IClassFixture<ApiFactor
     }
 
     [Fact]
-    public async Task Pagina_y_tamano_se_normalizan_y_la_pagina_fuera_de_rango_se_ajusta()
+    public async Task Pagina_y_por_pagina_se_normalizan_y_la_pagina_fuera_de_rango_se_ajusta()
     {
         var cliente = factory.Cliente();
 
         var normalizada = await cliente.GetFromJsonAsync<PaginaDeSeriesDto>(
-            "/api/series?pagina=0&tamano=999");
+            "/api/series?pagina=0&porPagina=999");
         Assert.NotNull(normalizada);
         Assert.Equal(1, normalizada.Pagina);
-        Assert.Equal(100, normalizada.TamanoPagina);
+        Assert.Equal(100, normalizada.PorPagina);
         Assert.Equal(2, normalizada.Series.Count);
 
         var primera = await cliente.GetFromJsonAsync<PaginaDeSeriesDto>(
-            "/api/series?pagina=1&tamano=1");
+            "/api/series?pagina=1&porPagina=1");
         Assert.NotNull(primera);
         Assert.Equal("Serie A", Assert.Single(primera.Series).Titulo);
         Assert.Equal(2, primera.Total);
@@ -54,7 +54,7 @@ public sealed class SeriesApiTests(ApiFactory factory) : IClassFixture<ApiFactor
         Assert.Equal(3, primera.TotalTomos);
 
         var fuera = await cliente.GetFromJsonAsync<PaginaDeSeriesDto>(
-            "/api/series?pagina=99&tamano=1");
+            "/api/series?pagina=99&porPagina=1");
         Assert.NotNull(fuera);
         Assert.Equal(2, fuera.Pagina);
         Assert.Equal("Serie B", Assert.Single(fuera.Series).Titulo);

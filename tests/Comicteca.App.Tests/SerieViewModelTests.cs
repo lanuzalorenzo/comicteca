@@ -35,7 +35,7 @@ public sealed class SerieViewModelTests
         var pagina = new PaginaDeSeriesDto(
             series,
             1,
-            Listado.TamanoPagina,
+            Listado.PorPagina,
             series.Length,
             series.Length,
             series.Sum(serie => serie.Total),

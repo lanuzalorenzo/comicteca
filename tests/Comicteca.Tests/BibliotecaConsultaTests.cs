@@ -130,12 +130,12 @@ public sealed class ConsultaDeBibliotecaTests
     }
 
     [Fact]
-    public void Crear_acepta_codigo_ean_normalizado_y_normaliza_pagina_y_tamano()
+    public void Crear_acepta_codigo_ean_normalizado_y_normaliza_pagina_y_por_pagina()
     {
-        var consulta = ConsultaDeBiblioteca.Crear(pagina: 0, tamano: 500, codigo: " 9780306406157 ");
+        var consulta = ConsultaDeBiblioteca.Crear(pagina: 0, porPagina: 500, codigo: " 9780306406157 ");
 
         Assert.Equal(1, consulta.Pagina);
-        Assert.Equal(ConsultaDeBiblioteca.TamanoMaximo, consulta.Tamano);
+        Assert.Equal(ConsultaDeBiblioteca.PorPaginaMaximo, consulta.PorPagina);
         Assert.Equal("9780306406157", consulta.Codigo);
     }
 }

@@ -195,9 +195,9 @@
 
     private List<SerieDto> PaginaActual => [.. _coleccion.Series];
 
-    private int TotalPaginas => Listado.TotalPaginas(_coleccion.Total, _coleccion.TamanoPagina);
+    private int TotalPaginas => Listado.TotalPaginas(_coleccion.Total, _coleccion.PorPagina);
 
-    private string Mostrando => Listado.Mostrando(_coleccion.Total, Pagina, _coleccion.TamanoPagina);
+    private string Mostrando => Listado.Mostrando(_coleccion.Total, Pagina, _coleccion.PorPagina);
 
     private bool HaySeries => _coleccion.Total > 0;
 
