@@ -35,6 +35,16 @@ public sealed class AutenticacionTests(ApiFactory factory) : IClassFixture<ApiFa
     }
 
     [Fact]
+    public async Task Un_token_del_cliente_android_lee_la_coleccion()
+    {
+        var token = factory.Token(ApiFactory.CuentaPermitida, cliente: ApiFactory.ClienteAndroid);
+
+        var respuesta = await factory.ConTokenPersonalizado(token).GetAsync("/api/series");
+
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
+    }
+
+    [Fact]
     public async Task Un_token_de_otra_cuenta_devuelve_403()
     {
         var respuesta = await factory.ConToken(ApiFactory.OtraCuenta).GetAsync("/api/series");
@@ -152,9 +162,9 @@ public sealed class AutenticacionTests(ApiFactory factory) : IClassFixture<ApiFa
     }
 
     [Fact]
-    public void El_cliente_permitido_es_opcional()
+    public void La_lista_de_clientes_permitidos_es_opcional()
     {
-        // Sin ClientePermitido la API sigue cerrada por la cuenta: la
+        // Sin ClientesPermitidos la API sigue cerrada por la cuenta: la
         // comprobación de azp se añade cuando el registro ya la tiene.
         AutenticacionCon(new Dictionary<string, string?>
         {
@@ -162,6 +172,79 @@ public sealed class AutenticacionTests(ApiFactory factory) : IClassFixture<ApiFa
             ["Autenticacion:Audience"] = ApiFactory.Audience,
             ["Autenticacion:CuentaPermitida"] = ApiFactory.CuentaPermitida
         });
+    }
+
+    [Fact]
+    public void La_lista_de_clientes_permitidos_acepta_web_y_android()
+    {
+        AutenticacionCon(new Dictionary<string, string?>
+        {
+            ["Autenticacion:Authority"] = ApiFactory.Authority,
+            ["Autenticacion:Audience"] = ApiFactory.Audience,
+            ["Autenticacion:CuentaPermitida"] = ApiFactory.CuentaPermitida,
+            ["Autenticacion:ClientesPermitidos:0"] = ApiFactory.ClienteWeb,
+            ["Autenticacion:ClientesPermitidos:1"] = ApiFactory.ClienteAndroid
+        });
+    }
+
+    [Fact]
+    public void No_arranca_con_la_clave_antigua_de_cliente()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            AutenticacionCon(new Dictionary<string, string?>
+            {
+                ["Autenticacion:Authority"] = ApiFactory.Authority,
+                ["Autenticacion:Audience"] = ApiFactory.Audience,
+                ["Autenticacion:CuentaPermitida"] = ApiFactory.CuentaPermitida,
+                ["Autenticacion:ClientePermitido"] = ApiFactory.ClienteWeb
+            }));
+
+        Assert.Contains("ClientesPermitidos", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void No_arranca_si_la_lista_de_clientes_es_un_valor_escalar()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            AutenticacionCon(new Dictionary<string, string?>
+            {
+                ["Autenticacion:Authority"] = ApiFactory.Authority,
+                ["Autenticacion:Audience"] = ApiFactory.Audience,
+                ["Autenticacion:CuentaPermitida"] = ApiFactory.CuentaPermitida,
+                ["Autenticacion:ClientesPermitidos"] = ApiFactory.ClienteWeb
+            }));
+
+        Assert.Contains("lista", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void No_arranca_si_la_lista_de_clientes_esta_en_blanco()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            AutenticacionCon(new Dictionary<string, string?>
+            {
+                ["Autenticacion:Authority"] = ApiFactory.Authority,
+                ["Autenticacion:Audience"] = ApiFactory.Audience,
+                ["Autenticacion:CuentaPermitida"] = ApiFactory.CuentaPermitida,
+                ["Autenticacion:ClientesPermitidos:0"] = " "
+            }));
+
+        Assert.Contains("ClientesPermitidos", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void No_arranca_si_la_seccion_de_clientes_es_escalar_en_blanco()
+    {
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            AutenticacionCon(new Dictionary<string, string?>
+            {
+                ["Autenticacion:Authority"] = ApiFactory.Authority,
+                ["Autenticacion:Audience"] = ApiFactory.Audience,
+                ["Autenticacion:CuentaPermitida"] = ApiFactory.CuentaPermitida,
+                ["Autenticacion:ClientesPermitidos"] = " "
+            }));
+
+        Assert.Contains("ClientesPermitidos", error.Message, StringComparison.Ordinal);
     }
 
     private static void AutenticacionCon(IDictionary<string, string?> valores)

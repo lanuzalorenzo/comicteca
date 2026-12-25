@@ -93,13 +93,17 @@ llevar valores del directorio.
 | `Autenticacion__Authority` | `https://login.microsoftonline.com/<tenant-id>/v2.0` |
 | `Autenticacion__Audience` | client ID de Comicteca API (`<client-id-de-la-api>`) |
 | `Autenticacion__CuentaPermitida` | `oid` de la cuenta permitida |
-| `Autenticacion__ClientePermitido` | client ID de **Comicteca Web**, opcional pero recomendado: solo acepta tokens pedidos por esa aplicación |
+| `Autenticacion__ClientesPermitidos__0` | client ID de **Comicteca Web**, opcional pero recomendado |
+| `Autenticacion__ClientesPermitidos__1` | client ID de **Comicteca Android**, opcional pero recomendado |
 
-`ClientePermitido` compara la claim `azp` (authorized party) del token con el
-client ID de la web. Sin él, cualquier otra aplicación del mismo tenant a la que
-se le conceda el scope podría pedir un token válido para la API; la cuenta
-sigue limitada por `oid`, pero la superficie es mayor. Es opcional para no
-romper un despliegue anterior; con el registro de la web ya creado, se fija.
+`ClientesPermitidos` es una lista de client IDs comparada con la claim `azp`
+(authorized party) del token: cada cliente (Web y Android) pide su propio token
+y la API acepta los de cualquiera de los client IDs de la lista. Sin lista,
+cualquier otra aplicación del mismo tenant a la que se le conceda el scope
+podría pedir un token válido para la API; la cuenta sigue limitada por `oid`,
+pero la superficie es mayor. Es opcional para no romper un despliegue anterior;
+con los registros de web y Android ya creados, se fijan los dos. Si solo se fija
+uno, el otro cliente recibe 403.
 
 **Web** (`src/Comicteca.Web/wwwroot/appsettings.Development.json`, ignorado
 por Git; WebAssembly no lee variables de entorno):
@@ -160,7 +164,7 @@ alta y baja desde la web publicada con la cuenta permitida.
 | `invalid_scope` al entrar | El scope no está en *Expose an API* o falta el consentimiento |
 | La ventana de Entra no vuelve, `AADSTS50011` | URI de redirección distinta de `http://localhost:5077/authentication/login-callback` |
 | 403 con otra cuenta | `CuentaPermitida` mal copiada |
-| 403 con la cuenta permitida | `ClientePermitido` no coincide con el `azp` del token, o la web pide el token con otro registro |
+| 403 con la cuenta permitida | `ClientesPermitidos` no incluye el `azp` del token, o la app pide el token con otro registro |
 | La sesión no se renueva sola | La CSP no admite `https://login.microsoftonline.com` en `connect-src` o `frame-src`, o no deja el iframe propio: `frame-ancestors 'self'` y `X-Frame-Options: SAMEORIGIN` |
 
 ## 7. Lo que este documento no cubre
@@ -264,9 +268,10 @@ echo '<segundo-segmento>' | tr '_-' '/+' | base64 -d 2>/dev/null | jq '{aud, scp
 `aud` tiene que ser el **client ID** de la API, no su Application ID URI, y `scp` el
 scope `acceso`. Con la URI en `Audience`, la API responde 401 con
 `IDX10214: Audience validation failed` aunque el token sea válido y del scope
-correcto. `azp` tiene que ser el client ID de **Comicteca Web**: si la API lleva
-`Autenticacion__ClientePermitido`, un token pedido por otra aplicación del
-tenant se rechaza con 403. El token es una credencial: no se copia a un chat ni
+correcto. `azp` tiene que ser uno de los client IDs de
+`Autenticacion__ClientesPermitidos` —para la web, **Comicteca Web**; para
+Android, **Comicteca Android**—: si la API lleva la lista configurada, un token
+pedido por otra aplicación del tenant se rechaza con 403. El token es una credencial: no se copia a un chat ni
 a una web de terceros.
 
 Las salidas de estos comandos llevan `appId`, URI de redirección y `oid`: son

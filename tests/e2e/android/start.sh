@@ -20,6 +20,7 @@ idp_port="${COMICTECA_ANDROID_IDP_PORT:-5195}"
 autoridad="$(COMICTECA_IDP_PORT="$idp_port" node -e "const e=require('$e2e/emisor.json'); const u=new URL(e.authority); u.port=process.env.COMICTECA_IDP_PORT; console.log(u.toString().replace(/\/$/, ''));")"
 audiencia="$(valor audience)"
 cuenta="$(valor cuenta)"
+cliente_web="$(valor clientId)"
 cliente_android="$(valor clientIdAndroid)"
 
 ca="$logs/ca-android-e2e.pem"
@@ -71,7 +72,8 @@ export Datos__RutaCsv="$e2e/coleccion-e2e.csv"
 export Autenticacion__Authority="$autoridad"
 export Autenticacion__Audience="$audiencia"
 export Autenticacion__CuentaPermitida="$cuenta"
-export Autenticacion__ClientePermitido="$cliente_android"
+export Autenticacion__ClientesPermitidos__0="$cliente_web"
+export Autenticacion__ClientesPermitidos__1="$cliente_android"
 
 cd "$raiz"
 

@@ -23,6 +23,7 @@ idp_port="${COMICTECA_IDP_PORT:-5095}"
 autoridad="$(IDP_PORT="$idp_port" node -e "const e=require('$dir/emisor.json'); const u=new URL(e.authority); u.port=process.env.IDP_PORT; console.log(u.toString().replace(/\/$/, ''));")"
 audiencia="$(valor audience)"
 cuenta="$(valor cuenta)"
+cliente_web="$(valor clientId)"
 
 certificado="$logs/emisor-e2e.pem"
 clave="$logs/emisor-e2e.key"
@@ -45,6 +46,7 @@ export Cors__AllowedOrigins__0="http://localhost:$web_port"
 export Autenticacion__Authority="$autoridad"
 export Autenticacion__Audience="$audiencia"
 export Autenticacion__CuentaPermitida="$cuenta"
+export Autenticacion__ClientesPermitidos__0="$cliente_web"
 
 cd "$raiz"
 
