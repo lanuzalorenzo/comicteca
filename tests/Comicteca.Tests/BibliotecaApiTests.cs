@@ -158,7 +158,7 @@ public sealed class BibliotecaApiTests(ApiFactory factory) : IClassFixture<ApiFa
     }
 
     [Fact]
-    public async Task Paginacion_y_tamano_se_normalizan_y_ajustan_como_el_listado()
+    public async Task Paginacion_y_por_pagina_se_normalizan_y_ajustan_como_el_listado()
     {
         var cliente = factory.Cliente();
         var coleccion = $"Colección Paginación {Guid.NewGuid():N}";
@@ -178,28 +178,28 @@ public sealed class BibliotecaApiTests(ApiFactory factory) : IClassFixture<ApiFa
         }
 
         var normalizada = await cliente.GetFromJsonAsync<PaginaDeFichasBibliotecaDto>(
-            $"/api/biblioteca/fichas?coleccion={Uri.EscapeDataString(coleccion)}&pagina=0&tamano=999");
+            $"/api/biblioteca/fichas?coleccion={Uri.EscapeDataString(coleccion)}&pagina=0&porPagina=999");
         Assert.NotNull(normalizada);
         Assert.Equal(1, normalizada.Pagina);
-        Assert.Equal(100, normalizada.TamanoPagina);
+        Assert.Equal(100, normalizada.PorPagina);
         Assert.Equal(3, normalizada.Total);
         Assert.Equal(3, normalizada.Fichas.Count);
 
-        var tamanoPorDefecto = await cliente.GetFromJsonAsync<PaginaDeFichasBibliotecaDto>(
-            $"/api/biblioteca/fichas?coleccion={Uri.EscapeDataString(coleccion)}&tamano=0");
-        Assert.NotNull(tamanoPorDefecto);
-        Assert.Equal(24, tamanoPorDefecto.TamanoPagina);
+        var porPaginaPorDefecto = await cliente.GetFromJsonAsync<PaginaDeFichasBibliotecaDto>(
+            $"/api/biblioteca/fichas?coleccion={Uri.EscapeDataString(coleccion)}&porPagina=0");
+        Assert.NotNull(porPaginaPorDefecto);
+        Assert.Equal(24, porPaginaPorDefecto.PorPagina);
 
         var primera = await cliente.GetFromJsonAsync<PaginaDeFichasBibliotecaDto>(
-            $"/api/biblioteca/fichas?coleccion={Uri.EscapeDataString(coleccion)}&pagina=1&tamano=2");
+            $"/api/biblioteca/fichas?coleccion={Uri.EscapeDataString(coleccion)}&pagina=1&porPagina=2");
         Assert.NotNull(primera);
         Assert.Equal(1, primera.Pagina);
-        Assert.Equal(2, primera.TamanoPagina);
+        Assert.Equal(2, primera.PorPagina);
         Assert.Equal(3, primera.Total);
         Assert.Equal([fichas[0].Id, fichas[1].Id], primera.Fichas.Select(ficha => ficha.Id));
 
         var fueraDeRango = await cliente.GetFromJsonAsync<PaginaDeFichasBibliotecaDto>(
-            $"/api/biblioteca/fichas?coleccion={Uri.EscapeDataString(coleccion)}&pagina=99&tamano=2");
+            $"/api/biblioteca/fichas?coleccion={Uri.EscapeDataString(coleccion)}&pagina=99&porPagina=2");
         Assert.NotNull(fueraDeRango);
         Assert.Equal(2, fueraDeRango.Pagina);
         Assert.Equal(fichas[2].Id, Assert.Single(fueraDeRango.Fichas).Id);

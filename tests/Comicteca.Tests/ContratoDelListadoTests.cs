@@ -42,7 +42,7 @@ public sealed class ContratoDelListadoTests
 
         Assert.NotNull(cliente);
         Assert.Equal(1, cliente.Pagina);
-        Assert.Equal(24, cliente.TamanoPagina);
+        Assert.Equal(24, cliente.PorPagina);
         Assert.Equal(1, cliente.Total);
         Assert.Equal(1, cliente.TotalSeries);
         Assert.Equal(1, cliente.TotalTomos);

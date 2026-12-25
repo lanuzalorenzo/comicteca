@@ -34,7 +34,7 @@ public sealed class ServidorFalso(
         var pagina = new PaginaDeSeriesDto(
             lista.ToArray(),
             1,
-            Listado.TamanoPagina,
+            Listado.PorPagina,
             lista.Count,
             lista.Count,
             lista.Sum(serie => serie.Total),

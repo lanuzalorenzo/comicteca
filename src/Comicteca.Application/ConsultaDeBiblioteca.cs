@@ -5,12 +5,12 @@ namespace Comicteca.Application;
 /// <summary>Filtro y página que se piden a la búsqueda de fichas de la Biblioteca.</summary>
 public sealed record ConsultaDeBiblioteca
 {
-    public const int TamanoPorDefecto = 24;
-    public const int TamanoMaximo = 100;
+    public const int PorPaginaPorDefecto = 24;
+    public const int PorPaginaMaximo = 100;
 
     private ConsultaDeBiblioteca(
         int pagina,
-        int tamano,
+        int porPagina,
         string? codigo,
         string? titulo,
         string? coleccion,
@@ -18,7 +18,7 @@ public sealed record ConsultaDeBiblioteca
         int? numero)
     {
         Pagina = pagina;
-        Tamano = tamano;
+        PorPagina = porPagina;
         Codigo = codigo;
         Titulo = titulo;
         Coleccion = coleccion;
@@ -28,7 +28,7 @@ public sealed record ConsultaDeBiblioteca
 
     public int Pagina { get; }
 
-    public int Tamano { get; }
+    public int PorPagina { get; }
 
     /// <summary>EAN-13 ya normalizado, o <c>null</c> si no se filtra por código.</summary>
     public string? Codigo { get; }
@@ -48,7 +48,7 @@ public sealed record ConsultaDeBiblioteca
     /// </summary>
     public static ConsultaDeBiblioteca Crear(
         int? pagina = null,
-        int? tamano = null,
+        int? porPagina = null,
         string? codigo = null,
         string? titulo = null,
         string? coleccion = null,
@@ -68,7 +68,7 @@ public sealed record ConsultaDeBiblioteca
 
         return new(
             pagina is null or < 1 ? 1 : pagina.Value,
-            tamano is null or < 1 ? TamanoPorDefecto : Math.Min(tamano.Value, TamanoMaximo),
+            porPagina is null or < 1 ? PorPaginaPorDefecto : Math.Min(porPagina.Value, PorPaginaMaximo),
             codigoLimpio,
             Limpiar(titulo),
             Limpiar(coleccion),

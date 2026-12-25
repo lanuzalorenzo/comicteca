@@ -30,7 +30,7 @@ public sealed class ClienteApiTests
             {
               "series": [{ "id": "{{id}}", "titulo": "Serie", "editorial": "Editorial", "numeros": [1], "tomos": [] }],
               "pagina": 1,
-              "tamanoPagina": 24,
+              "porPagina": 24,
               "total": 1,
               "totalSeries": 1,
               "totalTomos": 0,
@@ -47,7 +47,7 @@ public sealed class ClienteApiTests
         Assert.Equal("GET", peticion.Metodo);
         Assert.Equal("/api/series", peticion.Ruta);
         Assert.Contains("pagina=1", peticion.Consulta, StringComparison.Ordinal);
-        Assert.Contains("tamano=24", peticion.Consulta, StringComparison.Ordinal);
+        Assert.Contains("porPagina=24", peticion.Consulta, StringComparison.Ordinal);
     }
 
     [Fact]

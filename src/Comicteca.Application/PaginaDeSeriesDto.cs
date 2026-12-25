@@ -4,7 +4,7 @@ namespace Comicteca.Application;
 public sealed record PaginaDeSeriesDto(
     IReadOnlyList<SerieDto> Series,
     int Pagina,
-    int TamanoPagina,
+    int PorPagina,
     int Total,
     int TotalSeries,
     int TotalTomos,

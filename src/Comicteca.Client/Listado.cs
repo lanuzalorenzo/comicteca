@@ -6,8 +6,8 @@ namespace Comicteca.Client;
 /// </summary>
 public static class Listado
 {
-    public const int TamanoPagina = 24;
-    public const int TamanoMaximo = 100;
+    public const int PorPagina = 24;
+    public const int PorPaginaMaximo = 100;
     public const string TodasLasEditoriales = "Todas las editoriales";
 
     public static List<string> Editoriales(IEnumerable<string> editoriales) =>
@@ -30,23 +30,23 @@ public static class Listado
             ? string.Empty
             : editorial.Trim();
 
-    public static int TotalPaginas(int total, int tamanoPagina = TamanoPagina)
+    public static int TotalPaginas(int total, int porPagina = PorPagina)
     {
-        var tamano = tamanoPagina > 0 ? tamanoPagina : TamanoPagina;
-        return Math.Max(1, (int)Math.Ceiling(Math.Max(0, total) / (double)tamano));
+        var cantidad = porPagina > 0 ? porPagina : PorPagina;
+        return Math.Max(1, (int)Math.Ceiling(Math.Max(0, total) / (double)cantidad));
     }
 
-    public static string Mostrando(int total, int pagina, int tamanoPagina = TamanoPagina)
+    public static string Mostrando(int total, int pagina, int porPagina = PorPagina)
     {
         if (total <= 0)
         {
             return "0 series";
         }
 
-        var tamano = tamanoPagina > 0 ? tamanoPagina : TamanoPagina;
-        var paginaActual = Math.Clamp(pagina, 1, TotalPaginas(total, tamano));
-        var desde = ((paginaActual - 1) * tamano) + 1;
-        var hasta = Math.Min(paginaActual * tamano, total);
+        var cantidad = porPagina > 0 ? porPagina : PorPagina;
+        var paginaActual = Math.Clamp(pagina, 1, TotalPaginas(total, cantidad));
+        var desde = ((paginaActual - 1) * cantidad) + 1;
+        var hasta = Math.Min(paginaActual * cantidad, total);
         return $"{desde}–{hasta} de {total}";
     }
 }

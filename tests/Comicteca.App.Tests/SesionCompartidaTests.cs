@@ -25,7 +25,7 @@ public sealed class SesionCompartidaTests
         var pagina = new PaginaDeSeriesDto(
             [.. series],
             1,
-            Listado.TamanoPagina,
+            Listado.PorPagina,
             series.Count,
             series.Count,
             series.Sum(serie => serie.Total),

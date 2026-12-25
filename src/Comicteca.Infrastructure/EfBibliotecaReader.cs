@@ -53,7 +53,7 @@ public sealed class EfBibliotecaReader(ComictecaDbContext db) : IBibliotecaReade
         }
 
         var total = await fichas.CountAsync(cancellationToken);
-        var totalPaginas = Math.Max(1, (int)Math.Ceiling(total / (double)consulta.Tamano));
+        var totalPaginas = Math.Max(1, (int)Math.Ceiling(total / (double)consulta.PorPagina));
         var pagina = Math.Clamp(consulta.Pagina, 1, totalPaginas);
 
         var entidades = await fichas
@@ -62,15 +62,15 @@ public sealed class EfBibliotecaReader(ComictecaDbContext db) : IBibliotecaReade
             .ThenBy(fila => fila.Ficha.Numero)
             .ThenBy(fila => fila.Ficha.Edicion)
             .ThenBy(fila => fila.Ficha.Id)
-            .Skip((pagina - 1) * consulta.Tamano)
-            .Take(consulta.Tamano)
+            .Skip((pagina - 1) * consulta.PorPagina)
+            .Take(consulta.PorPagina)
             .ToListAsync(cancellationToken);
 
         var dtos = entidades
             .Select(fila => ADto(fila.Ficha, fila.Obra, fila.Coleccion))
             .ToList();
 
-        return new PaginaDeFichasBibliotecaDto(dtos, pagina, consulta.Tamano, total);
+        return new PaginaDeFichasBibliotecaDto(dtos, pagina, consulta.PorPagina, total);
     }
 
     public Task<bool> ExistePorCodigoAsync(string codigo, CancellationToken cancellationToken = default)
