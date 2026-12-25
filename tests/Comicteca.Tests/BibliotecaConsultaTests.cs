@@ -16,7 +16,12 @@ public sealed class BibliotecaDtoTests
     [Fact]
     public void Los_dtos_de_lectura_no_tienen_setters_mutables_ni_tipos_del_dominio()
     {
-        foreach (var tipo in new[] { typeof(FichaBibliotecaDto), typeof(PaginaDeFichasBibliotecaDto) })
+        foreach (var tipo in new[]
+        {
+            typeof(FichaBibliotecaDto),
+            typeof(PaginaDeFichasBibliotecaDto),
+            typeof(ResultadoBusquedaBiblioteca),
+        })
         {
             Assert.True(tipo.IsSealed);
             foreach (var propiedad in tipo.GetProperties(BindingFlags.Public | BindingFlags.Instance))
@@ -67,7 +72,6 @@ public sealed class BibliotecaDtoTests
             Assert.True(typeof(Task).IsAssignableFrom(metodo.ReturnType));
             Assert.True(
                 metodo.Name.StartsWith("Buscar", StringComparison.Ordinal) ||
-                metodo.Name.StartsWith("Existe", StringComparison.Ordinal) ||
                 metodo.Name.StartsWith("Obtener", StringComparison.Ordinal));
         });
     }
@@ -173,13 +177,16 @@ public sealed class EfBibliotecaReaderTests : IDisposable
 
         var lector = new EfBibliotecaReader(db);
         var pagina = await lector.BuscarAsync(ConsultaDeBiblioteca.Crear(codigo: "9780306406157"));
-        var existe = await lector.ExistePorCodigoAsync("9780306406157");
-        var noExiste = await lector.ExistePorCodigoAsync("9783161484100");
+        var existe = await lector.BuscarConExistenciaAsync(
+            ConsultaDeBiblioteca.Crear(codigo: "9780306406157", titulo: "No coincide"));
+        var noExiste = await lector.BuscarConExistenciaAsync(ConsultaDeBiblioteca.Crear(codigo: "9783161484100"));
         var encontrada = await lector.ObtenerAsync(ficha.Id);
 
         Assert.Equal(ficha.Id, Assert.Single(pagina.Fichas).Id);
-        Assert.True(existe);
-        Assert.False(noExiste);
+        Assert.Empty(existe.Pagina.Fichas);
+        Assert.True(existe.ExisteCodigo);
+        Assert.Empty(noExiste.Pagina.Fichas);
+        Assert.False(noExiste.ExisteCodigo);
         Assert.NotNull(encontrada);
         Assert.Empty(db.ChangeTracker.Entries());
     }
