@@ -20,5 +20,5 @@ Aquí guardo las decisiones que van a durar: qué elegí, qué otras opciones te
 | [Consultas sin seguimiento y escrituras con seguimiento](0014-consultas-sin-seguimiento.md) | Aceptada (implementada y verificada en local el 2026-12-12) |
 | [Identificar tomos por EAN/ISBN y dar de alta desde la Biblioteca](0015-isbn-ean-alta-asistida.md) | Aceptada |
 | [Capas y DDD pragmático para la colección](0016-capas-y-ddd.md) | Aceptada |
-| [Listado paginado y filtrado en la API](0017-listado-paginado-en-la-api.md) | Aceptada (implementada, verificada en local y medida en Azure el 21 de diciembre de 2026) |
+| [Listado paginado y filtrado en la API](0017-listado-paginado-en-la-api.md) | Aceptada (implementada, verificada en local y medida en Azure el 21 de diciembre de 2026; corrección de la regresión en caliente validada en local el 25 de diciembre de 2026, pendiente de desplegar y medir en Azure) |
 | [La Biblioteca de cómics es la fuente de verdad de la colección](0018-biblioteca-fuente-de-verdad.md) | Aceptada |

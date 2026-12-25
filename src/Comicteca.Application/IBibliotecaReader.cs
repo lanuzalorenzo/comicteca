@@ -7,8 +7,13 @@ public interface IBibliotecaReader
         ConsultaDeBiblioteca consulta,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Indica si existe alguna ficha con ese EAN-13 normalizado.</summary>
-    Task<bool> ExistePorCodigoAsync(string codigo, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Busca una página y, si se pidió por código sin resultados, comprueba si el código
+    /// existe en la Biblioteca; ambas lecturas comparten conexión.
+    /// </summary>
+    Task<ResultadoBusquedaBiblioteca> BuscarConExistenciaAsync(
+        ConsultaDeBiblioteca consulta,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Una ficha de Biblioteca, o <c>null</c> si el identificador no existe.</summary>
     Task<FichaBibliotecaDto?> ObtenerAsync(Guid id, CancellationToken cancellationToken = default);

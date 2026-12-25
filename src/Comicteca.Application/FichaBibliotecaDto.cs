@@ -22,3 +22,8 @@ public sealed record PaginaDeFichasBibliotecaDto(
     int Pagina,
     int PorPagina,
     int Total);
+
+/// <summary>Resultado de buscar fichas y comprobar si el código pedido existe.</summary>
+public sealed record ResultadoBusquedaBiblioteca(
+    PaginaDeFichasBibliotecaDto Pagina,
+    bool ExisteCodigo);

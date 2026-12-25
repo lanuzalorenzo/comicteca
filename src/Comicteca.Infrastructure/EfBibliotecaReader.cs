@@ -7,14 +7,42 @@ namespace Comicteca.Infrastructure;
 /// <summary>Lectura sin seguimiento de las fichas de la Biblioteca, sin red ni servicios externos.</summary>
 public sealed class EfBibliotecaReader(ComictecaDbContext db) : IBibliotecaReader
 {
-    public async Task<PaginaDeFichasBibliotecaDto> BuscarAsync(
+    public Task<PaginaDeFichasBibliotecaDto> BuscarAsync(
         ConsultaDeBiblioteca consulta,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default) =>
+        db.EjecutarAsync(
+            () => BuscarPaginaAsync(consulta, cancellationToken),
+            cancellationToken);
+
+    public Task<ResultadoBusquedaBiblioteca> BuscarConExistenciaAsync(
+        ConsultaDeBiblioteca consulta,
+        CancellationToken cancellationToken = default) =>
+        db.EjecutarAsync(
+            async () =>
+            {
+                var pagina = await BuscarPaginaAsync(consulta, cancellationToken);
+                var existe = false;
+                if (consulta.Codigo is not null && pagina.Total == 0)
+                {
+                    var ean = new CodigoEan(consulta.Codigo);
+                    existe = await db.FichasBiblioteca
+                        .AsNoTracking()
+                        .AnyAsync(ficha => ficha.CodigoEan == ean, cancellationToken);
+                }
+
+                return new ResultadoBusquedaBiblioteca(pagina, existe);
+            },
+            cancellationToken);
+
+    private async Task<PaginaDeFichasBibliotecaDto> BuscarPaginaAsync(
+        ConsultaDeBiblioteca consulta,
+        CancellationToken cancellationToken)
     {
         var fichas =
             from ficha in db.FichasBiblioteca.AsNoTracking()
             join obra in db.ObrasBiblioteca.AsNoTracking() on ficha.ObraId equals obra.Id
-            join coleccion in db.ColeccionesBiblioteca.AsNoTracking() on obra.ColeccionId equals coleccion.Id
+            join coleccion in db.ColeccionesBiblioteca.AsNoTracking()
+                on obra.ColeccionId equals coleccion.Id
             select new { Ficha = ficha, Obra = obra, Coleccion = coleccion };
 
         if (consulta.Codigo is not null)
@@ -71,12 +99,6 @@ public sealed class EfBibliotecaReader(ComictecaDbContext db) : IBibliotecaReade
             .ToList();
 
         return new PaginaDeFichasBibliotecaDto(dtos, pagina, consulta.PorPagina, total);
-    }
-
-    public Task<bool> ExistePorCodigoAsync(string codigo, CancellationToken cancellationToken = default)
-    {
-        var ean = new CodigoEan(codigo);
-        return db.FichasBiblioteca.AsNoTracking().AnyAsync(ficha => ficha.CodigoEan == ean, cancellationToken);
     }
 
     public async Task<FichaBibliotecaDto?> ObtenerAsync(Guid id, CancellationToken cancellationToken = default)

@@ -166,15 +166,15 @@ app.MapGet("/api/biblioteca/fichas", async Task<Results<Ok<PaginaDeFichasBibliot
         return TypedResults.ValidationProblem(errores);
     }
 
-    var resultado = await lector.BuscarAsync(consulta, cancellationToken);
+    var resultado = await lector.BuscarConExistenciaAsync(consulta, cancellationToken);
     if (consulta.Codigo is not null &&
-        resultado.Total == 0 &&
-        !await lector.ExistePorCodigoAsync(consulta.Codigo, cancellationToken))
+        resultado.Pagina.Total == 0 &&
+        !resultado.ExisteCodigo)
     {
         return TypedResults.NotFound();
     }
 
-    return TypedResults.Ok(resultado);
+    return TypedResults.Ok(resultado.Pagina);
 }).ProducesValidationProblem();
 
 app.MapGet("/api/biblioteca/fichas/{id:guid}", async Task<Results<Ok<FichaBibliotecaDto>, NotFound>> (
