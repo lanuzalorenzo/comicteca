@@ -21,7 +21,8 @@ public class ApiFactory : WebApplicationFactory<Program>
     public const string Audience = "api://comicteca";
     public const string CuentaPermitida = "11111111-1111-1111-1111-111111111111";
     public const string OtraCuenta = "22222222-2222-2222-2222-222222222222";
-    public const string ClientePermitido = "33333333-3333-3333-3333-333333333333";
+    public const string ClienteWeb = "33333333-3333-3333-3333-333333333333";
+    public const string ClienteAndroid = "55555555-5555-5555-5555-555555555555";
     public const string OtroCliente = "44444444-4444-4444-4444-444444444444";
 
     private readonly string _baseDatos = Path.Combine(Path.GetTempPath(), $"comicteca-{Guid.NewGuid():N}.db");
@@ -36,7 +37,8 @@ public class ApiFactory : WebApplicationFactory<Program>
         builder.UseSetting("Autenticacion:Authority", Authority);
         builder.UseSetting("Autenticacion:Audience", Audience);
         builder.UseSetting("Autenticacion:CuentaPermitida", CuentaPermitida);
-        builder.UseSetting("Autenticacion:ClientePermitido", ClientePermitido);
+        builder.UseSetting("Autenticacion:ClientesPermitidos:0", ClienteWeb);
+        builder.UseSetting("Autenticacion:ClientesPermitidos:1", ClienteAndroid);
         // Las migraciones ya no pasan por el contexto del servicio: van por su
         // propia cadena, así que el arnés fija la cadena y no sustituye el
         // registro de EF. Así el camino de las pruebas es el de producción.
@@ -166,7 +168,7 @@ public class ApiFactory : WebApplicationFactory<Program>
         string cuenta,
         string? emisor = null,
         string? audiencia = null,
-        string? cliente = ClientePermitido,
+        string? cliente = ClienteWeb,
         DateTime? desde = null,
         DateTime? caduca = null,
         RSA? firmante = null)

@@ -19,7 +19,7 @@ Entrada ligada a [`docs/capacidades.md`](../docs/capacidades.md), al [modelo de 
 
 ## Qué queda pendiente
 
-- Fijar `Autenticacion__ClientePermitido` en el despliegue y comprobar el 403 con un token de otro cliente contra el tenant real. Mientras no se fije, el control está en el código y probado en local, no en la instancia.
+- Fijar `Autenticacion__ClientesPermitidos__0` y `Autenticacion__ClientesPermitidos__1` en el despliegue (sustituyen a `Autenticacion__ClientePermitido` desde el 25 de diciembre de 2026) y comprobar el 403 con un token de otro cliente contra el tenant real. Mientras no se fije, el control está en el código y probado en local, no en la instancia.
 - Renovar la revisión de Container Apps con la imagen firmada: el procedimiento está en [`infra/README.md`](../infra/README.md) y su estado es **Runbook preparado**. Cambiar un recurso de Azure exige autorización explícita.
 - El login con la cuenta real en Android y la prueba en un móvil físico siguen sin hacer: el cliente está en **Parcial**.
 - El paginado de servidor no está en ninguno de los dos clientes; la colección actual cabe en una lectura y el cambio de contrato se decide antes de implementarlo.

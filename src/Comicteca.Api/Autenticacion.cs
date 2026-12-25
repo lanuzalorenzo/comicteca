@@ -29,7 +29,40 @@ public static class Autenticacion
         var authority = configuracion["Autenticacion:Authority"];
         var audience = configuracion["Autenticacion:Audience"];
         var cuenta = configuracion["Autenticacion:CuentaPermitida"];
-        var cliente = configuracion["Autenticacion:ClientePermitido"];
+        var clientesAntiguos = configuracion["Autenticacion:ClientePermitido"];
+        var seccionClientes = configuracion.GetSection("Autenticacion:ClientesPermitidos");
+        string[] clientes;
+
+        if (!string.IsNullOrWhiteSpace(clientesAntiguos))
+        {
+            throw new InvalidOperationException(
+                "Autenticacion:ClientePermitido ya no se usa. Configure " +
+                "Autenticacion:ClientesPermitidos:0 y :1 con los client IDs permitidos.");
+        }
+
+        if (seccionClientes.Exists())
+        {
+            var opciones = seccionClientes.GetChildren().ToArray();
+            if (opciones.Length == 0)
+            {
+                throw new InvalidOperationException(
+                    "Autenticacion:ClientesPermitidos debe declararse como lista " +
+                    "(ClientesPermitidos:0, ClientesPermitidos:1, ...), no como un valor único.");
+            }
+
+            if (opciones.Any(opcion => string.IsNullOrWhiteSpace(opcion.Value)))
+            {
+                throw new InvalidOperationException(
+                    "Autenticacion:ClientesPermitidos está presente pero vacía o tiene " +
+                    "entradas en blanco. Si se configura, debe contener al menos un client ID.");
+            }
+
+            clientes = opciones.Select(opcion => opcion.Value!.Trim()).ToArray();
+        }
+        else
+        {
+            clientes = [];
+        }
 
         if (string.IsNullOrWhiteSpace(authority)
             || string.IsNullOrWhiteSpace(audience)
@@ -56,13 +89,15 @@ public static class Autenticacion
             .RequireAuthenticatedUser()
             .RequireClaim(ClaimCuenta, cuenta);
 
-        // Opcional: si se fija el cliente, un token emitido a otra aplicación
-        // del mismo tenant no sirve aunque lleve el oid permitido. Sin el
-        // valor la puerta sigue cerrada por la cuenta; se deja opcional para
-        // no romper un despliegue que aún no lo tenga configurado.
-        if (!string.IsNullOrWhiteSpace(cliente))
+        // Opcional: si la lista tiene clientes, un token emitido a otra
+        // aplicación del mismo tenant no sirve aunque lleve el oid permitido.
+        // Cada cliente (Web, Android) pide su propio token con su azp. Si la
+        // lista no está configurada, la puerta sigue cerrada por la cuenta;
+        // si está presente pero mal formada, el arranque falla en vez de
+        // omitir la comprobación de azp.
+        if (clientes.Length > 0)
         {
-            politica.RequireClaim(ClaimCliente, cliente);
+            politica.RequireClaim(ClaimCliente, clientes);
         }
 
         servicios.AddAuthorizationBuilder().SetFallbackPolicy(politica.Build());
