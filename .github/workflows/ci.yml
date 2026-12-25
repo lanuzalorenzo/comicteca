@@ -114,6 +114,11 @@ jobs:
           python3 scripts/preparar-swa.py --publicado "$RUNNER_TEMP/publicada-con" --api-origin https://api.example.test
           ./scripts/comprobar-web-publicada.sh "$RUNNER_TEMP/publicada-con" --exigir-sesion
 
+      - name: Comprobar los scripts de rendimiento y humo
+        run: |
+          python3 scripts/medir-rendimiento.py --autoprueba
+          ./scripts/humo-api-publicada.sh --autoprueba
+
   links:
     name: Enlaces de la documentación
     runs-on: ubuntu-latest

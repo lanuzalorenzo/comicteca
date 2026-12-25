@@ -39,9 +39,9 @@ Las lecturas de una sola consulta se quedaron como estaban. No se tocó `Pooling
 
 ## Evidencia local
 
-- `tests/Comicteca.Tests/LecturaEnUnaConexionTests.cs`: tres pruebas con SQLite y `Pooling=False`. Un `DbConnectionInterceptor` cuenta aperturas y cierres y comprueba que el listado, el detalle, la búsqueda por código y la búsqueda de la Biblioteca —incluidos el código inexistente y el código existente con un filtro que deja la página vacía— abren y cierran una sola conexión; además, que la conexión se cierra si la lectura falla o se cancela.
+- `tests/Comicteca.Tests/LecturaEnUnaConexionTests.cs`: cuatro pruebas con SQLite y `Pooling=False`. Comparten con `TransaccionesEnUnaConexionTests.cs` los contadores de `PresupuestoDeConexiones.cs`; comprueban que el listado, el detalle, la búsqueda por código y la búsqueda de la Biblioteca —incluidos el código inexistente y el código existente con un filtro que deja la página vacía— abren y cierran una sola conexión con varias consultas, que las lecturas de una consulta abren y cierran una e informan de un solo comando, y que la conexión se cierra si la lectura falla o se cancela. `TransaccionesEnUnaConexionTests.cs` añade cuatro pruebas de importación, alta, edición, baja, conciliación y alta de tomo desde ficha con una conexión y una transacción explícita que confirman o revierten, y deja fuera los cuatro métodos de `EfSerieWriter` sin transacción explícita.
 - `dotnet build Comicteca.slnx -c Release -warnaserror`: sin avisos ni errores.
-- `dotnet test Comicteca.slnx -c Release --no-build`: **390 pruebas .NET correctas** en el árbol de trabajo del 25 de diciembre (323 de la API y el dominio, 67 del contrato compartido).
+- `dotnet test Comicteca.slnx -c Release --no-build`: **407 pruebas .NET correctas** en el árbol de trabajo del 25 de diciembre (338 de la API y el dominio, 69 del contrato compartido).
 - `dotnet format Comicteca.slnx --verify-no-changes --no-restore`: sin cambios.
 - `gitleaks detect --source . --redact --verbose --exit-code 2`: sin hallazgos en 142 commits.
 
