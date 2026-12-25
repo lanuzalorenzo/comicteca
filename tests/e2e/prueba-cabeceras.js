@@ -40,7 +40,7 @@ function cabecera(respuesta, nombre) {
   return clave ? cabeceras[clave] : '';
 }
 
-function comprobarCabecerasComunes(respuesta, donde, marcoEsperado = 'DENY') {
+function comprobarCabecerasComunes(respuesta, donde, marcoEsperado = 'DENY', camaraEsperada = 'camera=()') {
   check(cabecera(respuesta, 'x-content-type-options') === 'nosniff',
     `${donde}: X-Content-Type-Options nosniff`);
   check(cabecera(respuesta, 'x-frame-options') === marcoEsperado,
@@ -48,8 +48,12 @@ function comprobarCabecerasComunes(respuesta, donde, marcoEsperado = 'DENY') {
   check(cabecera(respuesta, 'referrer-policy') === 'no-referrer',
     `${donde}: Referrer-Policy no-referrer`);
   const permisos = cabecera(respuesta, 'permissions-policy');
-  check(permisos.includes('camera=()') && permisos.includes('geolocation=()'),
-    `${donde}: Permissions-Policy limita cámara y geolocalización`);
+  check(permisos.includes(camaraEsperada) && permisos.includes('geolocation=()'),
+    `${donde}: Permissions-Policy ${camaraEsperada === 'camera=(self)' ? 'permite la cámara al propio origen' : 'limita la cámara'} y bloquea la geolocalización`);
+  if (camaraEsperada === 'camera=(self)') {
+    check(!permisos.includes('camera=()'),
+      `${donde}: Permissions-Policy no bloquea la cámara del propio origen`);
+  }
 }
 
 // HSTS solo se exige en el perfil HTTPS: en local el ensayo se sirve por HTTP y
@@ -115,7 +119,7 @@ async function esperarServidor(url, intentos = 60) {
 
     const html = await fetch(WEB);
     check(html.ok, `la web responde ${html.status}`);
-    comprobarCabecerasComunes(html, 'web (HTML)', 'SAMEORIGIN');
+    comprobarCabecerasComunes(html, 'web (HTML)', 'SAMEORIGIN', 'camera=(self)');
     if (TLS) comprobarHsts(html, 'web (HTML)');
     comprobarCsp('web (HTML)', html);
 
@@ -132,7 +136,7 @@ async function esperarServidor(url, intentos = 60) {
     check(recurso.length > 0, 'el HTML referencia un recurso de /_framework/');
     const framework = await fetch(`${WEB}/${recurso}`);
     check(framework.ok, `la web sirve ${recurso}`);
-    comprobarCabecerasComunes(framework, 'web (/_framework/)', 'SAMEORIGIN');
+    comprobarCabecerasComunes(framework, 'web (/_framework/)', 'SAMEORIGIN', 'camera=(self)');
     if (TLS) comprobarHsts(framework, 'web (/_framework/)');
     comprobarCsp('web (/_framework/)', framework);
 

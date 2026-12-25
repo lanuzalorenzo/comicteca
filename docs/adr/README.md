@@ -18,7 +18,8 @@ Aquí guardo las decisiones que van a durar: qué elegí, qué otras opciones te
 | [Publicar las imágenes con SBOM y firma](0012-publicacion-de-imagenes.md) | Aceptada (validada con el run 45436507329 del 24 de noviembre de 2026; desplegada el 2026-11-28) |
 | [Cliente Android con MAUI, contrato compartido y distribución privada](0013-cliente-android.md) | Aceptada (implementada; CI de Android en verde; APK instalado en el emulador el 2026-11-28; cliente en Parcial) |
 | [Consultas sin seguimiento y escrituras con seguimiento](0014-consultas-sin-seguimiento.md) | Aceptada (implementada y verificada en local el 2026-12-12) |
-| [Identificar tomos por EAN/ISBN y dar de alta desde la Biblioteca](0015-isbn-ean-alta-asistida.md) | Aceptada |
+| [Identificar tomos por EAN/ISBN y dar de alta desde la Biblioteca](0015-isbn-ean-alta-asistida.md) | Aceptada (sustituida en el alta libre por el ADR 0018; etapas 2 y 3 en el ADR 0019) |
 | [Capas y DDD pragmático para la colección](0016-capas-y-ddd.md) | Aceptada |
 | [Listado paginado y filtrado en la API](0017-listado-paginado-en-la-api.md) | Aceptada (implementada, verificada en local y medida en Azure el 21 de diciembre de 2026; corrección de la regresión en caliente validada en local el 25 de diciembre de 2026, pendiente de desplegar y medir en Azure) |
 | [La Biblioteca de cómics es la fuente de verdad de la colección](0018-biblioteca-fuente-de-verdad.md) | Aceptada |
+| [Flujo completo de Biblioteca e ISBN/EAN: mantenimiento, alta desde ficha y lector](0019-flujo-completo-biblioteca-isbn-ean.md) | Aceptada (implementada y probada en local el 25 de diciembre de 2026 con 402 pruebas .NET, 197 del núcleo Android y 156 comprobaciones e2e web; pendientes navegador y móvil reales, cámara real, cabeceras en contenedor y Azure SQL) |

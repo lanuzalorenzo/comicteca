@@ -36,6 +36,24 @@ internal static partial class RegistroEventos
     [LoggerMessage(EventId = 112, Level = LogLevel.Warning, Message = "No se pudo cargar la cuarentena: {Tipo}")]
     public static partial void CargaCuarentenaFallida(ILogger registro, string tipo);
 
+    [LoggerMessage(EventId = 113, Level = LogLevel.Warning, Message = "No se pudo cargar la Biblioteca: {Tipo}")]
+    public static partial void CargaBibliotecaFallida(ILogger registro, string tipo);
+
+    [LoggerMessage(EventId = 114, Level = LogLevel.Warning, Message = "No se pudo guardar la ficha de Biblioteca: {Tipo}")]
+    public static partial void GuardarFichaBibliotecaFallida(ILogger registro, string tipo);
+
+    [LoggerMessage(EventId = 115, Level = LogLevel.Warning, Message = "No se pudo borrar la ficha de Biblioteca: {Tipo}")]
+    public static partial void BajaFichaBibliotecaFallida(ILogger registro, string tipo);
+
+    [LoggerMessage(EventId = 116, Level = LogLevel.Warning, Message = "No se pudo importar la Biblioteca: {Tipo}")]
+    public static partial void ImportacionBibliotecaFallida(ILogger registro, string tipo);
+
+    [LoggerMessage(EventId = 117, Level = LogLevel.Warning, Message = "No se pudo añadir la ficha a la colección: {Tipo}")]
+    public static partial void AltaDesdeBibliotecaFallida(ILogger registro, string tipo);
+
+    [LoggerMessage(EventId = 118, Level = LogLevel.Warning, Message = "No se pudo buscar el código: {Tipo}")]
+    public static partial void BusquedaCodigoFallida(ILogger registro, string tipo);
+
     [LoggerMessage(EventId = 109, Level = LogLevel.Warning, Message = "No se pudo iniciar sesión: {Tipo}")]
     public static partial void InicioSesionPaginaFallido(ILogger registro, string tipo);
 

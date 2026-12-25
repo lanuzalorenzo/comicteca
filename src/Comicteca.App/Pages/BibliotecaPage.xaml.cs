@@ -1,0 +1,84 @@
+using Comicteca.App.Core;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Comicteca.App.Pages;
+
+public partial class BibliotecaPage : ContentPage, IInteraccion
+{
+    private readonly BibliotecaViewModel _vm;
+    private readonly IServiceProvider _servicios;
+
+    public BibliotecaPage(BibliotecaViewModel vm, IServiceProvider servicios)
+    {
+        InitializeComponent();
+        _vm = vm;
+        _servicios = servicios;
+        BindingContext = vm;
+        Cabecera.BindingContext = vm.Sesion;
+        vm.Interaccion = this;
+    }
+
+    public void Configurar(Guid? fichaId = null, string? codigo = null, bool nueva = false) =>
+        _vm.Configurar(fichaId, codigo, nueva);
+
+    protected override async void OnAppearing()
+    {
+        base.OnAppearing();
+        _vm.Activar();
+        await _vm.IniciarAsync();
+    }
+
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+        _vm.Desactivar();
+    }
+
+    private async void AlVolver(object? sender, EventArgs e)
+    {
+        if (Navigation.NavigationStack.Count > 1)
+        {
+            await Navigation.PopAsync();
+        }
+    }
+
+    private void AlEnfocar(object? sender, FocusEventArgs e)
+    {
+        if (sender is VisualElement { Parent: Border borde })
+        {
+            borde.Stroke = (Color)Application.Current!.Resources["Accent"];
+            borde.StrokeThickness = 2;
+        }
+    }
+
+    private void AlDesenfocar(object? sender, FocusEventArgs e)
+    {
+        if (sender is VisualElement { Parent: Border borde })
+        {
+            borde.Stroke = (Color)Application.Current!.Resources["LineStrong"];
+            borde.StrokeThickness = 1;
+        }
+    }
+
+    Task<bool> IInteraccion.ConfirmarAsync(string titulo, string mensaje, string aceptar, string cancelar) =>
+        DisplayAlertAsync(titulo, mensaje, aceptar, cancelar);
+
+    async Task IInteraccion.AbrirSerieAsync(Guid id)
+    {
+        var pagina = _servicios.GetRequiredService<SeriePage>();
+        pagina.Configurar(id);
+        await Navigation.PushAsync(pagina);
+    }
+
+    async Task IInteraccion.VolverAsync()
+    {
+        if (Navigation.NavigationStack.Count > 1)
+        {
+            await Navigation.PopAsync();
+        }
+    }
+
+    Task IInteraccion.CopiarAsync(string texto) => Clipboard.Default.SetTextAsync(texto);
+
+    Task IInteraccion.AvisarAsync(string titulo, string mensaje) => DisplayAlertAsync(titulo, mensaje, "Cerrar");
+}

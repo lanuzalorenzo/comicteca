@@ -144,6 +144,23 @@ async function leerAlmacenamiento(pagina) {
       body: '{}'
     }));
 
+    // La prueba no usa cámara real: cuenta las llamadas a getUserMedia y
+    // simula un permiso denegado para comprobar que solo se pide al pulsar.
+    await pagina.addInitScript(() => {
+      window.__llamadasCamara = 0;
+      if (navigator.mediaDevices) {
+        Object.defineProperty(navigator.mediaDevices, 'getUserMedia', {
+          configurable: true,
+          value: async () => {
+            window.__llamadasCamara += 1;
+            const error = new Error('Permiso denegado');
+            error.name = 'NotAllowedError';
+            throw error;
+          }
+        });
+      }
+    });
+
     const erroresPagina = [];
     pagina.on('pageerror', (error) => {
       erroresPagina.push(error.message);
@@ -609,6 +626,236 @@ async function leerAlmacenamiento(pagina) {
     if (await pagina.locator('details.cuenta').evaluate((menu) => menu.open)) {
       await pagina.locator('.cuenta summary').click();
     }
+
+    // Biblioteca: alta con código ausente desde la colección, validación
+    // local, búsqueda por EAN, «Lo tengo», serie creada y limpieza borrando
+    // primero la serie y después la ficha.
+    const calcularEan13 = (base12) => {
+      const digitos = String(base12).replace(/\D/g, '').padStart(12, '0').slice(0, 12);
+      let suma = 0;
+      for (let posicion = 0; posicion < 12; posicion++) {
+        const digito = Number(digitos[posicion]);
+        suma += posicion % 2 === 0 ? digito : digito * 3;
+      }
+      return `${digitos}${(10 - (suma % 10)) % 10}`;
+    };
+    let selloBiblioteca = Date.now() % 1e9;
+    let codigoBiblioteca = calcularEan13(`977${String(selloBiblioteca).padStart(9, '0')}`);
+    if (codigoBiblioteca === codigoCuarentena) {
+      selloBiblioteca = (selloBiblioteca + 1) % 1e9;
+      codigoBiblioteca = calcularEan13(`977${String(selloBiblioteca).padStart(9, '0')}`);
+    }
+    const tituloFicha = `Ficha Biblioteca E2E ${Date.now()}`;
+    const coleccionFicha = 'Coleccion E2E';
+    const editorialFicha = 'Editorial Biblioteca E2E';
+
+    const resumenEsperadoBiblioteca = paginaBibliotecaAntes.total === 1
+      ? '1 ficha'
+      : `${paginaBibliotecaAntes.total} fichas`;
+    await abrirMenuCuenta();
+    await pagina.locator('.cuenta-menu').getByRole('link', { name: 'Biblioteca' }).click();
+    await pagina.getByRole('heading', { name: 'Biblioteca', level: 1 }).waitFor({ timeout: 30000 });
+    await pagina.locator('.biblioteca-resumen').waitFor({ timeout: 30000 });
+    await cerrarMenuCuenta();
+    check((await pagina.locator('.biblioteca-resumen').innerText()).trim().toLowerCase()
+        === resumenEsperadoBiblioteca.toLowerCase(),
+    'la Biblioteca se abre con el recuento de fichas');
+    check((await pagina.locator('.biblioteca-ayuda').innerText()).includes('separado')
+        || (await pagina.locator('.biblioteca-ayuda').innerText()).includes('colección'),
+    'la cabecera de la Biblioteca declara su separación de la colección');
+
+    await pagina.locator('a.volver').click();
+    await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor({ timeout: 30000 });
+    await pagina.getByRole('button', { name: 'Filtros' }).click();
+    await pagina.waitForTimeout(350);
+    check(await pagina.getByRole('button', { name: 'Escanear código' }).isVisible(),
+      'el panel de filtros de la colección ofrece escanear código');
+    check(await pagina.evaluate(() => window.__llamadasCamara === 0),
+      'abrir los filtros no pide la cámara');
+    await pagina.locator('form.busqueda-codigo').getByRole('button', { name: 'Escanear código' }).click();
+    await pagina.getByText('No se ha dado permiso para usar la cámara. Actívalo en el navegador e inténtalo de nuevo.')
+      .waitFor({ timeout: 30000 });
+    check(await pagina.evaluate(() => window.__llamadasCamara === 1),
+      'el permiso de cámara se pide solo al pulsar Escanear');
+    check(await pagina.locator('#filtro-codigo').isEditable(),
+      'si se deniega la cámara se puede escribir el código a mano');
+    await pagina.locator('#filtro-codigo').fill(codigoBiblioteca);
+    await pagina.locator('form.busqueda-codigo').getByRole('button', { name: 'Buscar', exact: true }).click();
+    await pagina.getByText(`El código ${codigoBiblioteca} no está en la Biblioteca.`).waitFor({ timeout: 30000 });
+    check(await pagina.locator('.aviso-codigo a').getAttribute('href')
+        === `/biblioteca?codigo=${codigoBiblioteca}&nueva=1`,
+    'un código sin ficha ofrece abrir la Biblioteca para crearla');
+    await pagina.locator('.aviso-codigo a').click();
+    await pagina.locator('#dialogo-ficha').waitFor({ state: 'visible', timeout: 30000 });
+    check(await pagina.locator('#ficha-codigo').inputValue() === codigoBiblioteca,
+      'la Biblioteca abre el alta con el código ausente precargado');
+    await pagina.locator('#dialogo-ficha').getByRole('button', { name: 'Guardar ficha' }).click();
+    await pagina.getByText('La colección es obligatoria.').waitFor();
+    check(true, 'el alta de ficha valida localmente la colección');
+
+    await pagina.locator('#ficha-coleccion').fill(coleccionFicha);
+    await pagina.locator('#ficha-titulo').fill(tituloFicha);
+    await pagina.locator('#ficha-editorial').fill(editorialFicha);
+    await pagina.locator('#ficha-numero').fill('1');
+    await pagina.locator('#ficha-edicion').fill('Rústica');
+    const respuestaAltaFicha = pagina.waitForResponse((respuesta) =>
+      new URL(respuesta.url()).pathname.endsWith('/api/biblioteca/fichas')
+      && respuesta.request().method() === 'POST');
+    await pagina.locator('#dialogo-ficha').getByRole('button', { name: 'Guardar ficha' }).click();
+    check((await respuestaAltaFicha).ok(), 'la API crea la ficha de Biblioteca');
+    await pagina.getByText(`Ficha «${tituloFicha}» creada.`).waitFor({ timeout: 30000 });
+    const fichaUi = pagina.locator('.biblioteca-ficha', { hasText: tituloFicha });
+    await fichaUi.waitFor({ timeout: 30000 });
+    check((await fichaUi.locator('.biblioteca-detalle').innerText()).includes(editorialFicha)
+        && (await fichaUi.locator('.biblioteca-detalle').innerText()).includes(coleccionFicha),
+    'la ficha muestra editorial, número, edición y colección');
+    check((await fichaUi.locator('.biblioteca-codigo').innerText()).includes(codigoBiblioteca),
+      'la ficha muestra su código EAN');
+
+    await fichaUi.getByRole('button', { name: `Editar: ${tituloFicha}` }).click();
+    await pagina.locator('#dialogo-ficha').waitFor({ state: 'visible' });
+    await pagina.locator('#ficha-edicion').fill('Cartoné');
+    const respuestaEditarFicha = pagina.waitForResponse((respuesta) =>
+      /\/api\/biblioteca\/fichas\/[^/]+$/.test(new URL(respuesta.url()).pathname)
+      && respuesta.request().method() === 'PUT');
+    await pagina.locator('#dialogo-ficha').getByRole('button', { name: 'Guardar ficha' }).click();
+    check((await respuestaEditarFicha).ok(), 'la API actualiza la ficha de Biblioteca');
+    await pagina.getByText(`Ficha «${tituloFicha}» actualizada.`).waitFor({ timeout: 30000 });
+    check((await pagina.locator('.biblioteca-ficha', { hasText: tituloFicha })
+      .locator('.biblioteca-detalle').innerText()).includes('Cartoné'),
+    'la edición de la ficha se refleja en el listado');
+
+    await pagina.locator('#biblioteca-codigo').fill(codigoBiblioteca);
+    const respuestaBuscarBiblioteca = pagina.waitForResponse((respuesta) => {
+      const url = new URL(respuesta.url());
+      return url.pathname.endsWith('/api/biblioteca/fichas')
+        && url.searchParams.get('codigo') === codigoBiblioteca;
+    });
+    await pagina.getByRole('button', { name: 'Buscar en la Biblioteca' }).click();
+    check((await respuestaBuscarBiblioteca).ok(), 'la API busca la ficha por EAN');
+    await pagina.getByText(`Ficha localizada para el código ${codigoBiblioteca}.`)
+      .waitFor({ timeout: 30000 });
+    check(await pagina.locator('.biblioteca-ficha', { hasText: tituloFicha }).count() === 1,
+      'la Biblioteca localiza la ficha por su código');
+
+    const tituloImportada = `Ficha Importada E2E ${Date.now()}`;
+    await pagina.getByRole('button', { name: 'Importar CSV' }).click();
+    const dialogoImportar = pagina.locator('#dialogo-importar');
+    await dialogoImportar.waitFor({ state: 'visible' });
+    await pagina.locator('#importar-csv').fill(
+      'Coleccion,Titulo,Editorial,Numero,Edicion,CodigoEan\nImportada E2E,,Editorial E2E,1,,');
+    const respuestaImportacionInvalida = pagina.waitForResponse((respuesta) =>
+      new URL(respuesta.url()).pathname.endsWith('/api/biblioteca/importacion')
+      && respuesta.request().method() === 'POST');
+    await dialogoImportar.getByRole('button', { name: 'Importar', exact: true }).click();
+    check((await respuestaImportacionInvalida).status() === 400,
+      'la API rechaza una importación con errores de validación');
+    const errorImportacion = dialogoImportar.locator('.importacion-errores li').first();
+    await errorImportacion.waitFor({ timeout: 30000 });
+    const textoErrorImportacion = await errorImportacion.innerText();
+    check(textoErrorImportacion.includes('Fila 2')
+      && textoErrorImportacion.includes('Titulo')
+      && textoErrorImportacion.includes('obligatorio'),
+    'el error de importación indica fila, campo y motivo');
+    await pagina.locator('#importar-csv').fill(
+      `Coleccion,Titulo,Editorial,Numero,Edicion,CodigoEan\nImportada E2E,${tituloImportada},Editorial E2E,1,Rústica,`);
+    const respuestaImportacionValida = pagina.waitForResponse((respuesta) =>
+      new URL(respuesta.url()).pathname.endsWith('/api/biblioteca/importacion')
+      && respuesta.request().method() === 'POST');
+    await dialogoImportar.getByRole('button', { name: 'Importar', exact: true }).click();
+    check((await respuestaImportacionValida).ok(), 'la API importa el CSV válido');
+    await pagina.locator('p.aviso.exito', { hasText: 'Importación completada: 1 creadas, 0 corregidas.' })
+      .waitFor({ timeout: 30000 });
+    await dialogoImportar.waitFor({ state: 'hidden', timeout: 30000 });
+    const fichaImportada = pagina.locator('.biblioteca-ficha', { hasText: tituloImportada });
+    await fichaImportada.waitFor({ timeout: 30000 });
+    check(await fichaImportada.count() === 1, 'la ficha importada aparece en la Biblioteca');
+    await fichaImportada.getByRole('button', { name: `Borrar: ${tituloImportada}` }).click();
+    await pagina.locator('#dialogo-borrar-ficha').getByRole('button', { name: 'Sí, borrar ficha' }).click();
+    await pagina.getByText(`Ficha «${tituloImportada}» borrada.`).waitFor({ timeout: 30000 });
+    check(await pagina.locator('.biblioteca-ficha', { hasText: tituloImportada }).count() === 0,
+      'la ficha importada se puede borrar');
+
+    for (const ancho of [320, 375, 768, 1024, 1440]) {
+      await pagina.setViewportSize({ width: ancho, height: 900 });
+      await pagina.waitForTimeout(150);
+      check(await pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        `la Biblioteca no desborda horizontalmente a ${ancho} px`);
+    }
+    await pagina.setViewportSize({ width: 375, height: 900 });
+    await pagina.waitForTimeout(150);
+    await pagina.screenshot({ path: path.join(ARTIFACTS, 'biblioteca-375.png'), fullPage: true });
+
+    await pagina.locator('a.volver').click();
+    await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor({ timeout: 30000 });
+    await pagina.getByRole('button', { name: 'Filtros' }).click();
+    await pagina.waitForTimeout(350);
+    await pagina.locator('#filtro-codigo').fill(codigoBiblioteca);
+    const respuestaCodigoConFicha = pagina.waitForResponse((respuesta) => {
+      const url = new URL(respuesta.url());
+      return url.pathname.endsWith('/api/biblioteca/fichas')
+        && url.searchParams.get('codigo') === codigoBiblioteca;
+    });
+    await pagina.locator('form.busqueda-codigo').getByRole('button', { name: 'Buscar', exact: true }).click();
+    check((await respuestaCodigoConFicha).ok(), 'la colección consulta la Biblioteca si el código no tiene tomo');
+    await pagina.waitForURL(/\/biblioteca\?codigo=/, { timeout: 30000 });
+    await pagina.getByText(`Ficha localizada para el código ${codigoBiblioteca}.`)
+      .waitFor({ timeout: 30000 });
+    check(true, 'buscar un código con ficha en la Biblioteca abre la ficha');
+
+    const respuestaAltaColeccion = pagina.waitForResponse((respuesta) =>
+      /\/api\/biblioteca\/fichas\/[^/]+\/coleccion$/.test(new URL(respuesta.url()).pathname)
+      && respuesta.request().method() === 'POST');
+    await pagina.locator('.biblioteca-ficha', { hasText: tituloFicha })
+      .getByRole('button', { name: `Lo tengo: ${tituloFicha}` }).click();
+    check((await respuestaAltaColeccion).ok(), 'la API añade la ficha a la colección');
+    await pagina.waitForURL(/\/serie\/[0-9a-f-]+/, { timeout: 30000 });
+    await pagina.getByRole('heading', { name: tituloFicha, level: 1 }).waitFor({ timeout: 30000 });
+    await pagina.getByText(`«${tituloFicha}» añadido a tu colección.`).waitFor({ timeout: 30000 });
+    check(true, 'Lo tengo muestra la confirmación en la serie creada');
+    const serieIdBiblioteca = new URL(pagina.url()).pathname.split('/').pop();
+    check(Boolean(serieIdBiblioteca), 'Lo tengo abre la serie creada');
+    check(await pagina.locator('li.tomo').count() === 1, 'la serie contiene el tomo creado desde la ficha');
+
+    await abrirMenuCuenta();
+    await pagina.locator('.cuenta-menu').getByRole('link', { name: 'Biblioteca' }).click();
+    await pagina.getByRole('heading', { name: 'Biblioteca', level: 1 }).waitFor({ timeout: 30000 });
+    await cerrarMenuCuenta();
+    const fichaEnlazada = pagina.locator('.biblioteca-ficha', { hasText: tituloFicha });
+    await fichaEnlazada.waitFor({ timeout: 30000 });
+    await fichaEnlazada.getByRole('button', { name: `Borrar: ${tituloFicha}` }).click();
+    await pagina.locator('#dialogo-borrar-ficha').getByRole('button', { name: 'Sí, borrar ficha' }).click();
+    await pagina.getByText('La ficha está vinculada a un tomo de la colección y no se puede borrar.')
+      .waitFor({ timeout: 30000 });
+    check(await pagina.locator('.biblioteca-ficha', { hasText: tituloFicha }).count() === 1,
+      'una ficha vinculada a la colección no se borra');
+
+    await pagina.goto(`${WEB}/serie/${serieIdBiblioteca}`, { waitUntil: 'domcontentloaded' });
+    await pagina.getByRole('heading', { name: tituloFicha, level: 1 }).waitFor({ timeout: 30000 });
+    check(true, 'la sesión sobrevive a recargar la página');
+    await pagina.getByRole('button', { name: 'Borrar serie' }).click();
+    await pagina.locator('#dialogo-borrar-serie').getByRole('button', { name: 'Sí, borrar serie' }).click();
+    await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor({ timeout: 30000 });
+    check(true, 'la serie creada desde la ficha se borra');
+
+    await abrirMenuCuenta();
+    await pagina.locator('.cuenta-menu').getByRole('link', { name: 'Biblioteca' }).click();
+    await pagina.getByRole('heading', { name: 'Biblioteca', level: 1 }).waitFor({ timeout: 30000 });
+    await cerrarMenuCuenta();
+    const fichaSuelta = pagina.locator('.biblioteca-ficha', { hasText: tituloFicha });
+    await fichaSuelta.waitFor({ timeout: 30000 });
+    await fichaSuelta.getByRole('button', { name: `Borrar: ${tituloFicha}` }).click();
+    await pagina.locator('#dialogo-borrar-ficha').getByRole('button', { name: 'Sí, borrar ficha' }).click();
+    await pagina.getByText(`Ficha «${tituloFicha}» borrada.`).waitFor({ timeout: 30000 });
+    check(await pagina.locator('.biblioteca-ficha', { hasText: tituloFicha }).count() === 0,
+      'la ficha se borra cuando la serie ya no la enlaza');
+
+    const paginaSeriesTrasBiblioteca = await leerJson('/api/series');
+    const paginaBibliotecaTras = await leerJson('/api/biblioteca/fichas');
+    check(paginaSeriesTrasBiblioteca.total === paginaSeriesAntes.total,
+      'el recorrido de Biblioteca deja la colección como estaba');
+    check(paginaBibliotecaTras.total === paginaBibliotecaAntes.total,
+      'el recorrido de Biblioteca deja la Biblioteca como estaba');
 
     await pagina.locator('.cuenta summary').click();
     await pagina.getByRole('button', { name: 'Cerrar sesión' }).click();

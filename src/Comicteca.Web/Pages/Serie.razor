@@ -146,8 +146,16 @@
     [Parameter]
     public Guid Id { get; set; }
 
+    [SupplyParameterFromQuery(Name = "mensaje")]
+    public string? MensajeQuery { get; set; }
+
     protected override async Task OnInitializedAsync()
     {
+        if (!string.IsNullOrWhiteSpace(MensajeQuery))
+        {
+            Mensaje = MensajeQuery;
+        }
+
         var estado = await EstadoDeAutenticacion.GetAuthenticationStateAsync();
         if (estado.User.Identity?.IsAuthenticated == true)
         {

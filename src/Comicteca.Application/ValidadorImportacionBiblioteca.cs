@@ -32,7 +32,9 @@ public sealed record PlanImportacionBiblioteca(
     IReadOnlyList<ColeccionPlanificada> ColeccionesNuevas,
     IReadOnlyList<ObraPlanificada> ObrasNuevas,
     IReadOnlyList<FichaPlanificada> FichasNuevas,
-    IReadOnlyList<CorreccionFichaPlanificada> FichasCorregidas);
+    IReadOnlyList<CorreccionFichaPlanificada> FichasCorregidas,
+    IReadOnlyList<Guid> ObrasEliminadas,
+    IReadOnlyList<Guid> ColeccionesEliminadas);
 
 public sealed record ColeccionPlanificada(Guid Id, string Nombre);
 
@@ -411,9 +413,48 @@ public static class ValidadorImportacionBiblioteca
             }
         }
 
-        return errores.Count > 0
-            ? null
-            : new PlanImportacionBiblioteca(nuevasColecciones, nuevasObras, nuevasFichas, corregidas);
+        if (errores.Count > 0)
+        {
+            return null;
+        }
+
+        var obraFinalPorFicha = estado.Fichas.ToDictionary(ficha => ficha.Id, ficha => ficha.ObraId);
+        foreach (var correccion in corregidas)
+        {
+            obraFinalPorFicha[correccion.Id] = correccion.ObraId;
+        }
+
+        var obrasReferenciadas = obraFinalPorFicha.Values.ToHashSet();
+        foreach (var ficha in nuevasFichas)
+        {
+            obrasReferenciadas.Add(ficha.ObraId);
+        }
+
+        var obrasEliminadas = estado.Obras
+            .Where(obra => !obrasReferenciadas.Contains(obra.Id))
+            .Select(obra => obra.Id)
+            .Distinct()
+            .ToList();
+        var idsObrasEliminadas = obrasEliminadas.ToHashSet();
+
+        var coleccionesReferenciadas = estado.Obras
+            .Where(obra => !idsObrasEliminadas.Contains(obra.Id))
+            .Select(obra => obra.ColeccionId)
+            .Concat(nuevasObras.Select(obra => obra.ColeccionId))
+            .ToHashSet();
+        var coleccionesEliminadas = estado.Colecciones
+            .Where(coleccion => !coleccionesReferenciadas.Contains(coleccion.Id))
+            .Select(coleccion => coleccion.Id)
+            .Distinct()
+            .ToList();
+
+        return new PlanImportacionBiblioteca(
+            nuevasColecciones,
+            nuevasObras,
+            nuevasFichas,
+            corregidas,
+            obrasEliminadas,
+            coleccionesEliminadas);
     }
 
     private static string? Limpiar(string? valor) =>

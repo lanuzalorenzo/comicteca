@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:zxing="clr-namespace:ZXing.Net.Maui.Controls;assembly=ZXing.Net.MAUI.Controls"
+             x:Class="Comicteca.App.Pages.EscanerPage"
+             NavigationPage.HasNavigationBar="False">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <VerticalStackLayout Grid.Row="0"
+                             Padding="16,12"
+                             Spacing="4">
+            <Label Text="Escanear código"
+                   FontSize="18"
+                   FontAttributes="Bold" />
+            <Label Text="Apunta al código EAN/ISBN de la contraportada. La lectura ocurre en el dispositivo y no se guarda imagen."
+                   FontSize="12"
+                   TextColor="{StaticResource Muted}" />
+        </VerticalStackLayout>
+
+        <zxing:CameraBarcodeReaderView x:Name="Lector"
+                                       Grid.Row="1"
+                                       HorizontalOptions="Fill"
+                                       VerticalOptions="Fill" />
+
+        <Button Grid.Row="2"
+                Text="Cancelar"
+                Clicked="AlCancelar"
+                Margin="16"
+                Style="{StaticResource BotonSecundario}" />
+    </Grid>
+</ContentPage>

@@ -16,6 +16,14 @@ public interface IInteraccion
     Task CopiarAsync(string texto);
 
     Task AvisarAsync(string titulo, string mensaje);
+
+    /// <summary>
+    /// Abre la Biblioteca, opcionalmente en una ficha concreta, con un código
+    /// filtrado o directamente en el formulario de alta con ese código.
+    /// Tiene implementación por defecto para no romper pantallas que no navegan.
+    /// </summary>
+    Task AbrirBibliotecaAsync(Guid? fichaId = null, string? codigo = null, bool nueva = false) =>
+        Task.CompletedTask;
 }
 
 /// <summary>Versión instalada, para la pantalla de diagnóstico.</summary>

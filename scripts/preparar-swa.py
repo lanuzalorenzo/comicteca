@@ -90,6 +90,17 @@ def validar_csp(csp: str, api_origin: str, hashes: list[str]) -> str:
     return csp
 
 
+def validar_permisos(valor: str) -> str:
+    """La web solo abre la cámara al propio origen y mantiene el resto en ()."""
+    compacto = re.sub(r"\s+", "", valor)
+    if "camera=(self)" not in compacto or "camera=()" in compacto:
+        raise ValueError("Permissions-Policy tiene que declarar camera=(self)")
+    for directiva in ("microphone=()", "geolocation=()", "payment=()", "usb=()"):
+        if directiva not in compacto:
+            raise ValueError(f"Permissions-Policy tiene que limitar {directiva}")
+    return valor
+
+
 def _leer_json(ruta: Path) -> dict:
     try:
         return json.loads(ruta.read_text(encoding="utf-8"))
@@ -140,6 +151,7 @@ def preparar(publicado: Path, api_origin: str) -> None:
     cabeceras["Content-Security-Policy"] = validar_csp(
         cabeceras["Content-Security-Policy"], api_origin, hashes
     )
+    cabeceras["Permissions-Policy"] = validar_permisos(cabeceras["Permissions-Policy"])
     _escribir_json(config_path, datos)
     _borrar_variantes(config_path)
 
@@ -172,7 +184,7 @@ def autoprueba() -> None:
                 "X-Content-Type-Options": "nosniff",
                 "X-Frame-Options": "SAMEORIGIN",
                 "Referrer-Policy": "no-referrer",
-                "Permissions-Policy": "camera=()",
+                "Permissions-Policy": "camera=(self), microphone=(), geolocation=(), payment=(), usb=()",
                 "Content-Security-Policy": (
                     "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' "
                     + MARCADOR_HASHES
@@ -211,6 +223,18 @@ def autoprueba() -> None:
             raise AssertionError("la CSP de la autoprueba no lleva el hash del importmap")
         if MARCADOR_API in csp or MARCADOR_HASHES in csp:
             raise AssertionError("la autoprueba deja marcadores en la CSP")
+        permisos = config["globalHeaders"]["Permissions-Policy"]
+        if "camera=(self)" not in permisos:
+            raise AssertionError("la autoprueba no deja camera=(self) en Permissions-Policy")
+        for valor_permisos in (
+            "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+            "camera=(self), microphone=(), geolocation=(), payment=()",
+        ):
+            try:
+                validar_permisos(valor_permisos)
+            except ValueError:
+                continue
+            raise AssertionError(f"se aceptó un Permissions-Policy inválido: {valor_permisos}")
         for nombre in ("appsettings.json", "appsettings.Production.json"):
             ajustes = json.loads((wwwroot / nombre).read_text(encoding="utf-8"))
             if ajustes.get("ApiBaseUrl") != "https://api.example.test":

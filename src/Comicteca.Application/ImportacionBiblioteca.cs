@@ -44,4 +44,60 @@ public interface IMantenimientoBiblioteca
     Task<ResultadoImportacionBiblioteca> ImportarCsvAsync(
         string contenidoCsv,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Crea una ficha de Biblioteca, creando colección u obra si no existen.</summary>
+    Task<ResultadoFichaBiblioteca> CrearFichaAsync(
+        EntradaFichaBiblioteca entrada,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Corrige una ficha existente y actualiza el código de los tomos enlazados.</summary>
+    Task<ResultadoFichaBiblioteca> ActualizarFichaAsync(
+        Guid id,
+        EntradaFichaBiblioteca entrada,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Borra una ficha solo si ningún tomo de la colección la referencia.</summary>
+    Task<EstadoBorradoFicha> BorrarFichaAsync(Guid id, CancellationToken cancellationToken = default);
+}
+
+/// <summary>Datos de una ficha que llegan del mantenedor de la Biblioteca.</summary>
+public sealed record EntradaFichaBiblioteca(
+    string? Coleccion,
+    string? Titulo,
+    string? Editorial,
+    int? Numero,
+    string? Edicion,
+    string? CodigoEan);
+
+public enum EstadoFichaBiblioteca
+{
+    Guardada,
+    Invalida,
+    Conflicto,
+    NoEncontrada,
+}
+
+public sealed record ResultadoFichaBiblioteca(
+    EstadoFichaBiblioteca Estado,
+    FichaBibliotecaDto? Ficha,
+    IReadOnlyList<ErrorImportacionBiblioteca> Errores)
+{
+    public static ResultadoFichaBiblioteca Guardada(FichaBibliotecaDto ficha) =>
+        new(EstadoFichaBiblioteca.Guardada, ficha, []);
+
+    public static ResultadoFichaBiblioteca Invalida(IReadOnlyList<ErrorImportacionBiblioteca> errores) =>
+        new(EstadoFichaBiblioteca.Invalida, null, errores);
+
+    public static ResultadoFichaBiblioteca Conflicto(string campo, string motivo) =>
+        new(EstadoFichaBiblioteca.Conflicto, null, [new ErrorImportacionBiblioteca(0, campo, motivo)]);
+
+    public static ResultadoFichaBiblioteca NoEncontrada(string motivo) =>
+        new(EstadoFichaBiblioteca.NoEncontrada, null, [new ErrorImportacionBiblioteca(0, "Ficha", motivo)]);
+}
+
+public enum EstadoBorradoFicha
+{
+    Borrada,
+    NoEncontrada,
+    EnUso,
 }

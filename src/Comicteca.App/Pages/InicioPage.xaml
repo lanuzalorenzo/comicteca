@@ -72,6 +72,59 @@
 
                         <Border Style="{StaticResource Tarjeta}">
                             <VerticalStackLayout Spacing="8">
+                                <Label Text="Buscar por código"
+                                       FontSize="16"
+                                       FontAttributes="Bold" />
+
+                                <VerticalStackLayout Spacing="4">
+                                    <Label Text="Código EAN/ISBN"
+                                           FontSize="12"
+                                           TextColor="{StaticResource Muted}" />
+                                    <Border Style="{StaticResource Caja}">
+                                        <Entry Placeholder="Código EAN/ISBN"
+                                               SemanticProperties.Description="Código EAN o ISBN"
+                                               Text="{Binding CodigoBusqueda, Mode=TwoWay}"
+                                               Focused="AlEnfocar"
+                                               Unfocused="AlDesenfocar" />
+                                    </Border>
+                                </VerticalStackLayout>
+
+                                <HorizontalStackLayout Spacing="8">
+                                    <Button Text="Buscar"
+                                            Command="{Binding BuscarCodigoCommand}"
+                                            IsEnabled="{Binding PuedeBuscarCodigo}" />
+                                    <Button Text="{Binding TextoEscanear}"
+                                            Command="{Binding EscanearCodigoCommand}"
+                                            IsEnabled="{Binding PuedeBuscarCodigo}"
+                                            Style="{StaticResource BotonSecundario}" />
+                                </HorizontalStackLayout>
+
+                                <ActivityIndicator IsRunning="{Binding BuscandoCodigo}"
+                                                   IsVisible="{Binding BuscandoCodigo}"
+                                                   Color="{StaticResource Accent}"
+                                                   WidthRequest="18"
+                                                   HeightRequest="18"
+                                                   HorizontalOptions="Start" />
+
+                                <Label Text="{Binding ErrorCodigo}"
+                                       IsVisible="{Binding HayErrorCodigo}"
+                                       TextColor="{StaticResource Warning}"
+                                       FontSize="13" />
+
+                                <Label Text="{Binding MensajeFaltaBiblioteca}"
+                                       IsVisible="{Binding HayFaltaEnBiblioteca}"
+                                       TextColor="{StaticResource AccentHover}"
+                                       FontSize="13" />
+
+                                <Button Text="{Binding TextoCrearFicha}"
+                                        Command="{Binding CrearFichaBibliotecaCommand}"
+                                        IsVisible="{Binding HayFaltaEnBiblioteca}"
+                                        Style="{StaticResource BotonSecundario}" />
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <Border Style="{StaticResource Tarjeta}">
+                            <VerticalStackLayout Spacing="8">
                                 <Label Text="Nueva serie"
                                        FontSize="16"
                                        FontAttributes="Bold" />
@@ -134,6 +187,9 @@
                         </Border>
 
                         <HorizontalStackLayout Spacing="8" HorizontalOptions="End">
+                            <Button Text="Biblioteca"
+                                    Clicked="AlAbrirBiblioteca"
+                                    Style="{StaticResource BotonSecundario}" />
                             <Button Text="Cuarentena"
                                     Clicked="AlAbrirCuarentena"
                                     Style="{StaticResource BotonSecundario}" />

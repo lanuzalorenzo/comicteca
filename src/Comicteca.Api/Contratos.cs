@@ -17,6 +17,23 @@ public sealed record PeticionTomo(Guid? FichaBibliotecaId)
     public Dictionary<string, JsonElement>? CamposExtra { get; init; }
 }
 
+/// <summary>
+/// Alta o corrección de una ficha de Biblioteca. Solo admite los campos de la
+/// ficha; cualquier campo ajeno se rechaza en lugar de ignorarse.
+/// </summary>
+public sealed record PeticionFichaBiblioteca(
+    string? Coleccion,
+    string? Titulo,
+    string? Editorial,
+    int? Numero,
+    string? Edicion,
+    string? CodigoEan)
+{
+    /// <summary>Campos fuera del contrato: se rechazan en lugar de ignorarse.</summary>
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? CamposExtra { get; init; }
+}
+
 /// <summary>Respuesta del alta: el identificador generado.</summary>
 public sealed record RespuestaCreada(Guid Id);
 

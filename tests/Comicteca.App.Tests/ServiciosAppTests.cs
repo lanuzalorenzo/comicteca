@@ -89,6 +89,34 @@ public sealed class ServiciosAppTests
     }
 
     [Fact]
+    public async Task Un_put_no_se_reintenta_ante_un_5xx()
+    {
+        var handler = new HandlerContador(fallarPorRed: false);
+        using var proveedor = Construir(handler);
+        var api = proveedor.GetRequiredService<ClienteApi>();
+
+        await Assert.ThrowsAnyAsync<ErrorApiException>(() =>
+            api.ActualizarFichaBibliotecaAsync(
+                Guid.NewGuid(),
+                new PeticionFichaBiblioteca("Bleach", "Bleach", "Glénat", 1, null, null)));
+
+        Assert.Equal(1, handler.Llamadas);
+    }
+
+    [Fact]
+    public async Task Un_delete_no_se_reintenta_ante_un_5xx()
+    {
+        var handler = new HandlerContador(fallarPorRed: false);
+        using var proveedor = Construir(handler);
+        var api = proveedor.GetRequiredService<ClienteApi>();
+
+        await Assert.ThrowsAnyAsync<ErrorApiException>(() =>
+            api.BorrarFichaBibliotecaAsync(Guid.NewGuid()));
+
+        Assert.Equal(1, handler.Llamadas);
+    }
+
+    [Fact]
     public async Task Las_cancelaciones_no_abren_el_cortocircuito()
     {
         var handler = new HandlerCancelable();

@@ -68,6 +68,7 @@ public static class ServiciosApp
 
         servicios.AddTransient<InicioViewModel>();
         servicios.AddTransient<SerieViewModel>();
+        servicios.AddTransient<BibliotecaViewModel>();
         servicios.AddTransient<CuarentenaViewModel>();
         servicios.AddTransient<DiagnosticoViewModel>();
 
@@ -98,11 +99,12 @@ public static class ServiciosApp
             UseJitter = true,
             ShouldHandle = argumentos =>
             {
-                // Un POST no se reintenta nunca: la respuesta puede perderse
-                // después de crear la serie y el reintento daría un 409 o,
-                // peor, un duplicado lógico. Se mira antes que la excepción
-                // porque un fallo de red también llega sin respuesta.
-                if (argumentos.Context.GetRequestMessage()?.Method == HttpMethod.Post)
+                // Solo se reintentan lecturas GET. Un POST, un PUT o un DELETE
+                // no se repiten nunca: la respuesta puede perderse después de
+                // escribir y el reintento daría un 409, un duplicado lógico o
+                // un 404. Se mira antes que la excepción porque un fallo de red
+                // también llega sin respuesta.
+                if (argumentos.Context.GetRequestMessage()?.Method != HttpMethod.Get)
                 {
                     return ValueTask.FromResult(false);
                 }
@@ -122,22 +124,23 @@ public static class ServiciosApp
     }
 
     /// <summary>
-    /// Un POST no se reintenta: la respuesta puede perderse después de crear la
-    /// serie y el reintento daría un 409 o, peor, un duplicado lógico.
+    /// Solo se reintenta una lectura GET: las escrituras (POST, PUT, DELETE) no
+    /// se repiten porque la respuesta puede perderse después de aplicar el
+    /// cambio y el reintento daría un 409, un duplicado lógico o un 404.
     /// </summary>
     private static bool SePuedeReintentar(Outcome<HttpResponseMessage> resultado)
     {
+        if (resultado.Result is { RequestMessage: { Method: { } metodo } } && metodo != HttpMethod.Get)
+        {
+            return false;
+        }
+
         if (resultado.Exception is HttpRequestException or TimeoutRejectedException)
         {
             return true;
         }
 
         if (resultado.Result is not { } respuesta)
-        {
-            return false;
-        }
-
-        if (respuesta.RequestMessage?.Method == HttpMethod.Post)
         {
             return false;
         }

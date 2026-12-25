@@ -186,6 +186,138 @@ app.MapGet("/api/biblioteca/fichas/{id:guid}", async Task<Results<Ok<FichaBiblio
     return ficha is null ? TypedResults.NotFound() : TypedResults.Ok(ficha);
 });
 
+app.MapPost("/api/biblioteca/fichas", async Task<Results<Created<FichaBibliotecaDto>, ValidationProblem, Conflict<RespuestaConflicto>>> (
+    PeticionFichaBiblioteca peticion,
+    IMantenimientoBiblioteca mantenimiento,
+    CancellationToken cancellationToken) =>
+{
+    var (entrada, errores) = MantenimientoBibliotecaApi.PrepararFicha(peticion);
+    if (entrada is null)
+    {
+        return TypedResults.ValidationProblem(errores);
+    }
+
+    var resultado = await mantenimiento.CrearFichaAsync(entrada, cancellationToken);
+    return resultado.Estado switch
+    {
+        EstadoFichaBiblioteca.Guardada =>
+            TypedResults.Created($"/api/biblioteca/fichas/{resultado.Ficha!.Id}", resultado.Ficha),
+        EstadoFichaBiblioteca.Conflicto =>
+            TypedResults.Conflict(new RespuestaConflicto(resultado.Errores[0].Motivo)),
+        _ => TypedResults.ValidationProblem(MantenimientoBibliotecaApi.AErrores(resultado.Errores)),
+    };
+})
+.AddEndpointFilter<ValidacionDeArgumentos>()
+.ProducesValidationProblem();
+
+app.MapPut("/api/biblioteca/fichas/{id:guid}", async Task<Results<Ok<FichaBibliotecaDto>, NotFound, ValidationProblem, Conflict<RespuestaConflicto>>> (
+    Guid id,
+    PeticionFichaBiblioteca peticion,
+    IMantenimientoBiblioteca mantenimiento,
+    CancellationToken cancellationToken) =>
+{
+    var (entrada, errores) = MantenimientoBibliotecaApi.PrepararFicha(peticion);
+    if (entrada is null)
+    {
+        return TypedResults.ValidationProblem(errores);
+    }
+
+    var resultado = await mantenimiento.ActualizarFichaAsync(id, entrada, cancellationToken);
+    return resultado.Estado switch
+    {
+        EstadoFichaBiblioteca.Guardada => TypedResults.Ok(resultado.Ficha),
+        EstadoFichaBiblioteca.NoEncontrada => TypedResults.NotFound(),
+        EstadoFichaBiblioteca.Conflicto =>
+            TypedResults.Conflict(new RespuestaConflicto(resultado.Errores[0].Motivo)),
+        _ => TypedResults.ValidationProblem(MantenimientoBibliotecaApi.AErrores(resultado.Errores)),
+    };
+})
+.AddEndpointFilter<ValidacionDeArgumentos>()
+.ProducesValidationProblem();
+
+app.MapDelete("/api/biblioteca/fichas/{id:guid}", async Task<Results<NoContent, NotFound, Conflict<RespuestaConflicto>>> (
+    Guid id,
+    IMantenimientoBiblioteca mantenimiento,
+    CancellationToken cancellationToken) =>
+{
+    var resultado = await mantenimiento.BorrarFichaAsync(id, cancellationToken);
+    return resultado switch
+    {
+        EstadoBorradoFicha.Borrada => TypedResults.NoContent(),
+        EstadoBorradoFicha.NoEncontrada => TypedResults.NotFound(),
+        _ => TypedResults.Conflict(
+            new RespuestaConflicto("La ficha está vinculada a un tomo de la colección y no se puede borrar.")),
+    };
+});
+
+app.MapPost("/api/biblioteca/fichas/{id:guid}/coleccion", async Task<Results<Created<Cliente.ResultadoAltaBibliotecaDto>, NotFound, Conflict<RespuestaConflicto>>> (
+    Guid id,
+    ISerieWriter escritor,
+    RegistroDeEscrituras registroEscrituras,
+    CancellationToken cancellationToken) =>
+{
+    var resultado = await escritor.AgregarTomoDeFichaAsync(id, cancellationToken);
+    if (resultado.Estado == EstadoAltaTomo.NoEncontrado)
+    {
+        return TypedResults.NotFound();
+    }
+
+    if (resultado.Estado == EstadoAltaTomo.FichaDuplicada)
+    {
+        return TypedResults.Conflict(
+            new RespuestaConflicto("La ficha de Biblioteca ya está vinculada a otro tomo de la colección."));
+    }
+
+    if (resultado.Estado == EstadoAltaTomo.CodigoDuplicado)
+    {
+        return TypedResults.Conflict(
+            new RespuestaConflicto("El código EAN de la ficha ya está vinculado a otro tomo de la colección."));
+    }
+
+    var serieId = resultado.SerieId!.Value;
+    var tomoId = resultado.Id!.Value;
+    registroEscrituras.TomoCreado(serieId, tomoId);
+
+    return TypedResults.Created(
+        $"/api/series/{serieId}",
+        new Cliente.ResultadoAltaBibliotecaDto(serieId, tomoId));
+});
+
+app.MapPost("/api/biblioteca/importacion", async Task<Results<Ok<Cliente.ResultadoImportacionBibliotecaDto>, ValidationProblem>> (
+    HttpRequest request,
+    IMantenimientoBiblioteca mantenimiento,
+    CancellationToken cancellationToken) =>
+{
+    var (contenidoCsv, erroresPeticion) = await PeticionCsvApi.LeerAsync(
+        request,
+        "importación",
+        cancellationToken);
+    if (erroresPeticion.Count > 0)
+    {
+        return TypedResults.ValidationProblem(erroresPeticion);
+    }
+
+    var (filas, erroresCsv) = MantenimientoBibliotecaApi.PrepararImportacion(contenidoCsv);
+    if (filas is null)
+    {
+        return TypedResults.ValidationProblem(erroresCsv);
+    }
+
+    var resultado = await mantenimiento.ImportarAsync(filas, cancellationToken);
+    if (!resultado.Importada)
+    {
+        return TypedResults.ValidationProblem(MantenimientoBibliotecaApi.AErrores(resultado.Errores));
+    }
+
+    return TypedResults.Ok(new Cliente.ResultadoImportacionBibliotecaDto(
+        true,
+        resultado.Creadas,
+        resultado.Corregidas,
+        resultado.Errores
+            .Select(error => new Cliente.ErrorImportacionBibliotecaDto(error.Fila, error.Campo, error.Motivo))
+            .ToArray()));
+}).ProducesValidationProblem();
+
 app.MapPost("/api/conciliacion", async Task<Results<Ok<ResultadoConciliacion>, ValidationProblem>> (
     HttpRequest request,
     IConciliacionColeccion conciliacion,

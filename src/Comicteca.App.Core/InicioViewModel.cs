@@ -56,10 +56,15 @@ public sealed class TomoVista(TomoDto tomo, string serieTitulo)
 /// Listado general: solo series, con búsqueda por texto, filtro por editorial
 /// y páginas de 24. El detalle y las acciones viven en su propia pantalla.
 /// </summary>
+[System.Diagnostics.CodeAnalysis.SuppressMessage(
+    "Performance",
+    "CA1822:Mark members as static",
+    Justification = "Las propiedades de enlace de la vista se leen desde la instancia del ViewModel.")]
 public sealed class InicioViewModel : INotifyPropertyChanged
 {
     private readonly ClienteApi _api;
     private readonly ComprobadorDeSalud _salud;
+    private readonly IEscannerDeCodigo _escaner;
     private readonly ILogger<InicioViewModel> _registro;
     private readonly PropertyChangedEventHandler _alCambiarPropiedadSesion;
     private bool _suscritoASesion;
@@ -86,15 +91,21 @@ public sealed class InicioViewModel : INotifyPropertyChanged
     private string _resumen = "0 series · 0 tomos";
     private int _pagina = 1;
     private EstadoSalud? _estadoApi;
+    private string _codigoBusqueda = string.Empty;
+    private bool _buscandoCodigo;
+    private string? _errorCodigo;
+    private string? _codigoFaltante;
 
     public InicioViewModel(
         ClienteApi api,
         SesionPagina sesion,
         ComprobadorDeSalud salud,
-        ILogger<InicioViewModel>? registro = null)
+        ILogger<InicioViewModel>? registro = null,
+        IEscannerDeCodigo? escaner = null)
     {
         _api = api;
         _salud = salud;
+        _escaner = escaner ?? new EscanerNoDisponible();
         _registro = registro ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<InicioViewModel>.Instance;
 
         Sesion = sesion;
@@ -110,6 +121,9 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         ReintentarCommand = new ComandoAsync(CargarAsync);
         PaginaAnteriorCommand = new ComandoAsync(() => CambiarPaginaAsync(-1), () => PuedeIrAnterior);
         PaginaSiguienteCommand = new ComandoAsync(() => CambiarPaginaAsync(1), () => PuedeIrSiguiente);
+        BuscarCodigoCommand = new ComandoAsync(BuscarPorCodigoAsync, () => PuedeBuscarCodigo);
+        EscanearCodigoCommand = new ComandoAsync(EscanearCodigoAsync, () => PuedeBuscarCodigo);
+        CrearFichaBibliotecaCommand = new ComandoAsync(AbrirBibliotecaNuevaAsync, () => HayFaltaEnBiblioteca);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -125,6 +139,12 @@ public sealed class InicioViewModel : INotifyPropertyChanged
     public ICommand PaginaAnteriorCommand { get; }
 
     public ICommand PaginaSiguienteCommand { get; }
+
+    public ICommand BuscarCodigoCommand { get; }
+
+    public ICommand EscanearCodigoCommand { get; }
+
+    public ICommand CrearFichaBibliotecaCommand { get; }
 
     public System.Collections.ObjectModel.ObservableCollection<SerieVista> SeriesVisibles { get; } = [];
 
@@ -284,6 +304,69 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         set => Set(ref _editorialSerie, value);
     }
 
+    public string CodigoBusqueda
+    {
+        get => _codigoBusqueda;
+        set
+        {
+            if (Set(ref _codigoBusqueda, value ?? string.Empty))
+            {
+                ErrorCodigo = null;
+                EstablecerCodigoFaltante(null);
+            }
+        }
+    }
+
+    public bool BuscandoCodigo
+    {
+        get => _buscandoCodigo;
+        private set
+        {
+            if (Set(ref _buscandoCodigo, value))
+            {
+                OnPropertyChanged(nameof(PuedeBuscarCodigo));
+            }
+        }
+    }
+
+    public string? ErrorCodigo
+    {
+        get => _errorCodigo;
+        private set
+        {
+            if (Set(ref _errorCodigo, value))
+            {
+                OnPropertyChanged(nameof(HayErrorCodigo));
+            }
+        }
+    }
+
+    public string? CodigoFaltante
+    {
+        get => _codigoFaltante;
+        private set
+        {
+            if (Set(ref _codigoFaltante, value))
+            {
+                OnPropertyChanged(nameof(HayFaltaEnBiblioteca));
+                OnPropertyChanged(nameof(MensajeFaltaBiblioteca));
+            }
+        }
+    }
+
+    public bool HayErrorCodigo => !string.IsNullOrWhiteSpace(ErrorCodigo);
+
+    public bool HayFaltaEnBiblioteca => !string.IsNullOrWhiteSpace(CodigoFaltante);
+
+    public string MensajeFaltaBiblioteca =>
+        string.IsNullOrWhiteSpace(CodigoFaltante) ? string.Empty : Biblioteca.FaltaEnBiblioteca(CodigoFaltante);
+
+    public bool PuedeBuscarCodigo => HaySesion && !BuscandoCodigo;
+
+    public string TextoEscanear => Biblioteca.Escanear;
+
+    public string TextoCrearFicha => "Crear ficha en Biblioteca";
+
     public string TextoVacio
     {
         get => _textoVacio;
@@ -372,6 +455,7 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(SinSesion));
         OnPropertyChanged(nameof(NombreCuenta));
         OnPropertyChanged(nameof(MostrarLista));
+        OnPropertyChanged(nameof(PuedeBuscarCodigo));
     }
 
     /// <summary>Deja de escuchar la sesión: la pantalla ya no se ve.</summary>
@@ -516,6 +600,165 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         }
     }
 
+    /// <summary>
+    /// Busca un código tecleado: primero en la colección; si no está, en la
+    /// Biblioteca; si tampoco existe, ofrece crearlo como ficha nueva.
+    /// </summary>
+    public Task BuscarPorCodigoAsync(CancellationToken ct = default) =>
+        BuscarCodigoInternoAsync(CodigoBusqueda, ct);
+
+    /// <summary>Pide el código al escáner solo cuando el usuario pulsa el botón.</summary>
+    public async Task EscanearCodigoAsync(CancellationToken ct = default)
+    {
+        if (!HaySesion)
+        {
+            ErrorCodigo = "Inicia sesión para buscar por código.";
+            return;
+        }
+
+        if (BuscandoCodigo)
+        {
+            return;
+        }
+
+        ResultadoEscaneo resultado;
+        try
+        {
+            resultado = await _escaner.EscanearAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            RegistroEventos.BusquedaCodigoFallida(_registro, ex.GetType().Name);
+            ErrorCodigo = "No se pudo abrir el escáner. Escribe el código a mano.";
+            return;
+        }
+
+        if (resultado.Cancelado)
+        {
+            return;
+        }
+
+        if (!resultado.HayCodigo)
+        {
+            EstablecerCodigoFaltante(null);
+            ErrorCodigo = string.IsNullOrWhiteSpace(resultado.Error)
+                ? "No se pudo leer el código. Escribe el código a mano."
+                : resultado.Error;
+            return;
+        }
+
+        CodigoBusqueda = resultado.Codigo!;
+        await BuscarCodigoInternoAsync(resultado.Codigo, ct);
+    }
+
+    public async Task AbrirBibliotecaNuevaAsync(CancellationToken ct = default)
+    {
+        if (!HayFaltaEnBiblioteca || Interaccion is null)
+        {
+            return;
+        }
+
+        await Interaccion.AbrirBibliotecaAsync(codigo: CodigoFaltante, nueva: true);
+    }
+
+    private async Task BuscarCodigoInternoAsync(string? entrada, CancellationToken ct)
+    {
+        if (!HaySesion)
+        {
+            ErrorCodigo = "Inicia sesión para buscar por código.";
+            return;
+        }
+
+        ErrorCodigo = null;
+        EstablecerCodigoFaltante(null);
+
+        var normalizado = Validacion.NormalizarCodigo(entrada);
+        if (!normalizado.EsValido)
+        {
+            ErrorCodigo = normalizado.Error;
+            return;
+        }
+
+        var codigo = normalizado.Codigo!;
+        CodigoBusqueda = codigo;
+        BuscandoCodigo = true;
+
+        try
+        {
+            var tomo = await _api.BuscarTomoPorCodigoAsync(codigo, ct);
+            if (tomo is not null)
+            {
+                if (Interaccion is not null)
+                {
+                    await Interaccion.AbrirSerieAsync(tomo.Serie.Id);
+                }
+
+                return;
+            }
+
+            PaginaDeFichasBibliotecaDto pagina;
+            try
+            {
+                pagina = await _api.ListarBibliotecaAsync(
+                    new ConsultaDeFichasBiblioteca(Codigo: codigo, Pagina: 1),
+                    ct);
+            }
+            catch (ErrorApiException ex) when (ex.Estado == 404)
+            {
+                EstablecerCodigoFaltante(codigo);
+                return;
+            }
+            catch (ErrorApiException ex) when (ex.Estado == 400)
+            {
+                ErrorCodigo = ex.Message;
+                return;
+            }
+
+            var ficha = pagina.Fichas.FirstOrDefault();
+            if (ficha is null)
+            {
+                EstablecerCodigoFaltante(codigo);
+                return;
+            }
+
+            if (Interaccion is not null)
+            {
+                await Interaccion.AbrirBibliotecaAsync(fichaId: ficha.Id);
+            }
+        }
+        catch (SesionCaducadaException)
+        {
+            await Sesion.CaducarAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (ErrorApiException ex)
+        {
+            RegistroEventos.BusquedaCodigoFallida(_registro, ex.GetType().Name);
+            ErrorCodigo = ex.Estado == 400 ? ex.Message : $"No se pudo buscar el código: {ex.Message}";
+        }
+        catch (Exception ex)
+        {
+            RegistroEventos.BusquedaCodigoFallida(_registro, ex.GetType().Name);
+            ErrorCodigo = $"No se pudo buscar el código: {ex.Message}";
+        }
+        finally
+        {
+            BuscandoCodigo = false;
+        }
+    }
+
+    private void EstablecerCodigoFaltante(string? codigo)
+    {
+        CodigoFaltante = codigo;
+    }
+
     private async Task AlCambiarSesionAsync(bool haySesion)
     {
         if (haySesion)
@@ -554,6 +797,9 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         ErrorAccion = null;
         ErrorSerie = null;
         Aviso = null;
+        ErrorCodigo = null;
+        CodigoFaltante = null;
+        BuscandoCodigo = false;
         ActualizarResumen();
         OnPropertyChanged(nameof(TotalPaginas));
         OnPropertyChanged(nameof(Mostrando));
