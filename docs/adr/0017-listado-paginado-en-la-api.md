@@ -1,7 +1,7 @@
 # 0017 — Listado paginado y filtrado en la API
 
 **Fecha:** 21 de diciembre de 2026
-**Estado:** Aceptada (implementada y verificada en local; desplegada y medida en Azure el 21 de diciembre de 2026; corrección de la regresión en caliente validada en local el 25 de diciembre de 2026, pendiente de desplegar y medir en Azure)
+**Estado:** Aceptada (implementada y verificada en local; desplegada y medida en Azure el 21 de diciembre de 2026; corrección de las conexiones desplegada y medida en Azure el 25 de diciembre de 2026 en la revisión `manual-fc7929e-1`; quedan abiertos el arranque en frío y el desglose por consulta)
 
 ## De qué iba
 
@@ -71,4 +71,12 @@ Las pruebas que sostienen el cambio están en `tests/Comicteca.Tests/SeriesApiTe
 
 La regresión en caliente se atribuye —como deducción del código y de EF Core, no como medición en Azure— a la interacción entre el `Pooling=False` del ADR 0003 y las hasta siete consultas secuenciales que introdujo este ADR: sin agrupación, EF Core abre una conexión física por operación, con su inicio de sesión y autenticación, y la página en caliente podía pagar hasta siete conexiones donde la versión anterior pagaba una. La paginación no se revirtió: se mantuvo el alcance acotado y se añadió `LecturaEnUnaConexion` para que las lecturas de varias consultas compartan una sola conexión y la cierren al terminar, sin tocar `Pooling=False` ni impedir la auto-pausa de Azure SQL.
 
-La corrección está validada en local con `LecturaEnUnaConexionTests` y el resto de la suite; queda pendiente desplegarla y repetir la medición en Azure para confirmar o descartar la atribución. El arranque en frío de 31,65 s sigue siendo una deuda aparte, no explicada por esta corrección: coincide con la versión anterior y hay que separar el peso de `minReplicas: 0`, las migraciones y la siembra. El caso completo está en la [entrada de la bitácora del 25 de diciembre de 2026](../../bitacora/2026-12-25-latencia-listado-conexiones.md).
+La corrección se desplegó el 25 de diciembre de 2026 en la revisión `ca-comicteca-dev-eus2-ynl2xg--manual-fc7929e-1` con la imagen firmada `ghcr.io/lanuzalorenzo/comicteca-api@sha256:75f8fb9f96c382eea84951e9cf13daecfb4f76befd60bb8a9972d63efde9ef46` (el digest de `fc7929e`), preservando `Pooling=False`, `minReplicas: 0`, `maxReplicas: 1` y `Single`. El trabajo automático `deploy-api` falló su primer run por el límite de 54 caracteres del nombre de revisión, que se corrigió en el PR #104, así que la medida se hizo sobre la revisión manual con el mismo digest firmado. Después, el run 51850200762 de `main` desplegó la imagen de `6d564ef` en la revisión `ca-comicteca-dev-eus2-ynl2xg--api-6d564ef-50200762-1` con `/health` `Healthy`; la medida no se repitió sobre esa revisión y el camino de rollback no se ha ejercitado.
+
+Se midió en solo lectura con un token de cliente público, tras calentar la réplica y descartar la primera petición:
+
+- Dieciséis peticiones alternas a `pagina=1` y `pagina=2` con `porPagina=24` respondieron 200 en 1,69–4,44 s en total y hasta el primer byte, con mediana de 2,23 s (página 1: 2,19 s; página 2: 2,26 s). Las páginas siguen siendo distintas y ambas traen 24 series; el tamaño exacto de la respuesta y el recuento de la colección no se publican. Frente a los 2,74–3,81 s del 21 de diciembre, la mediana baja, pero la horquilla se solapa y no hay una comparación A/B en el mismo momento: la medida no permite cerrar la atribución a las conexiones repetidas.
+- La carga de una serie concreta (`GET /api/series/{id}`) tardó 1,38–1,95 s en total y hasta el primer byte en cinco peticiones, mediana 1,48 s.
+- `/health`, que no lee la base, tardó 0,83–1,61 s en tres muestras: también por encima de los 0,34–0,67 s del 21 de diciembre, lo que apunta a una latencia general incluso sin leer la base.
+
+El arranque en frío no se midió en esta tanda —se hizo calentamiento previo— y sigue siendo una deuda aparte, no explicada por esta corrección: coincide con la versión anterior y hay que separar el peso de `minReplicas: 0`, las migraciones y la siembra. El caso completo está en la [entrada de la bitácora del 25 de diciembre de 2026](../../bitacora/2026-12-25-latencia-listado-conexiones.md).

@@ -13,7 +13,7 @@ No fue un fallo de una sola línea, sino la interacción de dos decisiones corre
 1. **Agrupación de conexiones desactivada (ADR 0003).** Para que Azure SQL serverless pueda auto-pausar y no consumir la cuota gratuita, la cadena de la aplicación fija `Pooling=False`. Una conexión viva en un pool impediría el auto-pausado. La decisión sigue siendo válida.
 2. **Listado con varias consultas (ADR 0017).** Para paginar, filtrar y devolver totales y editoriales sin traer la colección entera, `EfSerieReader.ListarAsync` pasó de una lectura con `Include` a hasta siete consultas secuenciales: total filtrado, página, tomos de la página, fichas de catálogo, total de series, total de tomos y editoriales. Las de tomos y fichas se omiten cuando no hay identificadores, así que el número real depende de la página.
 
-EF Core abre y cierra la conexión en cada operación cuando la conexión no se ha abierto explícitamente antes. Con `Pooling=False`, cada apertura es una conexión física nueva. De ahí se deduce —es una atribución razonada, no una medición en Azure— que la versión anterior pagaba un inicio de sesión y la paginada podía pagar hasta siete, con TLS, inicio de sesión y, cuando aplica, obtención del token de Entra ID. La confirmación requiere desplegar la corrección y repetir las mediciones.
+EF Core abre y cierra la conexión en cada operación cuando la conexión no se ha abierto explícitamente antes. Con `Pooling=False`, cada apertura es una conexión física nueva. De ahí se deduce —es una atribución razonada, no una medición en Azure— que la versión anterior pagaba un inicio de sesión y la paginada podía pagar hasta siete, con TLS, inicio de sesión y, cuando aplica, obtención del token de Entra ID. Tras desplegar y medir, la confirmación requiere repetir las mediciones en Azure en condiciones comparables.
 
 La deuda estaba escondida por tres motivos:
 
@@ -45,13 +45,25 @@ Las lecturas de una sola consulta se quedaron como estaban. No se tocó `Pooling
 - `dotnet format Comicteca.slnx --verify-no-changes --no-restore`: sin cambios.
 - `gitleaks detect --source . --redact --verbose --exit-code 2`: sin hallazgos en 142 commits.
 
-La comparación de tiempos local y de Azure está en el [ADR 0017](../docs/adr/0017-listado-paginado-en-la-api.md). Esta entrada no sustituye una medición desplegada: la atribución de la regresión en caliente a las conexiones repetidas sigue pendiente de confirmarla en Azure.
+La comparación de tiempos local y de Azure está en el [ADR 0017](../docs/adr/0017-listado-paginado-en-la-api.md).
+
+## Medida en Azure (25 de diciembre de 2026)
+
+La corrección se desplegó el mismo día en la revisión `ca-comicteca-dev-eus2-ynl2xg--manual-fc7929e-1` con la imagen firmada `ghcr.io/lanuzalorenzo/comicteca-api@sha256:75f8fb9f96c382eea84951e9cf13daecfb4f76befd60bb8a9972d63efde9ef46`, el digest de `fc7929e`, preservando `Pooling=False`, `minReplicas: 0`, `maxReplicas: 1` y `Single`. El trabajo automático `deploy-api` falló su primer run por el límite de 54 caracteres del nombre de revisión, así que la medida se hizo sobre la revisión manual con el mismo digest firmado. El sufijo se corrigió en el PR #104 y el run 51850200762 de `main` desplegó la imagen de `6d564ef` en la revisión `ca-comicteca-dev-eus2-ynl2xg--api-6d564ef-50200762-1` con `/health` `Healthy`; la medida no se repitió sobre esa revisión y el camino de rollback no se ha ejercitado.
+
+Se midió en solo lectura con un token de cliente público, tras calentar la réplica y descartar la primera petición:
+
+- Páginas 1 y 2 con `porPagina=24`: 16 peticiones alternas respondieron 200 en 1,69–4,44 s en total y hasta el primer byte, mediana 2,23 s. Ambas páginas son distintas y traen 24 series; no se publican recuentos de la colección ni tamaño de respuesta.
+- Una serie concreta (`GET /api/series/{id}`): 1,38–1,95 s en cinco peticiones, mediana 1,48 s.
+- `/health`: 0,83–1,61 s en tres muestras.
+
+Frente a los 2,74–3,81 s del 21 de diciembre, la mediana de las páginas baja, pero la horquilla se solapa y no hay un A/B en el mismo momento; la medida no permite cerrar la atribución a las conexiones repetidas. Las páginas y la serie siguen por encima del segundo; `/health` también subió frente a los 0,34–0,67 s del 21 de diciembre, lo que apunta a latencia general incluso sin leer la base. El arranque en frío no se midió en esta tanda.
 
 ## Qué sigue pendiente
 
-- **Desplegar y medir en Azure.** El código está corregido y validado en local, pero la regresión solo se puede dar por cerrada cuando se despliegue la nueva imagen y se repitan las mediciones de página en caliente. El despliegue y cualquier cambio de Azure requieren autorización explícita del propietario. Si las páginas bajan respecto a la medición del 21 de diciembre, se confirmará la atribución; si no, habrá que revisar la ruta desplegada o añadir telemetría por consulta.
+- **Lentitud general de lectura.** El propietario observa que todas las páginas de carga de datos van lentas, incluida la carga de una serie; la medida del 25 de diciembre cuantifica páginas en mediana de 2,23 s y una serie en 1,48 s. Hay que añadir telemetría o métricas por consulta y hacer una comparación controlada antes de dar por cerrada la atribución o tocar más código; hoy el despliegue no tiene Application Insights.
+- **Despliegue automático.** El primer run de `deploy-api` falló por el límite de 54 caracteres del nombre de revisión, aunque la credencial OIDC ya estaba corregida; el sufijo se acortó en el PR #104 y el run 51850200762 de `main` desplegó la revisión `ca-comicteca-dev-eus2-ynl2xg--api-6d564ef-50200762-1` con `/health` `Healthy`. Queda sin ejercitar el camino de rollback.
 - **Arranque en frío.** Sus 31,65 s no cambian con esta corrección. Las opciones son asumir el coste de mantener una réplica mínima (`minReplicas: 1`), sacar migraciones y siembra del arranque o aceptar el arranque en frío como contrapartida de la escala a cero. Es una decisión de coste y producto, no un cambio técnico automático.
-- **Medición desglosada.** Si vuelve a aparecer una regresión, conviene tener telemetría o métricas por consulta antes de tocar más código; hoy el despliegue no tiene Application Insights.
 
 ## Deuda relacionada no corregida
 
