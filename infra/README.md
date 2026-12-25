@@ -11,8 +11,9 @@
 > alertas, que no están desplegados**: faltan el despliegue y la primera traza
 > real, igual que en [`docs/capacidades.md`](../docs/capacidades.md). Crear o
 > cambiar recursos exige autorización explícita del propietario; al fusionar en
-> `main` se publica sola la web y se renueva sola la revisión de la API, pendiente
-> de su primer run (**Parcial**); cada workflow admite su propio
+> `main` se publica sola la web y se renueva sola la revisión de la API, con el
+> primer run validado el 25 de diciembre de 2026 (run 51850200762); el rollback
+> sigue sin ejercitarse (**Parcial**); cada workflow admite su propio
 > `workflow_dispatch` sobre `main`.
 >
 > **Evidencia:** el despliegue, la restauración de la copia automática y el gasto
@@ -105,9 +106,10 @@ anota la revisión y la imagen en el resumen del run, comprueba que
 reintentos y timeout amplio, porque la Container App escala a cero
 (`minReplicas: 0`) y el arranque en frío medido es de unos 32 s. Si falla la
 actualización o la verificación, revierte con otro sufijo a la imagen anterior y
-comprueba también su `/health`. La primera ejecución de `main` con este flujo
-queda pendiente de comprobar; hasta entonces el despliegue automático está
-**Parcial**.
+comprueba también su `/health`. El primer despliegue automático de `main` quedó
+validado el 25 de diciembre de 2026 en el run 51850200762 (`6d564ef`, revisión
+`ca-comicteca-dev-eus2-ynl2xg--api-6d564ef-50200762-1`, `/health` `Healthy`);
+el rollback no se ha ejercitado y la capacidad sigue **Parcial**.
 
 Si hace falta rehacer el despliegue a mano —por ejemplo, tras una auditoría o
 si se cambia la plantilla—, el procedimiento sigue siendo:
