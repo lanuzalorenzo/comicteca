@@ -26,7 +26,7 @@ Cuatro fases, como montar una tienda: primero el género, luego el local, despu�
 - Entrada con Entra ID.
 - Prueba: la consulta de Cost Management del mes —0 € de aplicación y 0,06 € de vCore el 29 de noviembre de 2026, día de las restauraciones— y esta matriz actualizada. La factura no es accesible con los permisos de la cuenta.
 - La IaC está en [`infra/`](../infra/README.md): se compila y se escanea en el CI y está desplegada en `rg-comicteca-dev` desde el 28 de noviembre de 2026; la base tiene la colección real del propietario desde ese día, la prueba de sesión real quedó hecha el 29 de noviembre de 2026, ese mismo día se restauró la copia automática de la base y se comprobó con el mismo recuento, y el gasto medido del mes fue de 0 € de aplicación más 0,06 € puntuales atribuidos a la verificación de la copia.
-- La publicación de la web la desencadena cada fusión en `main`, por decisión mía; crear recursos nuevos o desplegar piezas que no sean la web sigue exigiendo mi autorización explícita.
+- La publicación de la web la desencadena cada fusión en `main`, por decisión mía; el despliegue de la API se añade al mismo flujo con la imagen firmada y está pendiente de su primer run (**Parcial**). Crear recursos nuevos o cambiar la infraestructura sigue exigiendo mi autorización explícita.
 
 La decisión y sus números están en el [ADR 0003](adr/0003-hospedaje-de-la-api.md).
 

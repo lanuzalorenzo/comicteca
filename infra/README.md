@@ -1,6 +1,6 @@
 # Infraestructura
 
-> **Estado:** Parcial (2026-11-30). La pila de la fase 2 desplegada en
+> **Estado:** Parcial (2026-12-25). La pila de la fase 2 desplegada en
 > `rg-comicteca-dev` sigue Validada: Static Web App, Log Analytics, entorno de
 > Container Apps, API, identidades, servidor SQL con la base gratuita y
 > presupuesto de 1 €. La web está publicada y medida; la sesión real quedó
@@ -10,8 +10,10 @@
 > incluye además Application Insights, el grupo de acción opcional y las tres
 > alertas, que no están desplegados**: faltan el despliegue y la primera traza
 > real, igual que en [`docs/capacidades.md`](../docs/capacidades.md). Crear o
-> cambiar recursos exige autorización explícita del propietario; la web se
-> publica sola al fusionar en `main`.
+> cambiar recursos exige autorización explícita del propietario; al fusionar en
+> `main` se publica sola la web y se renueva sola la revisión de la API, pendiente
+> de su primer run (**Parcial**); cada workflow admite su propio
+> `workflow_dispatch` sobre `main`.
 >
 > **Evidencia:** el despliegue, la restauración de la copia automática y el gasto
 > medido están en [`docs/plan.md`](../docs/plan.md).
@@ -83,9 +85,31 @@ Regiones, por las restricciones de la suscripción: la web y el cómputo en
 ## Revisión de la API
 
 La imagen de la API se publica en `main` con `container-publish.yml` —firma,
-SBOM y atestación—, pero el recurso `api` no cambia de imagen solo: la revisión
-vigente sigue apuntando a la anterior hasta que se actualiza. Con la aplicación
-ya desplegada, el procedimiento es:
+SBOM y atestación— y, tras verificarla, un trabajo separado `deploy-api` del
+mismo workflow renueva la revisión del recurso `api` con ese digest. El trabajo
+de publicación no lleva el entorno `api` ni variables de Azure; el despliegue
+sí, junto con la autenticación OIDC de GitHub contra Azure, sin secretos: una
+identidad federada para el entorno `api` de GitHub, cuyo sujeto es
+`repo:lanuzalorenzo/comicteca:environment:api`, con el rol `Contributor`
+asignado solo al recurso `ca-comicteca-dev-eus2-ynl2xg`. Las variables del
+entorno `api` son `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`,
+`AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP` y `AZURE_CONTAINER_APP`. El
+entorno solo admite la rama `main`; el despliegue se dispara al fusionar en
+`main` y también con `workflow_dispatch` sobre `main`. El digest pasa de
+`publish` a `deploy-api` en un artefacto `api-image-<run_id>`.
+
+Cada ejecución usa el sufijo `api-<8 caracteres del SHA>-<run_id>-<intento>`,
+anota la revisión y la imagen en el resumen del run, comprueba que
+`latestRevisionName` coincide con la revisión nueva y sondea `/health` con
+reintentos y timeout amplio, porque la Container App escala a cero
+(`minReplicas: 0`) y el arranque en frío medido es de unos 32 s. Si falla la
+actualización o la verificación, revierte con otro sufijo a la imagen anterior y
+comprueba también su `/health`. La primera ejecución de `main` con este flujo
+queda pendiente de comprobar; hasta entonces el despliegue automático está
+**Parcial**.
+
+Si hace falta rehacer el despliegue a mano —por ejemplo, tras una auditoría o
+si se cambia la plantilla—, el procedimiento sigue siendo:
 
 ```bash
 az containerapp update \
@@ -104,10 +128,9 @@ curl -fsS https://ca-comicteca-dev-eus2-ynl2xg.delightfulriver-5251b26a.eastus2.
 ```
 
 Se usa el digest, no la etiqueta, para que la revisión quede atada al artefacto
-firmado. El comando se ejecuta solo con autorización explícita del propietario:
-cambia un recurso de Azure. No se ha ejecutado todavía desde el repositorio, así
-que su estado es **Runbook preparado**, no Validado; la evidencia que lo cerrará
-es una revisión nueva con la imagen firmada y `/health` en `Healthy`.
+firmado. Cambiar recursos de Azure a mano sigue exigiendo autorización explícita
+del propietario; el despliegue automático se dispara al fusionar en `main` o con
+`workflow_dispatch` sobre `main`, con los checks del ruleset ya en verde.
 
 ## Nombres
 

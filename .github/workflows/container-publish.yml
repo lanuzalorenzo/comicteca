@@ -139,3 +139,210 @@ jobs:
             echo "Digest: ${{ steps.imagen.outputs.digest }}"
             echo "SHA-256 del SBOM: $(sha256sum "${{ matrix.imagen }}.cdx.json" | cut -d' ' -f1)"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      # El digest de la API se pasa al trabajo de despliegue en un artefacto con
+      # nombre único por ejecución: así no se mezclan runs y el despliegue
+      # consume exactamente la imagen que se acaba de verificar. `overwrite`
+      # permite reejecutar todo el workflow sin chocar con el artefacto previo.
+      - name: Guardar el digest firmado de la API
+        if: matrix.imagen == 'comicteca-api'
+        run: |
+          set -euo pipefail
+          mkdir -p digest
+          printf '%s\n' "ghcr.io/${{ github.repository_owner }}/comicteca-api@${{ steps.imagen.outputs.digest }}" > digest/api-image.txt
+
+      - name: Subir el digest firmado de la API
+        if: matrix.imagen == 'comicteca-api'
+        uses: actions/upload-artifact@v7
+        with:
+          name: api-image-${{ github.run_id }}
+          path: digest/api-image.txt
+          retention-days: 1
+          if-no-files-found: error
+          overwrite: true
+
+  # El despliegue vive en su propio trabajo para que el entorno `api` de GitHub
+  # —variables de Azure e identidad federada, sin secretos— no quede expuesto a
+  # la matriz que también publica y firma la web. La API se despliega al fusionar
+  # en main y también con un `workflow_dispatch` sobre main, con el mismo digest
+  # que se acaba de firmar y verificar. La web no usa esta vía: se sirve desde
+  # Static Web Apps.
+  deploy-api:
+    name: Desplegar la API con el digest firmado
+    needs: publish
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: api
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - name: Descargar el digest firmado de la API
+        uses: actions/download-artifact@v7
+        with:
+          name: api-image-${{ github.run_id }}
+          path: digest
+
+      - name: Leer el digest de la API
+        id: digest
+        run: |
+          set -euo pipefail
+          image="$(tr -d '\r\n' < digest/api-image.txt)"
+          case "$image" in
+            ghcr.io/*@sha256:*) ;;
+            *)
+              echo "Digest inesperado: ${image:-vacío}" >&2
+              exit 1
+              ;;
+          esac
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
+      - name: Iniciar sesión en Azure con OIDC
+        # Fijada por SHA; el comentario dice la etiqueta que corresponde.
+        uses: azure/login@dd104cccd42cbd608de2c6d3d0c5822097a29b4e # v3.1.1
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Actualizar la revisión de la API con el digest firmado
+        id: desplegar
+        env:
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          AZURE_CONTAINER_APP: ${{ vars.AZURE_CONTAINER_APP }}
+          IMAGE: ${{ steps.digest.outputs.image }}
+        run: |
+          set -euo pipefail
+          previous="$(az containerapp show \
+            --name "$AZURE_CONTAINER_APP" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --query "properties.template.containers[?name=='api'].image | [0]" -o tsv)"
+          if [ -z "$previous" ] || [ "$previous" = "None" ]; then
+            echo "No se pudo leer la imagen vigente de la API" >&2
+            exit 1
+          fi
+          suffix="api-${GITHUB_SHA:0:8}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          revision="${AZURE_CONTAINER_APP}--${suffix}"
+          echo "PREVIOUS_IMAGE=$previous" >> "$GITHUB_ENV"
+          echo "DEPLOY_REVISION=$revision" >> "$GITHUB_ENV"
+          echo "DEPLOY_STARTED=1" >> "$GITHUB_ENV"
+          az containerapp update \
+            --name "$AZURE_CONTAINER_APP" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --image "$IMAGE" \
+            --revision-suffix "$suffix"
+          {
+            echo "### Revisión desplegada"
+            echo "Revisión: $revision"
+            echo "Imagen: $IMAGE"
+            echo "Imagen anterior: $previous"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Comprobar que la revisión vigente es la nueva y la API responde sana
+        env:
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          AZURE_CONTAINER_APP: ${{ vars.AZURE_CONTAINER_APP }}
+        run: |
+          set -euo pipefail
+          # La Container App escala a cero (minReplicas: 0): el arranque en frío
+          # medido es de unos 32 s, así que no se espera `healthState=Healthy`
+          # antes de tráfico; se comprueba que la revisión vigente es la nueva y
+          # se sondea /health con reintentos y timeout suficiente para el arranque.
+          latest="$(az containerapp show \
+            --name "$AZURE_CONTAINER_APP" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --query properties.latestRevisionName -o tsv)"
+          if [ "$latest" != "$DEPLOY_REVISION" ]; then
+            echo "La revisión vigente es ${latest:-desconocida} y se esperaba $DEPLOY_REVISION" >&2
+            exit 1
+          fi
+          fqdn="$(az containerapp show \
+            --name "$AZURE_CONTAINER_APP" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --query properties.configuration.ingress.fqdn -o tsv)"
+          fallos=0
+          for intento in $(seq 1 24); do
+            if respuesta="$(curl -fsS --max-time 30 "https://$fqdn/health" 2>/dev/null)"; then
+              echo "API sana en https://$fqdn/health (intento $intento): $respuesta"
+              exit 0
+            fi
+            # Si la revisión falla de forma terminal, no se espera el resto del
+            # bucle: el rollback debe devolver el servicio cuanto antes.
+            estado="$(az containerapp revision show \
+              --name "$AZURE_CONTAINER_APP" \
+              --revision "$DEPLOY_REVISION" \
+              --resource-group "$AZURE_RESOURCE_GROUP" \
+              --query "[properties.provisioningState, properties.healthState]" -o tsv 2>/dev/null || true)"
+            provision="$(printf '%s\n' "$estado" | sed -n '1p')"
+            salud="$(printf '%s\n' "$estado" | sed -n '2p')"
+            if [ "$provision" = "Failed" ]; then
+              echo "La revisión $DEPLOY_REVISION falló al aprovisionarse" >&2
+              exit 1
+            fi
+            if [ "$salud" = "Unhealthy" ]; then
+              fallos=$((fallos + 1))
+              # El arranque en frío medido ronda los 32 s y la sonda de inicio
+              # admite hasta 150 s: se exige un minuto largo de Unhealthy seguido
+              # para no revertir un arranque lento normal.
+              if [ "$fallos" -ge 12 ]; then
+                echo "La revisión $DEPLOY_REVISION quedó Unhealthy" >&2
+                exit 1
+              fi
+            else
+              fallos=0
+            fi
+            sleep 5
+          done
+          echo "La API no respondió sana en https://$fqdn/health" >&2
+          exit 1
+
+      # En modo Single, actualizar la imagen crea una revisión nueva y le pasa el
+      # tráfico: si la verificación falla, se vuelve a la imagen anterior con
+      # otro sufijo único y se comprueba que el rollback también responde sano.
+      - name: Revertir a la imagen anterior si falla el despliegue
+        if: ${{ failure() || cancelled() }}
+        env:
+          AZURE_RESOURCE_GROUP: ${{ vars.AZURE_RESOURCE_GROUP }}
+          AZURE_CONTAINER_APP: ${{ vars.AZURE_CONTAINER_APP }}
+        run: |
+          set -euo pipefail
+          if [ "${DEPLOY_STARTED:-}" != "1" ]; then
+            echo "No se llegó a actualizar la API; no hace falta revertir."
+            exit 0
+          fi
+          if [ -n "${PREVIOUS_IMAGE:-}" ] && [ "$PREVIOUS_IMAGE" != "None" ]; then
+            :
+          else
+            echo "No hay imagen anterior registrada para revertir" >&2
+            exit 1
+          fi
+          suffix="rollback-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          revision="${AZURE_CONTAINER_APP}--${suffix}"
+          echo "Revirtiendo a $PREVIOUS_IMAGE"
+          az containerapp update \
+            --name "$AZURE_CONTAINER_APP" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --image "$PREVIOUS_IMAGE" \
+            --revision-suffix "$suffix"
+          latest="$(az containerapp show \
+            --name "$AZURE_CONTAINER_APP" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --query properties.latestRevisionName -o tsv)"
+          if [ "$latest" != "$revision" ]; then
+            echo "El rollback no es la revisión vigente: ${latest:-desconocida} (esperada $revision)" >&2
+            exit 1
+          fi
+          fqdn="$(az containerapp show \
+            --name "$AZURE_CONTAINER_APP" \
+            --resource-group "$AZURE_RESOURCE_GROUP" \
+            --query properties.configuration.ingress.fqdn -o tsv)"
+          fallos=0
+          for intento in $(seq 1 24); do
+            if respuesta="$(curl -fsS --max-time 30 "https://$fqdn/health" 2>/dev/null)"; then
+              echo "Rollback sano en $revision (intento $intento): $respuesta"
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "El rollback no respondió sano en https://$fqdn/health" >&2
+          exit 1
