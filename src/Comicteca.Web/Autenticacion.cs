@@ -75,17 +75,25 @@ public static class Autenticacion
         var conocidas = configuracion
             .GetSection("Autenticacion:AuthoritiesConocidas")
             .Get<string[]>() ?? [];
+        var autoridadesConocidas = new List<string>(conocidas.Length);
         foreach (var conocida in conocidas)
         {
             // Solo direcciones locales: la lista existe para la prueba de
             // interfaz y no puede aceptar un emisor público.
-            if (!Uri.TryCreate(conocida, UriKind.Absolute, out var emisor) || !emisor.IsLoopback)
+            if (!Uri.TryCreate(conocida, UriKind.Absolute, out var emisorLocal) || !emisorLocal.IsLoopback)
             {
                 throw new InvalidOperationException(
                     $"Autenticacion:AuthoritiesConocidas solo admite emisores locales, y «{conocida}» " +
                     "no lo es. Es una facilidad de la prueba de interfaz, no una forma de aceptar " +
                     "un emisor ajeno.");
             }
+
+            // MSAL compara las autoridades conocidas con el host y el puerto
+            // del entorno del token (sin esquema). Pasar la URL completa deja
+            // el emisor local fuera de esa comparación y, al recargar, MSAL
+            // encuentra la cuenta pero descarta su credencial: la sesión
+            // parecería cerrada aunque siga en sessionStorage.
+            autoridadesConocidas.Add(emisorLocal.Authority);
         }
 
         servicios.AddMsalAuthentication(opciones =>
@@ -95,9 +103,9 @@ public static class Autenticacion
             opciones.ProviderOptions.DefaultAccessTokenScopes.Add(ambito);
             opciones.ProviderOptions.LoginMode = "redirect";
 
-            if (conocidas.Length > 0)
+            if (autoridadesConocidas.Count > 0)
             {
-                opciones.ProviderOptions.Authentication.KnownAuthorities = conocidas;
+                opciones.ProviderOptions.Authentication.KnownAuthorities = [.. autoridadesConocidas];
             }
         });
         servicios.AddAuthorizationCore();

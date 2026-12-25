@@ -1,0 +1,1112 @@
+@page "/biblioteca"
+@implements IDisposable
+@using System.Globalization
+@using System.Net
+@using System.Text
+@using Comicteca.Client
+@using Mensajes = Comicteca.Client.Biblioteca
+@inject HttpClient Http
+@inject NavigationManager Navegacion
+@inject AuthenticationStateProvider EstadoDeAutenticacion
+@inject IJSRuntime JS
+
+<PageTitle>@Mensajes.Titulo — Comicteca</PageTitle>
+
+<AuthorizeView>
+    <Authorizing>
+        <p class="aviso" role="status" aria-live="polite">Cargando…</p>
+    </Authorizing>
+    <NotAuthorized>
+        <section class="entrada" aria-labelledby="titulo-entrada">
+            <div class="entrada-marca">
+                <p class="entrada-etiqueta">Colección personal</p>
+                <h1 id="titulo-entrada">Comicteca</h1>
+                <p>@Mensajes.SinSesion</p>
+                <button type="button" class="boton boton-entrada" @onclick="AbrirSesion">Iniciar sesión</button>
+            </div>
+        </section>
+    </NotAuthorized>
+    <Authorized>
+        <a class="volver" href="/">@Mensajes.VolverColeccion</a>
+
+        <header class="biblioteca-cabecera">
+            <h1>@Mensajes.Titulo</h1>
+            <p class="resumen">@Mensajes.Subtitulo</p>
+            <p class="biblioteca-ayuda">@Mensajes.Ayuda</p>
+        </header>
+
+        @if (Cargando)
+        {
+            <p class="aviso estado-carga" role="status" aria-live="polite">
+                <span class="cargador" aria-hidden="true"></span>
+                <span>@Mensajes.Cargando</span>
+            </p>
+        }
+        else if (Error is not null)
+        {
+            <p class="aviso error" role="alert">@Error</p>
+            <button type="button" class="boton boton-secundario" @onclick="ReintentarAsync">@Mensajes.Reintentar</button>
+        }
+        else
+        {
+            <div class="barra-coleccion">
+                <p class="resumen biblioteca-resumen">@Mensajes.Resumen(_pagina.Total)</p>
+                <div class="barra-acciones">
+                    <button type="button" class="boton" disabled="@Actualizando" @onclick="() => AbrirNuevaFichaAsync()">
+                        @Mensajes.NuevaFicha
+                    </button>
+                    <button type="button" class="boton boton-secundario" disabled="@Actualizando" @onclick="AbrirImportacionAsync">
+                        @Mensajes.Importar
+                    </button>
+                </div>
+            </div>
+
+            @if (Mensaje is not null)
+            {
+                <p class="aviso exito" role="status">@Mensaje</p>
+            }
+
+            @if (ErrorAccion is not null)
+            {
+                <p class="aviso error" role="alert">@ErrorAccion</p>
+            }
+
+            <p class="estado-carga" role="status" aria-live="polite">
+                @if (Actualizando)
+                {
+                    <span class="cargador" aria-hidden="true"></span>
+                    <span>Actualizando la Biblioteca…</span>
+                }
+            </p>
+
+            <form class="biblioteca-filtros" @onsubmit="BuscarDesdeFormularioAsync" @onsubmit:preventDefault>
+                <h2 class="panel-titulo">Buscar fichas</h2>
+                <div class="biblioteca-filtros-campos">
+                    <div class="campo">
+                        <label for="biblioteca-codigo">Código EAN/ISBN</label>
+                        <div class="campo-codigo">
+                            <input id="biblioteca-codigo"
+                                   type="text"
+                                   inputmode="numeric"
+                                   autocomplete="off"
+                                   placeholder="EAN-13 o ISBN"
+                                   @bind="FiltroCodigo"
+                                   @bind:event="oninput" />
+                            <button type="button" class="boton boton-secundario"
+                                    disabled="@(Actualizando || GuardandoFicha)"
+                                    @onclick="EscanearFiltroAsync">@Mensajes.Escanear</button>
+                        </div>
+                        @if (ErrorCodigo is not null)
+                        {
+                            <p class="aviso error campo-error" role="alert">@ErrorCodigo</p>
+                        }
+                    </div>
+                    <div class="campo">
+                        <label for="biblioteca-titulo">Título</label>
+                        <input id="biblioteca-titulo" type="search" autocomplete="off"
+                               placeholder="Título" @bind="FiltroTitulo" @bind:event="oninput" />
+                    </div>
+                    <div class="campo">
+                        <label for="biblioteca-coleccion">Colección</label>
+                        <input id="biblioteca-coleccion" type="search" autocomplete="off"
+                               placeholder="Colección" @bind="FiltroColeccion" @bind:event="oninput" />
+                    </div>
+                    <div class="campo">
+                        <label for="biblioteca-editorial">Editorial</label>
+                        <input id="biblioteca-editorial" type="search" autocomplete="off"
+                               placeholder="Editorial" @bind="FiltroEditorial" @bind:event="oninput" />
+                    </div>
+                    <div class="campo">
+                        <label for="biblioteca-numero">Número</label>
+                        <input id="biblioteca-numero" type="text" inputmode="numeric" autocomplete="off"
+                               placeholder="Número" @bind="FiltroNumero" @bind:event="oninput" />
+                    </div>
+                </div>
+                @if (ErrorFiltros is not null)
+                {
+                    <p class="aviso error campo-error" role="alert">@ErrorFiltros</p>
+                }
+                <div class="acciones">
+                    <button type="submit" class="boton" disabled="@Actualizando">@Mensajes.Buscar</button>
+                    <button type="button" class="boton boton-secundario" disabled="@Actualizando" @onclick="LimpiarFiltrosAsync">
+                        Limpiar filtros
+                    </button>
+                </div>
+            </form>
+
+            @if (CodigoFaltante is not null)
+            {
+                <div class="biblioteca-falta" role="status">
+                    <p>@Mensajes.FaltaEnBiblioteca(CodigoFaltante)</p>
+                    <div class="acciones">
+                        <button type="button" class="boton" disabled="@Actualizando"
+                                @onclick="() => AbrirNuevaFichaAsync(CodigoFaltante)">
+                            Crear ficha con este código
+                        </button>
+                    </div>
+                </div>
+            }
+
+            <section class="biblioteca-contenido" aria-busy="@(Actualizando ? "true" : "false")">
+                @if (_pagina.Fichas.Length == 0)
+                {
+                    @if (CodigoFaltante is null)
+                    {
+                        <p class="aviso">@Mensajes.TextoVacio</p>
+                    }
+                }
+                else
+                {
+                    @if (CodigoEncontrado is not null)
+                    {
+                        <p class="aviso exito" role="status">
+                            Ficha localizada para el código @CodigoEncontrado.
+                        </p>
+                    }
+                    <ul class="biblioteca-lista" aria-label="@Mensajes.Titulo">
+                        @foreach (var ficha in _pagina.Fichas)
+                        {
+                            <li class="biblioteca-ficha" @key="ficha.Id">
+                                <h2 class="biblioteca-titulo">@ficha.Titulo</h2>
+                                <p class="biblioteca-detalle">@Mensajes.Detalle(ficha)</p>
+                                <p class="biblioteca-codigo">@Mensajes.Codigo(ficha)</p>
+                                <div class="biblioteca-acciones-ficha">
+                                    <button type="button" class="boton"
+                                            disabled="@Operando"
+                                            aria-label="@($"{Mensajes.LoTengo}: {ficha.Titulo}")"
+                                            @onclick="() => LoTengoAsync(ficha)">@Mensajes.LoTengo</button>
+                                    <button type="button" class="boton boton-secundario"
+                                            disabled="@Operando"
+                                            aria-label="@($"{Mensajes.Editar}: {ficha.Titulo}")"
+                                            @onclick="() => AbrirEditarAsync(ficha)">@Mensajes.Editar</button>
+                                    <button type="button" class="boton boton-peligro"
+                                            disabled="@Operando"
+                                            aria-label="@($"{Mensajes.Borrar}: {ficha.Titulo}")"
+                                            @onclick="() => AbrirDialogoBorrarAsync(ficha)">@Mensajes.Borrar</button>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+
+                    @if (_pagina.Total > 0)
+                    {
+                        <nav class="paginado" aria-label="Páginas de la Biblioteca" aria-busy="@(Actualizando ? "true" : "false")">
+                            <button type="button" class="boton boton-secundario"
+                                    disabled="@(Actualizando || _pagina.Pagina <= 1)"
+                                    @onclick="PaginaAnteriorAsync">Anterior</button>
+                            <span class="paginado-texto">
+                                @if (Actualizando)
+                                {
+                                    <span class="cargador" aria-hidden="true"></span>
+                                }
+                                <span>Página @_pagina.Pagina de @TotalPaginas · @Mostrando</span>
+                            </span>
+                            <button type="button" class="boton boton-secundario"
+                                    disabled="@(Actualizando || _pagina.Pagina >= TotalPaginas)"
+                                    @onclick="PaginaSiguienteAsync">Siguiente</button>
+                        </nav>
+                    }
+                }
+            </section>
+
+            <dialog id="dialogo-ficha" class="dialogo dialogo-ancho" aria-labelledby="titulo-dialogo-ficha">
+                <form @onsubmit="GuardarFichaAsync" @onsubmit:preventDefault>
+                    <h2 id="titulo-dialogo-ficha">@TituloDialogoFicha</h2>
+                    <div class="campos">
+                        <div class="campo">
+                            <label for="ficha-coleccion">Colección</label>
+                            <input id="ficha-coleccion" @bind="FichaColeccion" autocomplete="off" />
+                        </div>
+                        <div class="campo">
+                            <label for="ficha-titulo">Título</label>
+                            <input id="ficha-titulo" @bind="FichaTitulo" autocomplete="off" />
+                        </div>
+                        <div class="campo">
+                            <label for="ficha-editorial">Editorial</label>
+                            <input id="ficha-editorial" @bind="FichaEditorial" autocomplete="off" />
+                        </div>
+                        <div class="campo">
+                            <label for="ficha-numero">Número</label>
+                            <input id="ficha-numero" type="text" inputmode="numeric" @bind="FichaNumero" autocomplete="off" />
+                        </div>
+                        <div class="campo">
+                            <label for="ficha-edicion">Edición</label>
+                            <input id="ficha-edicion" @bind="FichaEdicion" autocomplete="off" />
+                        </div>
+                        <div class="campo campo-completo">
+                            <label for="ficha-codigo">Código EAN/ISBN</label>
+                            <div class="campo-codigo">
+                                <input id="ficha-codigo" type="text" inputmode="numeric" autocomplete="off"
+                                       @bind="FichaCodigo" />
+                                <button type="button" class="boton boton-secundario"
+                                        disabled="@GuardandoFicha"
+                                        @onclick="EscanearFichaAsync">@Mensajes.Escanear</button>
+                            </div>
+                        </div>
+                    </div>
+                    @if (ErrorFicha is not null)
+                    {
+                        <p class="aviso error" role="alert">@ErrorFicha</p>
+                    }
+                    <div class="acciones">
+                        <button type="button" class="boton boton-secundario" @onclick="CerrarDialogoFicha">
+                            @Mensajes.Cancelar
+                        </button>
+                        <button type="submit" class="boton" disabled="@GuardandoFicha">@Mensajes.Guardar</button>
+                    </div>
+                </form>
+            </dialog>
+
+            <dialog id="dialogo-borrar-ficha" class="dialogo" aria-labelledby="titulo-dialogo-borrar-ficha">
+                <h2 id="titulo-dialogo-borrar-ficha">Borrar ficha</h2>
+                <p class="dialogo-texto">
+                    ¿Borrar «@(FichaParaBorrar is null ? "esta ficha" : FichaParaBorrar.Titulo)» de la Biblioteca?
+                    No se puede deshacer.
+                </p>
+                <div class="acciones">
+                    <button type="button" class="boton boton-secundario" @onclick="CerrarDialogoBorrar">@Mensajes.Cancelar</button>
+                    <button type="button" class="boton boton-peligro" disabled="@Operando"
+                            @onclick="BorrarFichaAsync">Sí, borrar ficha</button>
+                </div>
+            </dialog>
+
+            <dialog id="dialogo-importar" class="dialogo dialogo-ancho" aria-labelledby="titulo-dialogo-importar">
+                <form @onsubmit="ImportarCsvAsync" @onsubmit:preventDefault>
+                    <h2 id="titulo-dialogo-importar">@Mensajes.Importar</h2>
+                    <p class="dialogo-texto">
+                        Cabecera: <code>Coleccion,Titulo,Editorial,Numero,Edicion,CodigoEan</code>.
+                        Se valida todo el archivo antes de escribir: si hay un error no se importa nada.
+                    </p>
+                    <div class="campos campos-columna">
+                        <div class="campo">
+                            <label for="importar-archivo">Archivo CSV</label>
+                            <InputFile id="importar-archivo" accept=".csv,text/csv" OnChange="LeerArchivoAsync" />
+                        </div>
+                        <div class="campo campo-completo">
+                            <label for="importar-csv">Contenido CSV</label>
+                            <textarea id="importar-csv" rows="8" @bind="Csv"></textarea>
+                        </div>
+                    </div>
+                    @if (ResultadoImportacion is not null || _erroresImportacion.Length > 0)
+                    {
+                        <div class="importacion-resultado" role="status">
+                            <p>
+                                @(ResultadoImportacion is { Importada: true }
+                                    ? $"Importación completada: {ResultadoImportacion!.Creadas} creadas, {ResultadoImportacion.Corregidas} corregidas."
+                                    : "No se importó nada: corrige estos errores.")
+                            </p>
+                            @if (ErroresImportacion.Length > 0)
+                            {
+                                <ul class="importacion-errores" aria-label="Errores de importación">
+                                    @foreach (var errorImportacion in ErroresImportacion)
+                                    {
+                                        <li>@FilaError(errorImportacion)</li>
+                                    }
+                                </ul>
+                            }
+                        </div>
+                    }
+                    @if (ErrorImportacion is not null)
+                    {
+                        <p class="aviso error" role="alert">@ErrorImportacion</p>
+                    }
+                    <div class="acciones">
+                        <button type="button" class="boton boton-secundario" @onclick="CerrarImportacion">
+                            @Mensajes.Cancelar
+                        </button>
+                        <button type="submit" class="boton" disabled="@Importando">Importar</button>
+                    </div>
+                </form>
+            </dialog>
+        }
+    </Authorized>
+</AuthorizeView>
+
+@code {
+    private PaginaDeFichasBibliotecaDto _pagina = new([], 1, Listado.PorPagina, 0);
+    private CancellationTokenSource? _carga;
+    private bool _autenticado;
+    private bool _inicializado;
+    private string? _queryCodigoAplicado;
+    private string? _queryNuevaAplicado;
+    private bool _abrirNuevaTrasRender;
+
+    private bool Cargando { get; set; } = true;
+    private bool Actualizando { get; set; }
+    private string? Error { get; set; }
+    private string? ErrorAccion { get; set; }
+    private string? Mensaje { get; set; }
+
+    private string FiltroCodigo { get; set; } = string.Empty;
+    private string FiltroTitulo { get; set; } = string.Empty;
+    private string FiltroColeccion { get; set; } = string.Empty;
+    private string FiltroEditorial { get; set; } = string.Empty;
+    private string FiltroNumero { get; set; } = string.Empty;
+    private string? ErrorCodigo { get; set; }
+    private string? ErrorFiltros { get; set; }
+    private string? ConsultaCodigo { get; set; }
+    private int? ConsultaNumero { get; set; }
+    private string? CodigoFaltante { get; set; }
+    private string? CodigoEncontrado { get; set; }
+
+    private bool Operando { get; set; }
+    private Guid? FichaEditandoId { get; set; }
+    private string TituloDialogoFicha { get; set; } = "Nueva ficha";
+    private string FichaColeccion { get; set; } = string.Empty;
+    private string FichaTitulo { get; set; } = string.Empty;
+    private string FichaEditorial { get; set; } = string.Empty;
+    private string FichaNumero { get; set; } = string.Empty;
+    private string FichaEdicion { get; set; } = string.Empty;
+    private string FichaCodigo { get; set; } = string.Empty;
+    private string? ErrorFicha { get; set; }
+    private bool GuardandoFicha { get; set; }
+    private FichaBibliotecaDto? FichaParaBorrar { get; set; }
+
+    private string Csv { get; set; } = string.Empty;
+    private bool Importando { get; set; }
+    private ResultadoImportacionBibliotecaDto? ResultadoImportacion { get; set; }
+    private ErrorImportacionBibliotecaDto[] _erroresImportacion = [];
+    private string? ErrorImportacion { get; set; }
+
+    private ErrorImportacionBibliotecaDto[] ErroresImportacion =>
+        ResultadoImportacion is not null ? ResultadoImportacion.Errores : _erroresImportacion;
+
+    [SupplyParameterFromQuery(Name = "codigo")]
+    public string? CodigoQuery { get; set; }
+
+    [SupplyParameterFromQuery(Name = "nueva")]
+    public string? NuevaQuery { get; set; }
+
+    private int TotalPaginas => Listado.TotalPaginas(_pagina.Total, _pagina.PorPagina);
+
+    private string Mostrando
+    {
+        get
+        {
+            if (_pagina.Total <= 0)
+            {
+                return "0 fichas";
+            }
+
+            var porPagina = _pagina.PorPagina > 0 ? _pagina.PorPagina : Listado.PorPagina;
+            var paginaActual = Math.Clamp(_pagina.Pagina, 1, Listado.TotalPaginas(_pagina.Total, porPagina));
+            var desde = ((paginaActual - 1) * porPagina) + 1;
+            var hasta = Math.Min(paginaActual * porPagina, _pagina.Total);
+            return $"{desde}–{hasta} de {_pagina.Total}";
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var estado = await EstadoDeAutenticacion.GetAuthenticationStateAsync();
+        _autenticado = estado.User.Identity?.IsAuthenticated == true;
+        if (!_autenticado)
+        {
+            Cargando = false;
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (!_autenticado)
+        {
+            return;
+        }
+
+        if (_inicializado &&
+            string.Equals(CodigoQuery, _queryCodigoAplicado, StringComparison.Ordinal) &&
+            string.Equals(NuevaQuery, _queryNuevaAplicado, StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        _inicializado = true;
+        _queryCodigoAplicado = CodigoQuery;
+        _queryNuevaAplicado = NuevaQuery;
+        await AplicarQueryAsync(CodigoQuery, NuevaQuery);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (!_abrirNuevaTrasRender)
+        {
+            return;
+        }
+
+        _abrirNuevaTrasRender = false;
+        await AbrirDialogo("dialogo-ficha");
+    }
+
+    private async Task AplicarQueryAsync(string? codigo, string? nueva)
+    {
+        ResetFiltros();
+        Error = null;
+        ErrorAccion = null;
+        Mensaje = null;
+        ErrorCodigo = null;
+        ErrorFiltros = null;
+        CodigoFaltante = null;
+        CodigoEncontrado = null;
+
+        if (!string.IsNullOrWhiteSpace(codigo))
+        {
+            var normalizado = Validacion.NormalizarCodigo(codigo);
+            if (normalizado.EsValido)
+            {
+                FiltroCodigo = normalizado.Codigo!;
+                ConsultaCodigo = normalizado.Codigo;
+                await CargarAsync(1, esInicial: true);
+                if (CodigoFaltante is not null && string.Equals(nueva, "1", StringComparison.Ordinal))
+                {
+                    PrepararNuevaFicha(CodigoFaltante);
+                    _abrirNuevaTrasRender = true;
+                }
+
+                return;
+            }
+
+            ErrorCodigo = normalizado.Error;
+            FiltroCodigo = codigo.Trim();
+            ConsultaCodigo = null;
+            await CargarAsync(1, esInicial: true);
+            return;
+        }
+
+        await CargarAsync(1, esInicial: true);
+        if (string.Equals(nueva, "1", StringComparison.Ordinal))
+        {
+            PrepararNuevaFicha(null);
+            _abrirNuevaTrasRender = true;
+        }
+    }
+
+    private async Task ReintentarAsync()
+    {
+        Cargando = true;
+        await CargarAsync(1, esInicial: true);
+    }
+
+    private async Task BuscarDesdeFormularioAsync()
+    {
+        ErrorAccion = null;
+        Mensaje = null;
+        ErrorCodigo = null;
+        ErrorFiltros = null;
+        CodigoFaltante = null;
+        CodigoEncontrado = null;
+
+        if (!string.IsNullOrWhiteSpace(FiltroCodigo))
+        {
+            var normalizado = Validacion.NormalizarCodigo(FiltroCodigo);
+            if (!normalizado.EsValido)
+            {
+                ErrorCodigo = normalizado.Error;
+                return;
+            }
+
+            FiltroCodigo = normalizado.Codigo!;
+            ConsultaCodigo = normalizado.Codigo;
+        }
+        else
+        {
+            ConsultaCodigo = null;
+        }
+
+        if (!string.IsNullOrWhiteSpace(FiltroNumero))
+        {
+            if (!int.TryParse(FiltroNumero.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var numero) ||
+                numero <= 0)
+            {
+                ErrorFiltros = "El número debe ser un entero positivo o quedar vacío.";
+                return;
+            }
+
+            ConsultaNumero = numero;
+        }
+        else
+        {
+            ConsultaNumero = null;
+        }
+
+        var errorLongitud = ValidarLongitudesDeFiltros();
+        if (errorLongitud is not null)
+        {
+            ErrorFiltros = errorLongitud;
+            return;
+        }
+
+        await CargarAsync(1);
+    }
+
+    private string? ValidarLongitudesDeFiltros()
+    {
+        if (FiltroTitulo.Trim().Length > Validacion.TituloMaximo)
+        {
+            return $"El título no puede superar los {Validacion.TituloMaximo} caracteres.";
+        }
+
+        if (FiltroColeccion.Trim().Length > Validacion.ColeccionMaxima)
+        {
+            return $"La colección no puede superar los {Validacion.ColeccionMaxima} caracteres.";
+        }
+
+        if (FiltroEditorial.Trim().Length > Validacion.EditorialMaxima)
+        {
+            return $"La editorial no puede superar los {Validacion.EditorialMaxima} caracteres.";
+        }
+
+        return null;
+    }
+
+    private void ResetFiltros()
+    {
+        FiltroCodigo = string.Empty;
+        FiltroTitulo = string.Empty;
+        FiltroColeccion = string.Empty;
+        FiltroEditorial = string.Empty;
+        FiltroNumero = string.Empty;
+        ConsultaCodigo = null;
+        ConsultaNumero = null;
+    }
+
+    private async Task LimpiarFiltrosAsync()
+    {
+        ResetFiltros();
+        ErrorAccion = null;
+        ErrorCodigo = null;
+        ErrorFiltros = null;
+        Mensaje = null;
+        CodigoFaltante = null;
+        CodigoEncontrado = null;
+        await CargarAsync(1);
+    }
+
+    private Task PaginaAnteriorAsync() => CambiarPaginaAsync(-1);
+
+    private Task PaginaSiguienteAsync() => CambiarPaginaAsync(1);
+
+    private Task CambiarPaginaAsync(int delta)
+    {
+        if (Actualizando)
+        {
+            return Task.CompletedTask;
+        }
+
+        var destino = Math.Clamp(_pagina.Pagina + delta, 1, TotalPaginas);
+        return destino == _pagina.Pagina ? Task.CompletedTask : CargarAsync(destino);
+    }
+
+    private async Task CargarAsync(int paginaPedida, bool esInicial = false)
+    {
+        _carga?.Cancel();
+        using var carga = new CancellationTokenSource();
+        _carga = carga;
+        Error = null;
+        if (esInicial)
+        {
+            Cargando = true;
+        }
+        else
+        {
+            Actualizando = true;
+        }
+
+        try
+        {
+            var ruta = ApiRutas.BibliotecaFichas(
+                paginaPedida,
+                ConsultaCodigo,
+                FiltroTitulo,
+                FiltroColeccion,
+                FiltroEditorial,
+                ConsultaNumero);
+
+            using var respuesta = await Http.GetAsync(ruta, carga.Token);
+            if (!ReferenceEquals(_carga, carga))
+            {
+                return;
+            }
+
+            if (respuesta.StatusCode == HttpStatusCode.NotFound && ConsultaCodigo is not null)
+            {
+                CodigoFaltante = ConsultaCodigo;
+                CodigoEncontrado = null;
+                _pagina = new PaginaDeFichasBibliotecaDto([], 1, Listado.PorPagina, 0);
+                return;
+            }
+
+            if (respuesta.StatusCode == HttpStatusCode.BadRequest)
+            {
+                ErrorFiltros = await Formato.LeerErrorAsync(respuesta, carga.Token);
+                return;
+            }
+
+            respuesta.EnsureSuccessStatusCode();
+            var resultado = await respuesta.Content.ReadFromJsonAsync(
+                Formato.PaginaBiblioteca,
+                carga.Token) ?? new PaginaDeFichasBibliotecaDto([], 1, Listado.PorPagina, 0);
+
+            if (!ReferenceEquals(_carga, carga))
+            {
+                return;
+            }
+
+            _pagina = resultado;
+            CodigoFaltante = null;
+            CodigoEncontrado = ConsultaCodigo is not null && resultado.Fichas.Length > 0
+                ? ConsultaCodigo
+                : null;
+        }
+        catch (OperationCanceledException) when (carga.IsCancellationRequested)
+        {
+            // Llegó una petición más nueva: esta respuesta ya no vale.
+        }
+        catch (Exception)
+        {
+            if (ReferenceEquals(_carga, carga))
+            {
+                Error = Mensajes.Error;
+            }
+        }
+        finally
+        {
+            if (ReferenceEquals(_carga, carga))
+            {
+                _carga = null;
+                Cargando = false;
+                Actualizando = false;
+            }
+        }
+    }
+
+    private async Task LoTengoAsync(FichaBibliotecaDto ficha)
+    {
+        if (Operando)
+        {
+            return;
+        }
+
+        Operando = true;
+        ErrorAccion = null;
+        Mensaje = null;
+
+        try
+        {
+            using var respuesta = await Http.PostAsync(ApiRutas.BibliotecaFichaColeccion(ficha.Id), null);
+            if (!respuesta.IsSuccessStatusCode)
+            {
+                var texto = await Formato.LeerErrorAsync(respuesta);
+                if (respuesta.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.NotFound &&
+                    texto.StartsWith("Error ", StringComparison.Ordinal))
+                {
+                    texto = AltaBiblioteca.MensajeErrorAlta(respuesta.StatusCode);
+                }
+
+                ErrorAccion = texto;
+                if (respuesta.StatusCode == HttpStatusCode.NotFound)
+                {
+                    await CargarAsync(_pagina.Pagina);
+                }
+
+                return;
+            }
+
+            var alta = await respuesta.Content.ReadFromJsonAsync(Formato.AltaBiblioteca);
+            if (alta is null)
+            {
+                ErrorAccion = "No se pudo leer el alta de la ficha.";
+                return;
+            }
+
+            var mensaje = $"«{ficha.Titulo}» añadido a tu colección.";
+            Mensaje = mensaje;
+            Navegacion.NavigateTo($"/serie/{alta.SerieId}?mensaje={Uri.EscapeDataString(mensaje)}");
+        }
+        catch (Exception)
+        {
+            ErrorAccion = "No se pudo añadir la ficha a la colección. Inténtalo de nuevo.";
+        }
+        finally
+        {
+            Operando = false;
+        }
+    }
+
+    private async Task EscanearFiltroAsync()
+    {
+        ErrorCodigo = null;
+        var leido = await EscanearAsync();
+        if (leido is null)
+        {
+            return;
+        }
+
+        if (!leido.Ok)
+        {
+            if (!leido.Cancelado)
+            {
+                ErrorCodigo = leido.Error ?? "No se pudo leer el código.";
+            }
+
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(leido.Codigo))
+        {
+            ErrorCodigo = "El escáner no devolvió un código válido.";
+            return;
+        }
+
+        FiltroCodigo = leido.Codigo;
+        await BuscarDesdeFormularioAsync();
+    }
+
+    private async Task EscanearFichaAsync()
+    {
+        ErrorFicha = null;
+        var leido = await EscanearAsync();
+        if (leido is null)
+        {
+            return;
+        }
+
+        if (!leido.Ok)
+        {
+            if (!leido.Cancelado)
+            {
+                ErrorFicha = leido.Error ?? "No se pudo leer el código.";
+            }
+
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(leido.Codigo))
+        {
+            ErrorFicha = "El escáner no devolvió un código válido.";
+            return;
+        }
+
+        FichaCodigo = leido.Codigo;
+    }
+
+    private async Task<ResultadoEscaner?> EscanearAsync()
+    {
+        try
+        {
+            await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/escaner.js");
+            return await modulo.InvokeAsync<ResultadoEscaner>("escanearCodigo");
+        }
+        catch (Exception)
+        {
+            return new ResultadoEscaner(false, null, "No se pudo abrir el escáner. Puedes escribir el código a mano.", false);
+        }
+    }
+
+    private void PrepararNuevaFicha(string? codigo)
+    {
+        FichaEditandoId = null;
+        TituloDialogoFicha = Mensajes.NuevaFicha;
+        FichaColeccion = string.Empty;
+        FichaTitulo = string.Empty;
+        FichaEditorial = string.Empty;
+        FichaNumero = string.Empty;
+        FichaEdicion = string.Empty;
+        FichaCodigo = codigo ?? string.Empty;
+        ErrorFicha = null;
+    }
+
+    private async Task AbrirNuevaFichaAsync(string? codigo = null)
+    {
+        PrepararNuevaFicha(codigo);
+        StateHasChanged();
+        await Task.Yield();
+        await AbrirDialogo("dialogo-ficha");
+    }
+
+    private async Task AbrirEditarAsync(FichaBibliotecaDto ficha)
+    {
+        FichaEditandoId = ficha.Id;
+        TituloDialogoFicha = Mensajes.Editar;
+        FichaColeccion = ficha.Coleccion;
+        FichaTitulo = ficha.Titulo;
+        FichaEditorial = ficha.Editorial;
+        FichaNumero = ficha.Numero?.ToString(CultureInfo.InvariantCulture) ?? string.Empty;
+        FichaEdicion = ficha.Edicion ?? string.Empty;
+        FichaCodigo = ficha.CodigoEan ?? string.Empty;
+        ErrorFicha = null;
+        StateHasChanged();
+        await Task.Yield();
+        await AbrirDialogo("dialogo-ficha");
+    }
+
+    private Task CerrarDialogoFicha()
+    {
+        ErrorFicha = null;
+        return CerrarDialogo("dialogo-ficha");
+    }
+
+    private async Task GuardarFichaAsync()
+    {
+        if (GuardandoFicha)
+        {
+            return;
+        }
+
+        ErrorFicha = null;
+        int? numero = null;
+        if (!string.IsNullOrWhiteSpace(FichaNumero))
+        {
+            if (!int.TryParse(FichaNumero.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out var numeroLeido) ||
+                numeroLeido <= 0)
+            {
+                ErrorFicha = "El número debe ser un entero positivo o quedar vacío.";
+                return;
+            }
+
+            numero = numeroLeido;
+        }
+
+        var errorValidacion = Validacion.ValidarFichaBiblioteca(
+            FichaColeccion,
+            FichaTitulo,
+            FichaEditorial,
+            numero,
+            FichaEdicion);
+        if (errorValidacion is not null)
+        {
+            ErrorFicha = errorValidacion;
+            return;
+        }
+
+        string? codigo = null;
+        if (!string.IsNullOrWhiteSpace(FichaCodigo))
+        {
+            var normalizado = Validacion.NormalizarCodigo(FichaCodigo);
+            if (!normalizado.EsValido)
+            {
+                ErrorFicha = normalizado.Error;
+                return;
+            }
+
+            codigo = normalizado.Codigo;
+        }
+
+        var peticion = new PeticionFichaBiblioteca(
+            FichaColeccion.Trim(),
+            FichaTitulo.Trim(),
+            FichaEditorial.Trim(),
+            numero,
+            string.IsNullOrWhiteSpace(FichaEdicion) ? null : FichaEdicion.Trim(),
+            codigo);
+
+        GuardandoFicha = true;
+        try
+        {
+            var esNueva = FichaEditandoId is null;
+            using var respuesta = esNueva
+                ? await Http.PostAsJsonAsync(ApiRutas.Biblioteca, peticion)
+                : await Http.PutAsJsonAsync(ApiRutas.BibliotecaFicha(FichaEditandoId!.Value), peticion);
+
+            if (!respuesta.IsSuccessStatusCode)
+            {
+                ErrorFicha = await Formato.LeerErrorAsync(respuesta);
+                return;
+            }
+
+            var guardada = await respuesta.Content.ReadFromJsonAsync(Formato.FichaBiblioteca);
+            var titulo = guardada?.Titulo ?? peticion.Titulo ?? string.Empty;
+            Mensaje = esNueva
+                ? $"Ficha «{titulo}» creada."
+                : $"Ficha «{titulo}» actualizada.";
+            ErrorFicha = null;
+            await CerrarDialogo("dialogo-ficha");
+            await CargarAsync(esNueva ? 1 : _pagina.Pagina);
+        }
+        catch (Exception)
+        {
+            ErrorFicha = "No se pudo guardar la ficha. Inténtalo de nuevo.";
+        }
+        finally
+        {
+            GuardandoFicha = false;
+        }
+    }
+
+    private async Task AbrirDialogoBorrarAsync(FichaBibliotecaDto ficha)
+    {
+        FichaParaBorrar = ficha;
+        ErrorAccion = null;
+        StateHasChanged();
+        await Task.Yield();
+        await AbrirDialogo("dialogo-borrar-ficha");
+    }
+
+    private Task CerrarDialogoBorrar()
+    {
+        FichaParaBorrar = null;
+        return CerrarDialogo("dialogo-borrar-ficha");
+    }
+
+    private async Task BorrarFichaAsync()
+    {
+        if (FichaParaBorrar is null || Operando)
+        {
+            return;
+        }
+
+        var ficha = FichaParaBorrar;
+        FichaParaBorrar = null;
+        await CerrarDialogo("dialogo-borrar-ficha");
+        Operando = true;
+        ErrorAccion = null;
+        Mensaje = null;
+
+        try
+        {
+            using var respuesta = await Http.DeleteAsync(ApiRutas.BibliotecaFicha(ficha.Id));
+            if (respuesta.StatusCode == HttpStatusCode.NotFound)
+            {
+                ErrorAccion = "La ficha ya no existe en la Biblioteca.";
+                await CargarAsync(_pagina.Pagina);
+                return;
+            }
+
+            if (!respuesta.IsSuccessStatusCode)
+            {
+                ErrorAccion = await Formato.LeerErrorAsync(respuesta);
+                return;
+            }
+
+            Mensaje = $"Ficha «{ficha.Titulo}» borrada.";
+            await CargarAsync(_pagina.Pagina);
+        }
+        catch (Exception)
+        {
+            ErrorAccion = "No se pudo borrar la ficha. Inténtalo de nuevo.";
+        }
+        finally
+        {
+            Operando = false;
+        }
+    }
+
+    private async Task AbrirImportacionAsync()
+    {
+        ResultadoImportacion = null;
+        _erroresImportacion = [];
+        ErrorImportacion = null;
+        StateHasChanged();
+        await Task.Yield();
+        await AbrirDialogo("dialogo-importar");
+    }
+
+    private Task CerrarImportacion()
+    {
+        ResultadoImportacion = null;
+        _erroresImportacion = [];
+        ErrorImportacion = null;
+        return CerrarDialogo("dialogo-importar");
+    }
+
+    private async Task LeerArchivoAsync(InputFileChangeEventArgs evento)
+    {
+        ErrorImportacion = null;
+        ResultadoImportacion = null;
+        _erroresImportacion = [];
+        try
+        {
+            using var lector = new StreamReader(evento.File.OpenReadStream(1024 * 1024), Encoding.UTF8);
+            Csv = await lector.ReadToEndAsync();
+        }
+        catch (Exception)
+        {
+            ErrorImportacion = "No se pudo leer el archivo. Debe ser un CSV de menos de 1 MB.";
+        }
+    }
+
+    private async Task ImportarCsvAsync()
+    {
+        if (Importando)
+        {
+            return;
+        }
+
+        ErrorImportacion = null;
+        ResultadoImportacion = null;
+        _erroresImportacion = [];
+        if (string.IsNullOrWhiteSpace(Csv))
+        {
+            ErrorImportacion = "Pega o carga un CSV con fichas.";
+            return;
+        }
+
+        Importando = true;
+        try
+        {
+            using var contenido = new StringContent(Csv, Encoding.UTF8, "text/csv");
+            using var respuesta = await Http.PostAsync(ApiRutas.BibliotecaImportacion, contenido);
+            if (!respuesta.IsSuccessStatusCode)
+            {
+                var problema = await Formato.LeerProblemaAsync(respuesta);
+                _erroresImportacion = problema.Errores;
+                ErrorImportacion = problema.Errores.Length > 0
+                    ? null
+                    : problema.Mensaje ?? $"Error {(int)respuesta.StatusCode}.";
+                return;
+            }
+
+            var resultado = await respuesta.Content.ReadFromJsonAsync(Formato.ImportacionBiblioteca);
+            if (resultado is null)
+            {
+                ErrorImportacion = "La importación no devolvió resultado.";
+                return;
+            }
+
+            ResultadoImportacion = resultado;
+            if (!resultado.Importada || resultado.Errores.Length > 0)
+            {
+                return;
+            }
+
+            Mensaje = $"Importación completada: {resultado.Creadas} creadas, {resultado.Corregidas} corregidas.";
+            Csv = string.Empty;
+            await CerrarDialogo("dialogo-importar");
+            ResetFiltros();
+            CodigoFaltante = null;
+            CodigoEncontrado = null;
+            ErrorCodigo = null;
+            ErrorFiltros = null;
+            await CargarAsync(1);
+        }
+        catch (Exception)
+        {
+            ErrorImportacion = "No se pudo importar el CSV. Inténtalo de nuevo.";
+        }
+        finally
+        {
+            Importando = false;
+        }
+    }
+
+    private static string FilaError(ErrorImportacionBibliotecaDto error) =>
+        error.Fila > 0
+            ? $"Fila {error.Fila} · {error.Campo}: {error.Motivo}"
+            : $"{error.Campo}: {error.Motivo}";
+
+    private Task AbrirDialogo(string id) =>
+        JS.InvokeVoidAsync("comicteca.abrirDialogo", id).AsTask();
+
+    private Task CerrarDialogo(string id) =>
+        JS.InvokeVoidAsync("comicteca.cerrarDialogo", id).AsTask();
+
+    private void AbrirSesion() =>
+        Navegacion.NavigateToLogin($"{Autenticacion.RutaSesion}/login");
+
+    public void Dispose()
+    {
+        _carga?.Cancel();
+        _carga = null;
+    }
+
+    private sealed record ResultadoEscaner(bool Ok, string? Codigo, string? Error, bool Cancelado);
+}

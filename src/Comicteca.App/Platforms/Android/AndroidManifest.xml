@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Solo INTERNET. La copia de seguridad se apaga y el tráfico en claro
-         queda prohibido en todas las configuraciones, también en Debug. -->
+    <!-- CAMERA solo se pide en tiempo de ejecución al pulsar «Escanear»; la
+         cámara es opcional porque sin ella queda la entrada manual del código.
+         La copia de seguridad se apaga y el tráfico en claro queda prohibido en
+         todas las configuraciones, también en Debug. -->
     <application android:allowBackup="false"
                  android:fullBackupContent="false"
                  android:dataExtractionRules="@xml/data_extraction_rules"
@@ -25,6 +27,10 @@
     </application>
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.CAMERA" />
+
+    <uses-feature android:name="android.hardware.camera"
+                  android:required="false" />
 
     <!-- Android 11+: MSAL necesita resolver el navegador del sistema. -->
     <queries>

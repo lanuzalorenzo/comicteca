@@ -46,7 +46,12 @@ exigir "$(valor X-Content-Type-Options)" "nosniff" "X-Content-Type-Options nosni
 exigir "$(valor X-Frame-Options)" "SAMEORIGIN" "X-Frame-Options SAMEORIGIN"
 exigir "$(valor Referrer-Policy)" "no-referrer" "Referrer-Policy no-referrer"
 permisos="$(valor Permissions-Policy)"
-contener "$permisos" "camera=()" "Permissions-Policy limita la cámara"
+contener "$permisos" "camera=(self)" "Permissions-Policy permite la cámara solo al propio origen"
+if [[ "$permisos" == *"camera=()"* ]]; then
+    fallo "Permissions-Policy no puede dejar la cámara en camera=()"
+else
+    ok "Permissions-Policy no bloquea la cámara del propio origen"
+fi
 contener "$permisos" "geolocation=()" "Permissions-Policy limita la geolocalización"
 
 csp="$(valor Content-Security-Policy)"

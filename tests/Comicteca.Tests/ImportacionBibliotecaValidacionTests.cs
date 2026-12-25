@@ -96,6 +96,48 @@ public sealed class ImportacionBibliotecaValidacionTests
     }
 
     [Fact]
+    public void Importacion_al_corregir_titulo_y_coleccion_planifica_podar_obra_y_coleccion_antiguas()
+    {
+        var estado = EstadoConFicha(editorial: "Editorial X", numero: 1, edicion: "Rústica", ean: EanUno);
+        var obraAnterior = estado.Obras.Single().Id;
+        var coleccionAnterior = estado.Colecciones.Single().Id;
+
+        var resultado = ValidadorImportacionBiblioteca.Validar(
+            [Fila(2, coleccion: "Colección B", titulo: "Obra B", codigoEan: EanUno)],
+            estado);
+
+        Assert.True(resultado.EsValida);
+        var plan = Assert.IsType<PlanImportacionBiblioteca>(resultado.Plan);
+        Assert.Equal(obraAnterior, Assert.Single(plan.ObrasEliminadas));
+        Assert.Equal(coleccionAnterior, Assert.Single(plan.ColeccionesEliminadas));
+        var coleccionNueva = Assert.Single(plan.ColeccionesNuevas);
+        var obraNueva = Assert.Single(plan.ObrasNuevas);
+        Assert.NotEqual(coleccionAnterior, coleccionNueva.Id);
+        Assert.NotEqual(obraAnterior, obraNueva.Id);
+        var correccion = Assert.Single(plan.FichasCorregidas);
+        Assert.Equal(obraNueva.Id, correccion.ObraId);
+    }
+
+    [Fact]
+    public void Importacion_al_corregir_solo_titulo_conserva_la_coleccion()
+    {
+        var estado = EstadoConFicha(editorial: "Editorial X", numero: 1, edicion: "Rústica", ean: EanUno);
+        var obraAnterior = estado.Obras.Single().Id;
+
+        var resultado = ValidadorImportacionBiblioteca.Validar(
+            [Fila(2, titulo: "Obra B", codigoEan: EanUno)],
+            estado);
+
+        Assert.True(resultado.EsValida);
+        var plan = Assert.IsType<PlanImportacionBiblioteca>(resultado.Plan);
+        Assert.Equal(obraAnterior, Assert.Single(plan.ObrasEliminadas));
+        Assert.Empty(plan.ColeccionesEliminadas);
+        Assert.Empty(plan.ColeccionesNuevas);
+        var obraNueva = Assert.Single(plan.ObrasNuevas);
+        Assert.Equal(estado.Colecciones.Single().Id, obraNueva.ColeccionId);
+    }
+
+    [Fact]
     public void Importacion_con_duplicado_en_lote_por_ean_se_rechaza_con_fila_campo_y_motivo()
     {
         var filas = new[]

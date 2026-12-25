@@ -41,7 +41,7 @@ Las lecturas de una sola consulta se quedaron como estaban. No se tocó `Pooling
 
 - `tests/Comicteca.Tests/LecturaEnUnaConexionTests.cs`: tres pruebas con SQLite y `Pooling=False`. Un `DbConnectionInterceptor` cuenta aperturas y cierres y comprueba que el listado, el detalle, la búsqueda por código y la búsqueda de la Biblioteca —incluidos el código inexistente y el código existente con un filtro que deja la página vacía— abren y cierran una sola conexión; además, que la conexión se cierra si la lectura falla o se cancela.
 - `dotnet build Comicteca.slnx -c Release -warnaserror`: sin avisos ni errores.
-- `dotnet test Comicteca.slnx -c Release --no-build`: **382 pruebas .NET correctas** en el árbol de trabajo del 25 de diciembre tras integrar `main` (318 de la API y el dominio, 64 del contrato compartido).
+- `dotnet test Comicteca.slnx -c Release --no-build`: **390 pruebas .NET correctas** en el árbol de trabajo del 25 de diciembre (323 de la API y el dominio, 67 del contrato compartido).
 - `dotnet format Comicteca.slnx --verify-no-changes --no-restore`: sin cambios.
 - `gitleaks detect --source . --redact --verbose --exit-code 2`: sin hallazgos en 142 commits.
 

@@ -8,6 +8,7 @@ using OpenTelemetry.Metrics;
 using OpenTelemetry.Resources;
 using OpenTelemetry.Trace;
 using Serilog;
+using ZXing.Net.Maui.Controls;
 
 namespace Comicteca.App;
 
@@ -16,7 +17,9 @@ public static class MauiProgram
     public static MauiApp CreateMauiApp()
     {
         var builder = MauiApp.CreateBuilder();
-        builder.UseMauiApp<App>();
+        builder
+            .UseMauiApp<App>()
+            .UseBarcodeReader();
 
         using var baseJson = Recurso("appsettings.json")
             ?? throw new InvalidOperationException("Falta el recurso embebido appsettings.json.");
@@ -54,8 +57,13 @@ public static class MauiProgram
         builder.Services.AddSingleton<IVersionApp, VersionApp>();
         builder.Services.AgregarComicteca(configuracion);
 
+        // Escáner local con cámara trasera; el permiso se pide solo al pulsar
+        // «Escanear» y cualquier fallo cae a la entrada manual del código.
+        builder.Services.AddSingleton<IEscannerDeCodigo, EscanerDeCodigoAndroid>();
+
         builder.Services.AddTransient<InicioPage>();
         builder.Services.AddTransient<SeriePage>();
+        builder.Services.AddTransient<BibliotecaPage>();
         builder.Services.AddTransient<CuarentenaPage>();
         builder.Services.AddTransient<DiagnosticoPage>();
 

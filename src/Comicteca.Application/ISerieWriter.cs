@@ -16,6 +16,12 @@ public interface ISerieWriter
     /// </summary>
     Task<AltaTomo> AgregarTomoAsync(Guid serieId, Guid fichaBibliotecaId, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Añade a la colección un tomo enlazado a una ficha de Biblioteca, resolviendo
+    /// o creando la serie por el título de la obra y la editorial de la ficha.
+    /// </summary>
+    Task<AltaTomo> AgregarTomoDeFichaAsync(Guid fichaBibliotecaId, CancellationToken cancellationToken = default);
+
     /// <summary>Borra un tomo de una serie. Devuelve <c>false</c> si no existe.</summary>
     Task<bool> BorrarTomoAsync(Guid serieId, Guid tomoId, CancellationToken cancellationToken = default);
 }
@@ -28,4 +34,4 @@ public enum EstadoAltaTomo
     CodigoDuplicado,
 }
 
-public sealed record AltaTomo(EstadoAltaTomo Estado, Guid? Id = null);
+public sealed record AltaTomo(EstadoAltaTomo Estado, Guid? Id = null, Guid? SerieId = null);

@@ -11,6 +11,8 @@ public static class Validacion
 {
     public const int TituloMaximo = 200;
     public const int EditorialMaxima = 120;
+    public const int ColeccionMaxima = 120;
+    public const int EdicionMaxima = 200;
 
     public const int LongitudCodigoEan = 13;
 
@@ -43,6 +45,57 @@ public static class Validacion
         if (editorial.Trim().Length > EditorialMaxima)
         {
             return $"La editorial no puede superar los {EditorialMaxima} caracteres.";
+        }
+
+        return null;
+    }
+
+    /// <summary>Valida los campos obligatorios y longitudes de una ficha de Biblioteca.</summary>
+    public static string? ValidarFichaBiblioteca(
+        string? coleccion,
+        string? titulo,
+        string? editorial,
+        int? numero,
+        string? edicion)
+    {
+        if (string.IsNullOrWhiteSpace(coleccion))
+        {
+            return "La colección es obligatoria.";
+        }
+
+        if (string.IsNullOrWhiteSpace(titulo))
+        {
+            return "El título es obligatorio.";
+        }
+
+        if (string.IsNullOrWhiteSpace(editorial))
+        {
+            return "La editorial es obligatoria.";
+        }
+
+        if (coleccion.Trim().Length > ColeccionMaxima)
+        {
+            return $"La colección no puede superar los {ColeccionMaxima} caracteres.";
+        }
+
+        if (titulo.Trim().Length > TituloMaximo)
+        {
+            return $"El título no puede superar los {TituloMaximo} caracteres.";
+        }
+
+        if (editorial.Trim().Length > EditorialMaxima)
+        {
+            return $"La editorial no puede superar los {EditorialMaxima} caracteres.";
+        }
+
+        if (numero is <= 0)
+        {
+            return "El número debe ser un entero positivo o quedar vacío.";
+        }
+
+        if (edicion is not null && edicion.Trim().Length > EdicionMaxima)
+        {
+            return $"La edición no puede superar los {EdicionMaxima} caracteres.";
         }
 
         return null;

@@ -41,6 +41,12 @@ public partial class InicioPage : ContentPage, IInteraccion
         await Navigation.PushAsync(_servicios.GetRequiredService<CuarentenaPage>());
     }
 
+    private async void AlAbrirBiblioteca(object? sender, EventArgs e)
+    {
+        var pagina = _servicios.GetRequiredService<BibliotecaPage>();
+        await Navigation.PushAsync(pagina);
+    }
+
     private void AlEnfocar(object? sender, FocusEventArgs e)
     {
         if (sender is VisualElement { Parent: Border borde })
@@ -66,6 +72,13 @@ public partial class InicioPage : ContentPage, IInteraccion
     {
         var pagina = _servicios.GetRequiredService<SeriePage>();
         pagina.Configurar(id);
+        await Navigation.PushAsync(pagina);
+    }
+
+    async Task IInteraccion.AbrirBibliotecaAsync(Guid? fichaId, string? codigo, bool nueva)
+    {
+        var pagina = _servicios.GetRequiredService<BibliotecaPage>();
+        pagina.Configurar(fichaId, codigo, nueva);
         await Navigation.PushAsync(pagina);
     }
 

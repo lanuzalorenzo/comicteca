@@ -144,6 +144,88 @@ public sealed class EfSerieWriter(ComictecaDbContext db) : ISerieWriter
         return new AltaTomo(EstadoAltaTomo.Creado, tomo.Id);
     }
 
+    public async Task<AltaTomo> AgregarTomoDeFichaAsync(
+        Guid fichaBibliotecaId,
+        CancellationToken cancellationToken = default)
+    {
+        if (fichaBibliotecaId == Guid.Empty)
+        {
+            throw new ArgumentException("La ficha de Biblioteca es obligatoria.", nameof(fichaBibliotecaId));
+        }
+
+        await using var transaccion = await db.Database.BeginTransactionAsync(cancellationToken);
+
+        var fila = await (
+                from ficha in db.FichasBiblioteca.AsNoTracking()
+                join obra in db.ObrasBiblioteca.AsNoTracking() on ficha.ObraId equals obra.Id
+                where ficha.Id == fichaBibliotecaId
+                select new { Ficha = ficha, Titulo = obra.Titulo })
+            .SingleOrDefaultAsync(cancellationToken);
+
+        if (fila is null)
+        {
+            await transaccion.RollbackAsync(cancellationToken);
+            return new AltaTomo(EstadoAltaTomo.NoEncontrado);
+        }
+
+        if (await db.Tomos.AsNoTracking().AnyAsync(tomo => tomo.FichaBibliotecaId == fichaBibliotecaId, cancellationToken))
+        {
+            await transaccion.RollbackAsync(cancellationToken);
+            return new AltaTomo(EstadoAltaTomo.FichaDuplicada);
+        }
+
+        if (fila.Ficha.CodigoEan is not null &&
+            await db.Tomos.AsNoTracking().AnyAsync(tomo => tomo.Codigo == fila.Ficha.CodigoEan, cancellationToken))
+        {
+            await transaccion.RollbackAsync(cancellationToken);
+            return new AltaTomo(EstadoAltaTomo.CodigoDuplicado);
+        }
+
+        var series = await db.Series.Include(serie => serie.Tomos).ToListAsync(cancellationToken);
+        var serie = series.FirstOrDefault(candidata =>
+            string.Equals(candidata.Titulo.Trim(), fila.Titulo.Trim(), StringComparison.OrdinalIgnoreCase)
+            && string.Equals(candidata.Editorial.Trim(), fila.Ficha.Editorial.Trim(), StringComparison.OrdinalIgnoreCase));
+
+        if (serie is null)
+        {
+            serie = new Serie(Guid.NewGuid(), fila.Titulo, fila.Ficha.Editorial);
+            db.Series.Add(serie);
+        }
+
+        var tomo = serie.AgregarTomo(fila.Ficha.Id, fila.Ficha.CodigoEan);
+        db.Tomos.Add(tomo);
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+            await transaccion.CommitAsync(cancellationToken);
+        }
+        catch (DbUpdateException)
+        {
+            await transaccion.RollbackAsync(CancellationToken.None);
+            db.ChangeTracker.Clear();
+
+            if (await db.Tomos.AsNoTracking().AnyAsync(
+                    otro => otro.FichaBibliotecaId == fichaBibliotecaId,
+                    cancellationToken))
+            {
+                return new AltaTomo(EstadoAltaTomo.FichaDuplicada);
+            }
+
+            if (fila.Ficha.CodigoEan is not null &&
+                await db.Tomos.AsNoTracking().AnyAsync(
+                    otro => otro.Codigo == fila.Ficha.CodigoEan,
+                    cancellationToken))
+            {
+                return new AltaTomo(EstadoAltaTomo.CodigoDuplicado);
+            }
+
+            throw;
+        }
+
+        return new AltaTomo(EstadoAltaTomo.Creado, tomo.Id, serie.Id);
+    }
+
     public async Task<bool> BorrarTomoAsync(Guid serieId, Guid tomoId, CancellationToken cancellationToken = default)
     {
         var tomo = await db.Tomos.SingleOrDefaultAsync(

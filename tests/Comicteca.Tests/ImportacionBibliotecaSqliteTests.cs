@@ -133,6 +133,44 @@ public sealed class ImportacionBibliotecaSqliteTests : IDisposable
     }
 
     [Fact]
+    public async Task Importacion_corrige_titulo_y_coleccion_y_poda_obra_y_coleccion_antiguas()
+    {
+        var ruta = RutaNueva();
+        Guid fichaId;
+        await using (var db = await CrearContextoAsync(ruta))
+        {
+            fichaId = await SembrarFichaEnlazadaAsync(
+                db,
+                "Colección A",
+                "Obra A",
+                "Editorial X",
+                1,
+                "Rústica",
+                EanUno);
+
+            var resultado = await new EfMantenimientoBiblioteca(db).ImportarAsync(
+            [
+                new FilaImportacionBiblioteca(2, "Colección B", "Obra B", "Editorial X", "1", "Rústica", EanUno)
+            ]);
+
+            Assert.True(resultado.Importada);
+            Assert.Equal(0, resultado.Creadas);
+            Assert.Equal(1, resultado.Corregidas);
+            Assert.Empty(resultado.Errores);
+        }
+
+        await using var comprobacion = await AbrirContextoAsync(ruta);
+        var coleccion = Assert.Single(await comprobacion.ColeccionesBiblioteca.AsNoTracking().ToListAsync());
+        Assert.Equal("Colección B", coleccion.Nombre);
+        var obra = Assert.Single(await comprobacion.ObrasBiblioteca.AsNoTracking().ToListAsync());
+        Assert.Equal("Obra B", obra.Titulo);
+        Assert.Equal(coleccion.Id, obra.ColeccionId);
+        var ficha = Assert.Single(await comprobacion.FichasBiblioteca.AsNoTracking().ToListAsync());
+        Assert.Equal(fichaId, ficha.Id);
+        Assert.Equal(obra.Id, ficha.ObraId);
+    }
+
+    [Fact]
     public async Task Reimportar_la_misma_fila_no_duplica_y_corrige_la_ficha_existente()
     {
         var ruta = RutaNueva();

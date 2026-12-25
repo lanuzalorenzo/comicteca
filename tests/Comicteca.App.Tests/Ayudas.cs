@@ -156,6 +156,8 @@ public sealed class InteraccionFalsa : IInteraccion
 
     public List<Guid> SeriesAbiertas { get; } = [];
 
+    public List<(Guid? FichaId, string? Codigo, bool Nueva)> BibliotecasAbiertas { get; } = [];
+
     public int VecesVolver { get; private set; }
 
     public List<string> Confirmaciones { get; } = [];
@@ -176,6 +178,12 @@ public sealed class InteraccionFalsa : IInteraccion
         return Task.CompletedTask;
     }
 
+    public Task AbrirBibliotecaAsync(Guid? fichaId = null, string? codigo = null, bool nueva = false)
+    {
+        BibliotecasAbiertas.Add((fichaId, codigo, nueva));
+        return Task.CompletedTask;
+    }
+
     public Task VolverAsync()
     {
         VecesVolver++;
@@ -192,6 +200,28 @@ public sealed class InteraccionFalsa : IInteraccion
     {
         Avisos.Add($"{titulo}|{mensaje}");
         return Task.CompletedTask;
+    }
+}
+
+/// <summary>Escáner falso: registra las llamadas y devuelve el resultado fijado.</summary>
+public sealed class EscanerFalso : IEscannerDeCodigo
+{
+    public ResultadoEscaneo Resultado { get; set; } = new(null, null);
+
+    public Exception? Error { get; set; }
+
+    public int Llamadas { get; private set; }
+
+    public Task<ResultadoEscaneo> EscanearAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        Llamadas++;
+        if (Error is not null)
+        {
+            throw Error;
+        }
+
+        return Task.FromResult(Resultado);
     }
 }
 

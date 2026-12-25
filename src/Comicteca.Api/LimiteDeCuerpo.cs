@@ -10,7 +10,8 @@ namespace Comicteca.Api;
 /// middleware —también bajo el servidor de pruebas— y se fija en
 /// <see cref="IHttpMaxRequestBodySizeFeature"/> para que Kestrel corte con el
 /// mismo límite los cuerpos sin longitud (chunked). Los contratos generales son
-/// pequeños (16 KB); la conciliación admite un CSV completo de hasta 1 MB.
+/// pequeños (16 KB); la conciliación y la importación de Biblioteca admiten un
+/// CSV completo de hasta 1 MB.
 /// </summary>
 public static class LimiteDeCuerpo
 {
@@ -24,7 +25,7 @@ public static class LimiteDeCuerpo
     {
         return app.Use(async (contexto, siguiente) =>
         {
-            var limite = EsConciliacion(contexto.Request) ? BytesConciliacion : Bytes;
+            var limite = EsCsvGrande(contexto.Request) ? BytesConciliacion : Bytes;
 
             var caracteristica = contexto.Features.Get<IHttpMaxRequestBodySizeFeature>();
             if (caracteristica is { IsReadOnly: false })
@@ -54,7 +55,15 @@ public static class LimiteDeCuerpo
         });
     }
 
-    private static bool EsConciliacion(HttpRequest request) =>
-        HttpMethods.IsPost(request.Method) &&
-        string.Equals(request.Path.Value?.TrimEnd('/'), "/api/conciliacion", StringComparison.OrdinalIgnoreCase);
+    private static bool EsCsvGrande(HttpRequest request)
+    {
+        if (!HttpMethods.IsPost(request.Method))
+        {
+            return false;
+        }
+
+        var ruta = request.Path.Value?.TrimEnd('/');
+        return string.Equals(ruta, "/api/conciliacion", StringComparison.OrdinalIgnoreCase)
+            || string.Equals(ruta, "/api/biblioteca/importacion", StringComparison.OrdinalIgnoreCase);
+    }
 }

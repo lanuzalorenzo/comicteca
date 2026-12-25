@@ -88,4 +88,12 @@ public sealed record FilaCuarentenaDto(
 [JsonSerializable(typeof(RespuestaCreada))]
 [JsonSerializable(typeof(RespuestaConflicto))]
 [JsonSerializable(typeof(FilaCuarentenaDto[]))]
+[JsonSerializable(typeof(FichaBibliotecaDto))]
+[JsonSerializable(typeof(FichaBibliotecaDto[]))]
+[JsonSerializable(typeof(PaginaDeFichasBibliotecaDto))]
+[JsonSerializable(typeof(PeticionFichaBiblioteca))]
+[JsonSerializable(typeof(ErrorImportacionBibliotecaDto))]
+[JsonSerializable(typeof(ErrorImportacionBibliotecaDto[]))]
+[JsonSerializable(typeof(ResultadoImportacionBibliotecaDto))]
+[JsonSerializable(typeof(ResultadoAltaBibliotecaDto))]
 public partial class ContextoJson : JsonSerializerContext;

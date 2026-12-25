@@ -1,6 +1,8 @@
 @page "/"
 @implements IDisposable
+@using System.Net
 @using Comicteca.Client
+@using MensajesBiblioteca = Comicteca.Client.Biblioteca
 @inject HttpClient Http
 @inject NavigationManager Navegacion
 @inject AuthenticationStateProvider EstadoDeAutenticacion
@@ -82,6 +84,37 @@
                             }
                         </select>
                     </label>
+                    <form class="busqueda-codigo" @onsubmit="BuscarCodigoAsync" @onsubmit:preventDefault>
+                        <div class="campo">
+                            <label for="filtro-codigo">Buscar por código</label>
+                            <div class="campo-codigo">
+                                <input id="filtro-codigo"
+                                       type="text"
+                                       inputmode="numeric"
+                                       autocomplete="off"
+                                       placeholder="EAN-13 o ISBN"
+                                       @bind="Codigo"
+                                       @bind:event="oninput" />
+                                <button type="button" class="boton boton-secundario"
+                                        disabled="@BuscandoCodigo"
+                                        @onclick="EscanearCodigoAsync">Escanear código</button>
+                            </div>
+                        </div>
+                        <button type="submit" class="boton" disabled="@BuscandoCodigo">Buscar</button>
+                    </form>
+                    @if (ErrorCodigo is not null)
+                    {
+                        <p class="aviso error campo-error" role="alert">@ErrorCodigo</p>
+                    }
+                    @if (CodigoFaltante is not null)
+                    {
+                        <p class="aviso aviso-codigo" role="status">
+                            @MensajesBiblioteca.FaltaEnBiblioteca(CodigoFaltante)
+                            <a href="@($"/biblioteca?codigo={Uri.EscapeDataString(CodigoFaltante)}&nueva=1")">
+                                Abrir la Biblioteca para crearla
+                            </a>
+                        </p>
+                    }
                     @if (!string.IsNullOrEmpty(Filtro) || !string.IsNullOrEmpty(EditorialFiltro))
                     {
                         <button type="button" class="boton boton-secundario" @onclick="LimpiarFiltrosAsync">Limpiar filtros</button>
@@ -181,6 +214,11 @@
     private string EditorialFiltro { get; set; } = string.Empty;
     private int Pagina { get; set; } = 1;
     private bool FiltrosVisibles { get; set; }
+
+    private string Codigo { get; set; } = string.Empty;
+    private bool BuscandoCodigo { get; set; }
+    private string? ErrorCodigo { get; set; }
+    private string? CodigoFaltante { get; set; }
 
     private string TituloSerie { get; set; } = string.Empty;
     private string EditorialSerie { get; set; } = string.Empty;
@@ -354,6 +392,139 @@
         }
     }
 
+    private async Task BuscarCodigoAsync()
+    {
+        if (BuscandoCodigo)
+        {
+            return;
+        }
+
+        ErrorCodigo = null;
+        CodigoFaltante = null;
+        var normalizado = Validacion.NormalizarCodigo(Codigo);
+        if (!normalizado.EsValido)
+        {
+            ErrorCodigo = normalizado.Error;
+            return;
+        }
+
+        var codigo = normalizado.Codigo!;
+        Codigo = codigo;
+        BuscandoCodigo = true;
+        try
+        {
+            using var respuesta = await Http.GetAsync(ApiRutas.TomoPorCodigo(codigo));
+            if (respuesta.StatusCode == HttpStatusCode.OK)
+            {
+                var encontrado = await respuesta.Content.ReadFromJsonAsync(ContextoJson.Default.TomoPorCodigoDto);
+                if (encontrado is null)
+                {
+                    ErrorCodigo = "No se pudo leer el resultado de la búsqueda.";
+                    return;
+                }
+
+                Navegacion.NavigateTo($"/serie/{encontrado.Serie.Id}");
+                return;
+            }
+
+            if (respuesta.StatusCode == HttpStatusCode.BadRequest)
+            {
+                ErrorCodigo = await Formato.LeerErrorAsync(respuesta);
+                return;
+            }
+
+            if (respuesta.StatusCode == HttpStatusCode.NotFound)
+            {
+                using var respuestaBiblioteca = await Http.GetAsync(ApiRutas.BibliotecaFichas(codigo: codigo));
+                if (respuestaBiblioteca.IsSuccessStatusCode)
+                {
+                    var pagina = await respuestaBiblioteca.Content.ReadFromJsonAsync(Formato.PaginaBiblioteca);
+                    if (pagina is { Fichas.Length: > 0 })
+                    {
+                        Navegacion.NavigateTo($"/biblioteca?codigo={Uri.EscapeDataString(codigo)}");
+                        return;
+                    }
+
+                    CodigoFaltante = codigo;
+                    return;
+                }
+
+                if (respuestaBiblioteca.StatusCode == HttpStatusCode.NotFound)
+                {
+                    CodigoFaltante = codigo;
+                    return;
+                }
+
+                if (respuestaBiblioteca.StatusCode == HttpStatusCode.BadRequest)
+                {
+                    ErrorCodigo = await Formato.LeerErrorAsync(respuestaBiblioteca);
+                    return;
+                }
+
+                ErrorCodigo = "No se pudo consultar la Biblioteca. Inténtalo de nuevo.";
+                return;
+            }
+
+            ErrorCodigo = "No se pudo buscar el código. Inténtalo de nuevo.";
+        }
+        catch (Exception)
+        {
+            ErrorCodigo = "No se pudo buscar el código. Inténtalo de nuevo.";
+        }
+        finally
+        {
+            BuscandoCodigo = false;
+        }
+    }
+
+    private async Task EscanearCodigoAsync()
+    {
+        if (BuscandoCodigo)
+        {
+            return;
+        }
+
+        ErrorCodigo = null;
+        CodigoFaltante = null;
+        var leido = await EscanearAsync();
+        if (leido is null)
+        {
+            return;
+        }
+
+        if (!leido.Ok)
+        {
+            if (!leido.Cancelado)
+            {
+                ErrorCodigo = leido.Error ?? "No se pudo leer el código.";
+            }
+
+            return;
+        }
+
+        if (string.IsNullOrWhiteSpace(leido.Codigo))
+        {
+            ErrorCodigo = "El escáner no devolvió un código válido.";
+            return;
+        }
+
+        Codigo = leido.Codigo;
+        await BuscarCodigoAsync();
+    }
+
+    private async Task<ResultadoEscaner?> EscanearAsync()
+    {
+        try
+        {
+            await using var modulo = await JS.InvokeAsync<IJSObjectReference>("import", "./js/escaner.js");
+            return await modulo.InvokeAsync<ResultadoEscaner>("escanearCodigo");
+        }
+        catch (Exception)
+        {
+            return new ResultadoEscaner(false, null, "No se pudo abrir el escáner. Puedes escribir el código a mano.", false);
+        }
+    }
+
     private Task AbrirDialogo(string id) =>
         JS.InvokeVoidAsync("comicteca.abrirDialogo", id).AsTask();
 
@@ -376,4 +547,6 @@
 
     private void AbrirSesion() =>
         Navegacion.NavigateToLogin($"{Autenticacion.RutaSesion}/login");
+
+    private sealed record ResultadoEscaner(bool Ok, string? Codigo, string? Error, bool Cancelado);
 }

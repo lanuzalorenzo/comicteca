@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
-using System.Text.Json;
+using System.Text;
 using Polly.Timeout;
 
 namespace Comicteca.App.Core;
@@ -85,6 +85,137 @@ public sealed class ClienteApi(HttpClient http)
         using var respuesta = await EnviarAsync(HttpMethod.Delete, ApiRutas.Tomo(serieId, tomoId), null, ct);
     }
 
+    /// <summary>Página de fichas de la Biblioteca filtrada y paginada por la API.</summary>
+    public async Task<PaginaDeFichasBibliotecaDto> ListarBibliotecaAsync(
+        ConsultaDeFichasBiblioteca consulta,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(consulta);
+
+        using var respuesta = await EnviarAsync(
+            HttpMethod.Get,
+            ApiRutas.BibliotecaFichas(consulta),
+            null,
+            ct);
+        return await respuesta.Content.ReadFromJsonAsync(
+            ContextoJson.Default.PaginaDeFichasBibliotecaDto,
+            ct) ?? new PaginaDeFichasBibliotecaDto([], 1, Listado.PorPagina, 0);
+    }
+
+    /// <summary>Una ficha por identificador; <c>null</c> si ya no existe.</summary>
+    public async Task<FichaBibliotecaDto?> ObtenerFichaBibliotecaAsync(Guid id, CancellationToken ct = default)
+    {
+        try
+        {
+            using var respuesta = await EnviarAsync(HttpMethod.Get, ApiRutas.BibliotecaFicha(id), null, ct);
+            return await respuesta.Content.ReadFromJsonAsync(ContextoJson.Default.FichaBibliotecaDto, ct);
+        }
+        catch (ErrorApiException ex) when (ex.Estado == 404)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>Alta manual de una ficha de Biblioteca.</summary>
+    public async Task<FichaBibliotecaDto> CrearFichaBibliotecaAsync(
+        PeticionFichaBiblioteca peticion,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(peticion);
+
+        using var contenido = JsonContent.Create(
+            peticion,
+            ContextoJson.Default.PeticionFichaBiblioteca,
+            TipoJson);
+
+        using var respuesta = await EnviarAsync(HttpMethod.Post, ApiRutas.Biblioteca, contenido, ct);
+        return await LeerFichaAsync(respuesta, ct);
+    }
+
+    /// <summary>Corrección manual de una ficha de Biblioteca existente.</summary>
+    public async Task<FichaBibliotecaDto> ActualizarFichaBibliotecaAsync(
+        Guid id,
+        PeticionFichaBiblioteca peticion,
+        CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(peticion);
+
+        using var contenido = JsonContent.Create(
+            peticion,
+            ContextoJson.Default.PeticionFichaBiblioteca,
+            TipoJson);
+
+        using var respuesta = await EnviarAsync(
+            HttpMethod.Put,
+            ApiRutas.BibliotecaFicha(id),
+            contenido,
+            ct);
+        return await LeerFichaAsync(respuesta, ct);
+    }
+
+    /// <summary>Baja de una ficha solo si ningún tomo de la colección la referencia.</summary>
+    public async Task BorrarFichaBibliotecaAsync(Guid id, CancellationToken ct = default)
+    {
+        using var respuesta = await EnviarAsync(HttpMethod.Delete, ApiRutas.BibliotecaFicha(id), null, ct);
+    }
+
+    /// <summary>Alta de un tomo en la colección desde una ficha existente.</summary>
+    public async Task<ResultadoAltaBibliotecaDto> AgregarFichaAColeccionAsync(
+        Guid fichaId,
+        CancellationToken ct = default)
+    {
+        using var respuesta = await EnviarAsync(
+            HttpMethod.Post,
+            ApiRutas.BibliotecaFichaColeccion(fichaId),
+            null,
+            ct);
+        return await respuesta.Content.ReadFromJsonAsync(
+            ContextoJson.Default.ResultadoAltaBibliotecaDto,
+            ct) ?? throw new ErrorApiException(500, "La API no devolvió el alta desde la Biblioteca.");
+    }
+
+    /// <summary>Importa un CSV de fichas; el lote entra entero o no escribe nada.</summary>
+    public async Task<ResultadoImportacionBibliotecaDto> ImportarBibliotecaAsync(
+        string csv,
+        CancellationToken ct = default)
+    {
+        using var contenido = new StringContent(csv ?? string.Empty, Encoding.UTF8, "text/csv");
+        using var respuesta = await EnviarAsync(
+            HttpMethod.Post,
+            ApiRutas.BibliotecaImportacion,
+            contenido,
+            ct);
+        return await respuesta.Content.ReadFromJsonAsync(
+            ContextoJson.Default.ResultadoImportacionBibliotecaDto,
+            ct) ?? new ResultadoImportacionBibliotecaDto(false, 0, 0, []);
+    }
+
+    /// <summary>Tomo de la colección encontrado por EAN/ISBN; <c>null</c> si no está.</summary>
+    public async Task<TomoPorCodigoDto?> BuscarTomoPorCodigoAsync(
+        string codigo,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            using var respuesta = await EnviarAsync(
+                HttpMethod.Get,
+                ApiRutas.TomoPorCodigo(codigo),
+                null,
+                ct);
+            return await respuesta.Content.ReadFromJsonAsync(ContextoJson.Default.TomoPorCodigoDto, ct);
+        }
+        catch (ErrorApiException ex) when (ex.Estado == 404)
+        {
+            return null;
+        }
+    }
+
+    private static async Task<FichaBibliotecaDto> LeerFichaAsync(
+        HttpResponseMessage respuesta,
+        CancellationToken ct) =>
+        await respuesta.Content.ReadFromJsonAsync(ContextoJson.Default.FichaBibliotecaDto, ct)
+        ?? throw new ErrorApiException(500, "La API no devolvió la ficha de Biblioteca.");
+
     private static async Task<Guid> LeerCreadaAsync(HttpResponseMessage respuesta, CancellationToken ct)
     {
         var creada = await respuesta.Content.ReadFromJsonAsync(ContextoJson.Default.RespuestaCreada, ct);
@@ -133,59 +264,14 @@ public sealed class ClienteApi(HttpClient http)
             throw new SesionCaducadaException();
         }
 
-        var mensaje = await LeerErrorAsync(respuesta, ct);
         var estado = (int)respuesta.StatusCode;
+        var codigo = respuesta.StatusCode;
+        var problema = await Formato.LeerProblemaAsync(respuesta, ct);
         respuesta.Dispose();
-        throw new ErrorApiException(estado, mensaje);
-    }
-
-    /// <summary>Lee ProblemDetails sin exponer el cuerpo ni registrarlo.</summary>
-    internal static async Task<string> LeerErrorAsync(HttpResponseMessage respuesta, CancellationToken ct)
-    {
-        try
-        {
-            var cuerpo = await respuesta.Content.ReadAsStringAsync(ct);
-            using var documento = JsonDocument.Parse(cuerpo);
-            var raiz = documento.RootElement;
-
-            if (raiz.ValueKind == JsonValueKind.Object &&
-                raiz.TryGetProperty("errors", out var errores) &&
-                errores.ValueKind == JsonValueKind.Object)
-            {
-                var mensajes = errores
-                    .EnumerateObject()
-                    .SelectMany(propiedad => propiedad.Value.EnumerateArray())
-                    .Select(mensaje => mensaje.GetString())
-                    .Where(mensaje => !string.IsNullOrWhiteSpace(mensaje))
-                    .ToArray();
-
-                var texto = string.Join(" ", mensajes);
-                if (texto.Length > 0)
-                {
-                    return texto;
-                }
-            }
-
-            foreach (var propiedad in (string[])["mensaje", "detail", "title"])
-            {
-                if (raiz.ValueKind == JsonValueKind.Object &&
-                    raiz.TryGetProperty(propiedad, out var valor) &&
-                    valor.ValueKind == JsonValueKind.String)
-                {
-                    var texto = valor.GetString();
-                    if (!string.IsNullOrWhiteSpace(texto))
-                    {
-                        return texto;
-                    }
-                }
-            }
-        }
-        catch (JsonException)
-        {
-            // El cuerpo no era JSON: se usa el código de estado.
-        }
-
-        return MensajePorDefecto(respuesta.StatusCode);
+        throw new ErrorApiException(
+            estado,
+            problema.Mensaje ?? MensajePorDefecto(codigo),
+            errores: problema.Errores);
     }
 
     private static string MensajePorDefecto(HttpStatusCode estado) => estado switch
