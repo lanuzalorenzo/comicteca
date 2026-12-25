@@ -90,7 +90,7 @@ mismo workflow renueva la revisión del recurso `api` con ese digest. El trabajo
 de publicación no lleva el entorno `api` ni variables de Azure; el despliegue
 sí, junto con la autenticación OIDC de GitHub contra Azure, sin secretos: una
 identidad federada para el entorno `api` de GitHub, cuyo sujeto es
-`repo:lanuzalorenzo/comicteca:environment:api`, con el rol `Contributor`
+`repo:lanuzalorenzo@39988858/comicteca@1444400528:environment:api`, con el rol `Contributor`
 asignado solo al recurso `ca-comicteca-dev-eus2-ynl2xg`. Las variables del
 entorno `api` son `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`,
 `AZURE_SUBSCRIPTION_ID`, `AZURE_RESOURCE_GROUP` y `AZURE_CONTAINER_APP`. El
@@ -98,7 +98,8 @@ entorno solo admite la rama `main`; el despliegue se dispara al fusionar en
 `main` y también con `workflow_dispatch` sobre `main`. El digest pasa de
 `publish` a `deploy-api` en un artefacto `api-image-<run_id>`.
 
-Cada ejecución usa el sufijo `api-<8 caracteres del SHA>-<run_id>-<intento>`,
+Cada ejecución usa el sufijo `api-<7 caracteres del SHA>-<últimos 8 dígitos del run_id>-<intento>`
+(comprueba que el nombre completo no supera los 54 caracteres de Container Apps),
 anota la revisión y la imagen en el resumen del run, comprueba que
 `latestRevisionName` coincide con la revisión nueva y sondea `/health` con
 reintentos y timeout amplio, porque la Container App escala a cero

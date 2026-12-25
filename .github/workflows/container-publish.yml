@@ -221,8 +221,14 @@ jobs:
             echo "No se pudo leer la imagen vigente de la API" >&2
             exit 1
           fi
-          suffix="api-${GITHUB_SHA:0:8}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          suffix="api-${GITHUB_SHA:0:7}-${GITHUB_RUN_ID: -8}-${GITHUB_RUN_ATTEMPT}"
           revision="${AZURE_CONTAINER_APP}--${suffix}"
+          # Container Apps limita el nombre completo de la revisión a 54
+          # caracteres: app + "--" + sufijo.
+          if [ "$(( ${#AZURE_CONTAINER_APP} + 2 + ${#suffix} ))" -gt 54 ]; then
+            echo "La revisión $revision supera los 54 caracteres" >&2
+            exit 1
+          fi
           echo "PREVIOUS_IMAGE=$previous" >> "$GITHUB_ENV"
           echo "DEPLOY_REVISION=$revision" >> "$GITHUB_ENV"
           echo "DEPLOY_STARTED=1" >> "$GITHUB_ENV"
@@ -316,8 +322,12 @@ jobs:
             echo "No hay imagen anterior registrada para revertir" >&2
             exit 1
           fi
-          suffix="rollback-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          suffix="rollback-${GITHUB_RUN_ID: -8}-${GITHUB_RUN_ATTEMPT}"
           revision="${AZURE_CONTAINER_APP}--${suffix}"
+          if [ "$(( ${#AZURE_CONTAINER_APP} + 2 + ${#suffix} ))" -gt 54 ]; then
+            echo "La revisión de rollback $revision supera los 54 caracteres" >&2
+            exit 1
+          fi
           echo "Revirtiendo a $PREVIOUS_IMAGE"
           az containerapp update \
             --name "$AZURE_CONTAINER_APP" \
