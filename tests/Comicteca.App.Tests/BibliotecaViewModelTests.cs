@@ -10,8 +10,6 @@ public sealed class BibliotecaViewModelTests
     private static readonly Guid FichaId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid ObraId = Guid.Parse("22222222-2222-2222-2222-222222222222");
     private static readonly Guid ColeccionId = Guid.Parse("33333333-3333-3333-3333-333333333333");
-    private static readonly Guid SerieId = Guid.Parse("44444444-4444-4444-4444-444444444444");
-    private static readonly Guid TomoId = Guid.Parse("55555555-5555-5555-5555-555555555555");
 
     private sealed record Contexto(
         BibliotecaViewModel Vm,
@@ -81,13 +79,6 @@ public sealed class BibliotecaViewModelTests
         if (metodo == "DELETE" && ruta.StartsWith("/api/biblioteca/fichas/", StringComparison.Ordinal))
         {
             return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.NoContent));
-        }
-
-        if (metodo == "POST" && ruta.EndsWith("/coleccion", StringComparison.Ordinal))
-        {
-            return Task.FromResult(ServidorFalso.Respuesta(
-                HttpStatusCode.Created,
-                $$"""{ "serieId": "{{SerieId}}", "tomoId": "{{TomoId}}" }"""));
         }
 
         if (metodo == "POST" && ruta == "/api/biblioteca/importacion")
@@ -305,7 +296,7 @@ public sealed class BibliotecaViewModelTests
         await contexto.Vm.BuscarAsync();
 
         Assert.Null(contexto.Vm.Error);
-        Assert.Equal(Biblioteca.FaltaEnBiblioteca("9780306406157"), contexto.Vm.ErrorFiltro);
+        Assert.Equal("El código 9780306406157 no está en el catálogo.", contexto.Vm.ErrorFiltro);
         Assert.True(contexto.Vm.MostrarLista);
         Assert.Empty(contexto.Vm.Fichas);
     }
@@ -357,21 +348,6 @@ public sealed class BibliotecaViewModelTests
 
         Assert.True(contexto.Vm.HayErrorFormulario);
         Assert.Empty(contexto.Api.Peticiones);
-    }
-
-    [Fact]
-    public async Task Lo_tengo_agrega_a_coleccion_y_abre_la_serie()
-    {
-        var contexto = Crear();
-        await contexto.Vm.IniciarAsync();
-        await contexto.Vm.VerFichaAsync(contexto.Vm.Fichas[0]);
-
-        await contexto.Vm.LoTengoAsync();
-
-        var alta = Assert.Single(contexto.Api.Peticiones, p => p.Ruta.EndsWith("/coleccion", StringComparison.Ordinal));
-        Assert.Equal("POST", alta.Metodo);
-        Assert.Equal($"/api/biblioteca/fichas/{FichaId}/coleccion", alta.Ruta);
-        Assert.Equal(SerieId, Assert.Single(contexto.Interaccion.SeriesAbiertas));
     }
 
     [Fact]
@@ -640,7 +616,7 @@ public sealed class BibliotecaViewModelTests
         Assert.Equal("Bleach", contexto.Vm.FormularioTitulo);
         Assert.Equal("Glénat", contexto.Vm.FormularioEditorial);
         Assert.Equal("1", contexto.Vm.FormularioNumero);
-        Assert.Equal($"Editar {Biblioteca.Titulo}", contexto.Vm.TextoTituloFormulario);
+        Assert.Equal("Editar", contexto.Vm.TextoTituloFormulario);
 
         await contexto.Vm.CancelarFormularioAsync();
 
@@ -835,7 +811,7 @@ public sealed class BibliotecaViewModelTests
 
         await contexto.Vm.BorrarFichaAsync();
 
-        Assert.Equal("La ficha ya no existe en la Biblioteca.", contexto.Vm.ErrorAccion);
+        Assert.Equal("La ficha ya no existe en el catálogo.", contexto.Vm.ErrorAccion);
         Assert.True(contexto.Vm.MostrarLista);
         Assert.Null(contexto.Vm.FichaActual);
     }
@@ -851,7 +827,7 @@ public sealed class BibliotecaViewModelTests
             {
                 return Task.FromResult(ServidorFalso.Respuesta(
                     HttpStatusCode.Conflict,
-                    """{ "detail": "La ficha está enlazada a un tomo de la colección." }"""));
+                    """{ "detail": "La ficha está vinculada a un tomo heredado y no se puede borrar." }"""));
             }
 
             if (metodo == "GET" && ruta.StartsWith("/api/biblioteca/fichas/", StringComparison.Ordinal))
@@ -867,70 +843,11 @@ public sealed class BibliotecaViewModelTests
 
         await contexto.Vm.BorrarFichaAsync();
 
-        Assert.Equal("La ficha está enlazada a un tomo de la colección.", contexto.Vm.ErrorAccion);
+        Assert.Equal(
+            "La ficha está vinculada a un tomo heredado y no se puede borrar.",
+            contexto.Vm.ErrorAccion);
         Assert.True(contexto.Vm.MostrarDetalle);
         Assert.NotNull(contexto.Vm.FichaActual);
-    }
-
-    [Fact]
-    public async Task Lo_tengo_con_conflicto_muestra_el_motivo_de_la_api()
-    {
-        var api = new ServidorFalso((peticion, _) =>
-        {
-            var ruta = peticion.RequestUri?.AbsolutePath ?? "/";
-            var metodo = peticion.Method.Method;
-            if (metodo == "POST" && ruta.EndsWith("/coleccion", StringComparison.Ordinal))
-            {
-                return Task.FromResult(ServidorFalso.Respuesta(
-                    HttpStatusCode.Conflict,
-                    """{ "detail": "La ficha ya está vinculada a otro tomo de la colección." }"""));
-            }
-
-            if (metodo == "GET" && ruta.StartsWith("/api/biblioteca/fichas/", StringComparison.Ordinal))
-            {
-                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonFicha()));
-            }
-
-            return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonPagina(total: 1, fichas: [Ficha()])));
-        });
-        var contexto = Crear(api: api);
-        await contexto.Vm.IniciarAsync();
-        await contexto.Vm.VerFichaAsync(contexto.Vm.Fichas[0]);
-
-        await contexto.Vm.LoTengoAsync();
-
-        Assert.Equal("La ficha ya está vinculada a otro tomo de la colección.", contexto.Vm.ErrorAccion);
-        Assert.Empty(contexto.Interaccion.SeriesAbiertas);
-    }
-
-    [Fact]
-    public async Task Lo_tengo_con_fallo_del_servidor_muestra_el_mensaje_generico()
-    {
-        var api = new ServidorFalso((peticion, _) =>
-        {
-            var ruta = peticion.RequestUri?.AbsolutePath ?? "/";
-            var metodo = peticion.Method.Method;
-            if (metodo == "POST" && ruta.EndsWith("/coleccion", StringComparison.Ordinal))
-            {
-                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.InternalServerError, "{}"));
-            }
-
-            if (metodo == "GET" && ruta.StartsWith("/api/biblioteca/fichas/", StringComparison.Ordinal))
-            {
-                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonFicha()));
-            }
-
-            return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonPagina(total: 1, fichas: [Ficha()])));
-        });
-        var contexto = Crear(api: api);
-        await contexto.Vm.IniciarAsync();
-        await contexto.Vm.VerFichaAsync(contexto.Vm.Fichas[0]);
-
-        await contexto.Vm.LoTengoAsync();
-
-        Assert.Equal(
-            AltaBiblioteca.MensajeErrorAlta(HttpStatusCode.InternalServerError),
-            contexto.Vm.ErrorAccion);
     }
 
     [Fact]
@@ -944,7 +861,7 @@ public sealed class BibliotecaViewModelTests
 
         await contexto.Vm.ImportarCsvAsync();
 
-        Assert.Equal("Pega el contenido CSV de la Biblioteca.", contexto.Vm.ErrorImportacion);
+        Assert.Equal("Pega el contenido CSV del Catálogo.", contexto.Vm.ErrorImportacion);
         Assert.False(contexto.Vm.Importando);
         Assert.Empty(contexto.Api.Peticiones);
     }

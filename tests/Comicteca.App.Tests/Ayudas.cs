@@ -28,21 +28,21 @@ public sealed class ServidorFalso(
     public static ServidorFalso ConRespuesta(HttpStatusCode estado, string? json = null) =>
         new((_, _) => Task.FromResult(Respuesta(estado, json)));
 
-    public static ServidorFalso ConPagina(params SerieDto[] series)
+    public static ServidorFalso ConPagina(params GrupoMiColeccionDto[] grupos)
     {
-        var lista = series.ToList();
-        var pagina = new PaginaDeSeriesDto(
+        var lista = grupos.ToList();
+        var pagina = new PaginaDeMiColeccionDto(
             lista.ToArray(),
             1,
             Listado.PorPagina,
             lista.Count,
-            lista.Count,
-            lista.Sum(serie => serie.Total),
-            Listado.Editoriales(lista.Select(serie => serie.Editorial)).ToArray());
+            lista.Sum(grupo => grupo.Tengo),
+            lista.Sum(grupo => grupo.Leido),
+            Listado.Editoriales(lista.Select(grupo => grupo.Editorial)).ToArray());
 
         return ConRespuesta(
             HttpStatusCode.OK,
-            JsonSerializer.Serialize(pagina, ContextoJson.Default.PaginaDeSeriesDto));
+            JsonSerializer.Serialize(pagina, ContextoJson.Default.PaginaDeMiColeccionDto));
     }
 
     public static HttpResponseMessage Respuesta(HttpStatusCode estado, string? json = null) =>
@@ -154,7 +154,7 @@ public sealed class InteraccionFalsa : IInteraccion
 {
     public bool Confirmar { get; set; } = true;
 
-    public List<Guid> SeriesAbiertas { get; } = [];
+    public List<(Guid ObraId, string Editorial)> ObrasAbiertas { get; } = [];
 
     public List<(Guid? FichaId, string? Codigo, bool Nueva)> BibliotecasAbiertas { get; } = [];
 
@@ -172,9 +172,9 @@ public sealed class InteraccionFalsa : IInteraccion
         return Task.FromResult(Confirmar);
     }
 
-    public Task AbrirSerieAsync(Guid id)
+    public Task AbrirObraAsync(Guid obraId, string editorial)
     {
-        SeriesAbiertas.Add(id);
+        ObrasAbiertas.Add((obraId, editorial));
         return Task.CompletedTask;
     }
 

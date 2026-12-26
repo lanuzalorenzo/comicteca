@@ -1,51 +1,83 @@
+using System.Net;
+
 namespace Comicteca.Client.Tests;
 
 public sealed class FormatoTests
 {
-    private static SerieDto Serie(params int?[] numeros) =>
-        new(Guid.NewGuid(), "Serie", "Editorial", numeros,
-            numeros.Select((numero, indice) => new TomoDto(Guid.NewGuid(), numero, indice == 0 ? "Rústica" : null)).ToArray());
+    private static FichaConEstadoDto Ficha(
+        int? numero = 3,
+        string? edicion = "Rústica",
+        string? coleccion = "Colección",
+        string? codigo = "9780306406157",
+        bool tengo = false,
+        bool leido = false) =>
+        new(
+            Guid.NewGuid(),
+            Guid.NewGuid(),
+            "Obra",
+            Guid.NewGuid(),
+            coleccion ?? string.Empty,
+            "Editorial",
+            numero,
+            edicion,
+            codigo,
+            tengo,
+            leido);
 
     [Fact]
-    public void Sin_tomos_lo_dice()
+    public void La_etiqueta_de_la_ficha_indica_tomo_unico_o_numero_y_edicion()
     {
-        Assert.Equal("Sin tomos", Formato.Texto(Serie()));
+        Assert.Equal("Tomo 3 · Rústica", MiColeccion.EtiquetaFicha(Ficha()));
+        Assert.Equal("Tomo 3", MiColeccion.EtiquetaFicha(Ficha(edicion: null)));
+        Assert.Equal("Tomo único · Integral", MiColeccion.EtiquetaFicha(Ficha(numero: null, edicion: "Integral")));
+        Assert.Equal("Tomo único", MiColeccion.EtiquetaFicha(Ficha(numero: null, edicion: null)));
     }
 
     [Fact]
-    public void Un_solo_tomo_no_lleva_rango()
+    public void El_detalle_y_el_codigo_no_inventan_datos_vacios()
     {
-        Assert.Equal("1 tomo", Formato.Texto(Serie(1)));
+        Assert.Equal("Editorial · Tomo 3 · Rústica · Colección", MiColeccion.Detalle(Ficha()));
+        Assert.Equal("Editorial · Tomo 3", MiColeccion.Detalle(Ficha(coleccion: null, edicion: null)));
+        Assert.Equal("EAN/ISBN: 9780306406157", MiColeccion.Codigo(Ficha()));
+        Assert.Equal("Sin código EAN/ISBN", MiColeccion.Codigo(Ficha(codigo: null)));
     }
 
     [Fact]
-    public void Numeros_contiguos_se_resumen_en_un_rango()
+    public void El_resumen_de_estados_distingue_tengo_leido_y_sin_marcas()
     {
-        Assert.Equal("3 tomos · 1–3", Formato.Texto(Serie(1, 2, 3)));
+        Assert.Equal("Tengo", MiColeccion.ResumenEstados(Ficha(tengo: true)));
+        Assert.Equal("Leído", MiColeccion.ResumenEstados(Ficha(leido: true)));
+        Assert.Equal("Tengo · Leído", MiColeccion.ResumenEstados(Ficha(tengo: true, leido: true)));
+        Assert.Equal("Sin marcas", MiColeccion.ResumenEstados(Ficha()));
     }
 
     [Fact]
-    public void Numeros_con_huecos_se_enumeran()
+    public void El_resumen_del_grupo_cuenta_tengo_leido_y_total_del_catalogo()
     {
-        Assert.Equal("3 tomos: 1, 2, 4", Formato.Texto(Serie(1, 2, 4)));
+        Assert.Equal(
+            "Tengo: 2 · de 5 en el catálogo",
+            MiColeccion.ResumenGrupo(new GrupoMiColeccionDto(Guid.NewGuid(), "Obra", "Editorial", 2, 0, 5)));
+        Assert.Equal(
+            "Tengo: 2 · Leído: 1 · de 5 en el catálogo",
+            MiColeccion.ResumenGrupo(new GrupoMiColeccionDto(Guid.NewGuid(), "Obra", "Editorial", 2, 1, 5)));
+        Assert.Equal(
+            "Leído: 1 · de 5 en el catálogo",
+            MiColeccion.ResumenGrupo(new GrupoMiColeccionDto(Guid.NewGuid(), "Obra", "Editorial", 0, 1, 5)));
+        Assert.Equal(
+            "Sin marcas · de 5 en el catálogo",
+            MiColeccion.ResumenGrupo(new GrupoMiColeccionDto(Guid.NewGuid(), "Obra", "Editorial", 0, 0, 5)));
     }
 
     [Fact]
-    public void Tomos_sin_numerar_se_cuentan()
+    public void Los_errores_de_codigo_y_estado_tienen_mensaje_estable()
     {
-        Assert.Equal("2 tomos sin numerar", Formato.Texto(Serie(null, null)));
-    }
-
-    [Fact]
-    public void Mezcla_de_numerados_y_sin_numerar_no_inventa_rango()
-    {
-        Assert.Equal("2 tomos", Formato.Texto(Serie(1, null)));
-    }
-
-    [Fact]
-    public void Etiqueta_del_tomo_unico_y_de_la_edicion()
-    {
-        Assert.Equal("Tomo 3", Formato.EtiquetaTomo(new TomoDto(Guid.NewGuid(), 3, null)));
-        Assert.Equal("Tomo único · Integral", Formato.EtiquetaTomo(new TomoDto(Guid.NewGuid(), null, "Integral")));
+        Assert.Equal(MiColeccion.NoEncontrada, MiColeccion.MensajeErrorCodigo(HttpStatusCode.NotFound));
+        Assert.Equal(MiColeccion.CodigoInvalido, MiColeccion.MensajeErrorCodigo(HttpStatusCode.BadRequest));
+        Assert.Equal(MiColeccion.ErrorBusqueda, MiColeccion.MensajeErrorCodigo(HttpStatusCode.InternalServerError));
+        Assert.Equal("La ficha ya no existe en el catálogo.", MiColeccion.MensajeErrorEstado(HttpStatusCode.NotFound));
+        Assert.Equal("La petición de estado no es válida.", MiColeccion.MensajeErrorEstado(HttpStatusCode.BadRequest));
+        Assert.Equal(MiColeccion.ErrorEstado, MiColeccion.MensajeErrorEstado(HttpStatusCode.InternalServerError));
+        Assert.Equal("Tengo: sí", MiColeccion.DescripcionToggle(MiColeccion.Tengo, true));
+        Assert.Equal("Leído: no", MiColeccion.DescripcionToggle(MiColeccion.Leido, false));
     }
 }

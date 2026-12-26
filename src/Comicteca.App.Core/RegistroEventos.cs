@@ -17,17 +17,11 @@ internal static partial class RegistroEventos
     [LoggerMessage(EventId = 101, Level = LogLevel.Warning, Message = "No se pudo iniciar sesión: {Tipo}")]
     public static partial void InicioSesionFallido(ILogger registro, string tipo);
 
-    [LoggerMessage(EventId = 102, Level = LogLevel.Warning, Message = "No se pudo añadir la serie: {Tipo}")]
-    public static partial void AltaSerieFallida(ILogger registro, string tipo);
+    [LoggerMessage(EventId = 119, Level = LogLevel.Warning, Message = "No se pudo guardar el estado de la ficha: {Tipo}")]
+    public static partial void GuardarEstadoFallido(ILogger registro, string tipo);
 
-    [LoggerMessage(EventId = 103, Level = LogLevel.Warning, Message = "No se pudo borrar la serie: {Tipo}")]
-    public static partial void BajaSerieFallida(ILogger registro, string tipo);
-
-    [LoggerMessage(EventId = 104, Level = LogLevel.Warning, Message = "No se pudo añadir el tomo: {Tipo}")]
-    public static partial void AltaTomoFallida(ILogger registro, string tipo);
-
-    [LoggerMessage(EventId = 105, Level = LogLevel.Warning, Message = "No se pudo borrar el tomo: {Tipo}")]
-    public static partial void BajaTomoFallida(ILogger registro, string tipo);
+    [LoggerMessage(EventId = 120, Level = LogLevel.Warning, Message = "No se pudo cargar la obra: {Tipo}")]
+    public static partial void CargaObraFallida(ILogger registro, string tipo);
 
     [LoggerMessage(EventId = 106, Level = LogLevel.Warning, Message = "No se pudo cargar la colección: {Tipo}")]
     public static partial void CargaFallida(ILogger registro, string tipo);
@@ -49,9 +43,6 @@ internal static partial class RegistroEventos
 
     [LoggerMessage(EventId = 116, Level = LogLevel.Warning, Message = "No se pudo importar la Biblioteca: {Tipo}")]
     public static partial void ImportacionBibliotecaFallida(ILogger registro, string tipo);
-
-    [LoggerMessage(EventId = 117, Level = LogLevel.Warning, Message = "No se pudo añadir la ficha a la colección: {Tipo}")]
-    public static partial void AltaDesdeBibliotecaFallida(ILogger registro, string tipo);
 
     [LoggerMessage(EventId = 118, Level = LogLevel.Warning, Message = "No se pudo buscar el código: {Tipo}")]
     public static partial void BusquedaCodigoFallida(ILogger registro, string tipo);

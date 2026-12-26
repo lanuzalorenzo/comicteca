@@ -7,17 +7,15 @@ namespace Comicteca.Client;
 /// <summary>Rutas de la API, compartidas por la web y el cliente Android.</summary>
 public static class ApiRutas
 {
-    public const string Series = "api/series";
+    public const string MiColeccionBase = "api/mi-coleccion";
+    public const string Catalogo = "api/catalogo";
+    public const string Cuenta = "api/cuenta";
     public const string Cuarentena = "api/cuarentena";
     public const string Biblioteca = "api/biblioteca/fichas";
     public const string BibliotecaImportacion = "api/biblioteca/importacion";
     public const string Salud = "health";
 
-    public static string Serie(Guid id) => $"{Series}/{id}";
-
     public static string BibliotecaFicha(Guid id) => $"{Biblioteca}/{id}";
-
-    public static string BibliotecaFichaColeccion(Guid id) => $"{BibliotecaFicha(id)}/coleccion";
 
     public static string BibliotecaFichas(
         int pagina = 1,
@@ -72,15 +70,16 @@ public static class ApiRutas
             consulta.Numero,
             porPagina);
 
-    public static string Tomos(Guid serieId) => $"{Serie(serieId)}/tomos";
+    public static string CatalogoPorCodigo(string codigo) =>
+        $"{Catalogo}/por-codigo/{Uri.EscapeDataString(codigo)}";
 
-    public static string Tomo(Guid serieId, Guid tomoId) => $"{Tomos(serieId)}/{tomoId}";
+    public static string CuentaFichaEstado(Guid id) => $"{Cuenta}/fichas/{id}/estado";
 
-    public static string TomoPorCodigo(string codigo) =>
-        $"api/tomos/por-codigo/{Uri.EscapeDataString(codigo)}";
+    public static string ObraMiColeccion(Guid obraId, string editorial) =>
+        $"{MiColeccionBase}/{obraId}?editorial={Uri.EscapeDataString(editorial.Trim())}";
 
-    public static string Listado(
-        int pagina,
+    public static string MiColeccion(
+        int pagina = 1,
         string? texto = null,
         string? editorial = null,
         int porPagina = Comicteca.Client.Listado.PorPagina)
@@ -101,52 +100,13 @@ public static class ApiRutas
             partes.Add($"editorial={Uri.EscapeDataString(editorial.Trim())}");
         }
 
-        return $"{Series}?{string.Join('&', partes)}";
+        return $"{MiColeccionBase}?{string.Join('&', partes)}";
     }
 }
 
-/// <summary>Formato de la colección, compartido por las dos interfaces.</summary>
+/// <summary>Formato de «Mi colección» y del catálogo, compartido por las dos interfaces.</summary>
 public static class Formato
 {
-    public static string Texto(SerieDto serie)
-    {
-        if (serie.Total == 0)
-        {
-            return "Sin tomos";
-        }
-
-        var numeros = serie.Numeros
-            .Where(numero => numero.HasValue)
-            .Select(numero => numero!.Value)
-            .ToList();
-
-        if (numeros.Count == 0)
-        {
-            return serie.Total == 1 ? "1 tomo" : $"{serie.Total} tomos sin numerar";
-        }
-
-        if (numeros.Count != serie.Total)
-        {
-            return $"{serie.Total} tomos";
-        }
-
-        if (numeros.Count == 1)
-        {
-            return "1 tomo";
-        }
-
-        var contiguos = numeros.Count == numeros[^1] - numeros[0] + 1;
-        return contiguos
-            ? $"{numeros.Count} tomos · {numeros[0]}–{numeros[^1]}"
-            : $"{numeros.Count} tomos: {string.Join(", ", numeros)}";
-    }
-
-    public static string EtiquetaTomo(TomoDto tomo)
-    {
-        var etiqueta = tomo.Numero is null ? "Tomo único" : $"Tomo {tomo.Numero}";
-        return string.IsNullOrWhiteSpace(tomo.Edicion) ? etiqueta : $"{etiqueta} · {tomo.Edicion}";
-    }
-
     /// <summary>ProblemDetails ya leído: mensaje general y errores por campo, fila y motivo.</summary>
     public sealed record ProblemaApi(string? Mensaje, ErrorImportacionBibliotecaDto[] Errores);
 
@@ -263,11 +223,21 @@ public static class Formato
     private static string CampoLegible(string campo) =>
         string.IsNullOrEmpty(campo) ? campo : char.ToUpperInvariant(campo[0]) + campo[1..];
 
-    /// <summary>Página del listado con la serialización de origen compartida.</summary>
-    public static JsonTypeInfo<PaginaDeSeriesDto> PaginaDeSeries => ContextoJson.Default.PaginaDeSeriesDto;
+    /// <summary>Página de «Mi colección» con la serialización de origen compartida.</summary>
+    public static JsonTypeInfo<PaginaDeMiColeccionDto> PaginaMiColeccion =>
+        ContextoJson.Default.PaginaDeMiColeccionDto;
 
-    /// <summary>Una serie con la serialización de origen compartida.</summary>
-    public static JsonTypeInfo<SerieDto> SerieUnica => ContextoJson.Default.SerieDto;
+    /// <summary>Detalle de una obra de «Mi colección» con la serialización compartida.</summary>
+    public static JsonTypeInfo<ObraMiColeccionDto> ObraMiColeccion =>
+        ContextoJson.Default.ObraMiColeccionDto;
+
+    /// <summary>Ficha con estados con la serialización compartida.</summary>
+    public static JsonTypeInfo<FichaConEstadoDto> FichaConEstado =>
+        ContextoJson.Default.FichaConEstadoDto;
+
+    /// <summary>Estados de cuenta con la serialización compartida.</summary>
+    public static JsonTypeInfo<EstadoCuentaDto> EstadoCuenta =>
+        ContextoJson.Default.EstadoCuentaDto;
 
     /// <summary>Listado de cuarentena con la serialización de origen compartida.</summary>
     public static JsonTypeInfo<FilaCuarentenaDto[]> Cuarentena => ContextoJson.Default.FilaCuarentenaDtoArray;
@@ -280,11 +250,7 @@ public static class Formato
     public static JsonTypeInfo<FichaBibliotecaDto> FichaBiblioteca =>
         ContextoJson.Default.FichaBibliotecaDto;
 
-    /// <summary>Resultado de la importación de Biblioteca.</summary>
+    /// <summary>Resultado de la importación del catálogo.</summary>
     public static JsonTypeInfo<ResultadoImportacionBibliotecaDto> ImportacionBiblioteca =>
         ContextoJson.Default.ResultadoImportacionBibliotecaDto;
-
-    /// <summary>Resultado del alta desde una ficha de Biblioteca.</summary>
-    public static JsonTypeInfo<ResultadoAltaBibliotecaDto> AltaBiblioteca =>
-        ContextoJson.Default.ResultadoAltaBibliotecaDto;
 }

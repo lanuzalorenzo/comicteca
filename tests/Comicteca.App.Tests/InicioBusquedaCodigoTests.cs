@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Comicteca.App.Core;
+using Comicteca.Client;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Comicteca.App.Tests;
@@ -12,8 +13,6 @@ public sealed class InicioBusquedaCodigoTests
     private static readonly Guid FichaId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid ObraId = Guid.Parse("22222222-2222-2222-2222-222222222222");
     private static readonly Guid ColeccionId = Guid.Parse("33333333-3333-3333-3333-333333333333");
-    private static readonly Guid SerieId = Guid.Parse("44444444-4444-4444-4444-444444444444");
-    private static readonly Guid TomoId = Guid.Parse("55555555-5555-5555-5555-555555555555");
 
     private sealed record Contexto(
         InicioViewModel Vm,
@@ -23,11 +22,10 @@ public sealed class InicioBusquedaCodigoTests
         EscanerFalso Escaner);
 
     private static string JsonPaginaVacia() =>
-        JsonSerializer.Serialize(PaginaDeSeriesDto.Vacia, ContextoJson.Default.PaginaDeSeriesDto);
+        JsonSerializer.Serialize(PaginaDeMiColeccionDto.Vacia, ContextoJson.Default.PaginaDeMiColeccionDto);
 
-    private static string JsonFichaBiblioteca()
-    {
-        var ficha = new FichaBibliotecaDto(
+    private static FichaConEstadoDto Ficha(bool tengo = true, bool leido = false) =>
+        new(
             FichaId,
             ObraId,
             "Bleach",
@@ -36,41 +34,37 @@ public sealed class InicioBusquedaCodigoTests
             "Glénat",
             1,
             "Normal",
-            Codigo);
-        var pagina = new PaginaDeFichasBibliotecaDto([ficha], 1, Listado.PorPagina, 1);
-        return JsonSerializer.Serialize(pagina, ContextoJson.Default.PaginaDeFichasBibliotecaDto);
-    }
+            Codigo,
+            tengo,
+            leido);
 
-    private static string JsonTomoPorCodigo() =>
-        JsonSerializer.Serialize(
-            new TomoPorCodigoDto(
-                new TomoEncontradoDto(TomoId, Codigo, 1, "Normal"),
-                new SerieResumenDto(SerieId, "Bleach", "Glénat")),
-            ContextoJson.Default.TomoPorCodigoDto);
+    private static string JsonFicha(bool tengo = true, bool leido = false) =>
+        JsonSerializer.Serialize(Ficha(tengo, leido), ContextoJson.Default.FichaConEstadoDto);
 
     private static ServidorFalso ApiDeInicio(
-        int estadoTomo = 200,
-        int estadoBiblioteca = 200) => new((peticion, _) =>
+        int estadoCatalogo = 200,
+        bool tengo = true,
+        bool leido = false) => new((peticion, _) =>
     {
         var ruta = peticion.RequestUri?.AbsolutePath ?? "/";
 
-        if (peticion.Method.Method == "GET" && ruta == "/api/series")
+        if (peticion.Method.Method == "GET" && ruta == "/api/mi-coleccion")
         {
             return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonPaginaVacia()));
         }
 
-        if (peticion.Method.Method == "GET" && ruta.StartsWith("/api/tomos/por-codigo/", StringComparison.Ordinal))
+        if (peticion.Method.Method == "GET" && ruta.StartsWith("/api/catalogo/por-codigo/", StringComparison.Ordinal))
         {
-            return Task.FromResult((HttpStatusCode)estadoTomo == HttpStatusCode.OK
-                ? ServidorFalso.Respuesta(HttpStatusCode.OK, JsonTomoPorCodigo())
-                : ServidorFalso.Respuesta((HttpStatusCode)estadoTomo, "{}"));
+            return Task.FromResult((HttpStatusCode)estadoCatalogo == HttpStatusCode.OK
+                ? ServidorFalso.Respuesta(HttpStatusCode.OK, JsonFicha(tengo, leido))
+                : ServidorFalso.Respuesta((HttpStatusCode)estadoCatalogo, "{}"));
         }
 
-        if (peticion.Method.Method == "GET" && ruta == "/api/biblioteca/fichas")
+        if (peticion.Method.Method == "PUT" && ruta == $"/api/cuenta/fichas/{FichaId}/estado")
         {
-            return Task.FromResult((HttpStatusCode)estadoBiblioteca == HttpStatusCode.OK
-                ? ServidorFalso.Respuesta(HttpStatusCode.OK, JsonFichaBiblioteca())
-                : ServidorFalso.Respuesta((HttpStatusCode)estadoBiblioteca, "{}"));
+            return Task.FromResult(ServidorFalso.Respuesta(
+                HttpStatusCode.OK,
+                JsonSerializer.Serialize(new EstadoCuentaDto(false, false), ContextoJson.Default.EstadoCuentaDto)));
         }
 
         return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.NotFound));
@@ -141,12 +135,12 @@ public sealed class InicioBusquedaCodigoTests
         Assert.Equal(Validacion.NormalizarCodigo("123").Error, contexto.Vm.ErrorCodigo);
         Assert.True(contexto.Vm.HayErrorCodigo);
         Assert.DoesNotContain(contexto.Api.Peticiones, p => p.Ruta.Contains("por-codigo", StringComparison.Ordinal));
-        Assert.Empty(contexto.Interaccion.SeriesAbiertas);
+        Assert.Empty(contexto.Interaccion.ObrasAbiertas);
         Assert.Empty(contexto.Interaccion.BibliotecasAbiertas);
     }
 
     [Fact]
-    public async Task Codigo_de_tomo_en_coleccion_abre_la_serie()
+    public async Task Codigo_del_catalogo_muestra_la_ficha_y_sus_estados()
     {
         var contexto = Crear();
         await contexto.Vm.IniciarAsync();
@@ -156,53 +150,129 @@ public sealed class InicioBusquedaCodigoTests
         await contexto.Vm.BuscarPorCodigoAsync();
 
         var peticion = Assert.Single(contexto.Api.Peticiones);
-        Assert.Equal($"/api/tomos/por-codigo/{Codigo}", peticion.Ruta);
-        Assert.Equal(SerieId, Assert.Single(contexto.Interaccion.SeriesAbiertas));
+        Assert.Equal($"/api/catalogo/por-codigo/{Codigo}", peticion.Ruta);
+        Assert.True(contexto.Vm.HayFichaEncontrada);
+        Assert.Equal("Bleach", contexto.Vm.TituloEncontrada);
+        Assert.Equal("Glénat · Tomo 1 · Normal · Bleach", contexto.Vm.DetalleEncontrada);
+        Assert.Equal($"EAN/ISBN: {Codigo}", contexto.Vm.CodigoEncontrada);
+        Assert.True(contexto.Vm.TengoEncontrada);
+        Assert.False(contexto.Vm.LeidoEncontrada);
+        Assert.False(contexto.Vm.HayFaltaEnCatalogo);
+        Assert.Empty(contexto.Interaccion.ObrasAbiertas);
         Assert.Empty(contexto.Interaccion.BibliotecasAbiertas);
-        Assert.DoesNotContain(contexto.Api.Peticiones, p => p.Ruta == "/api/biblioteca/fichas");
     }
 
     [Fact]
-    public async Task Tomo_inexistente_con_ficha_en_biblioteca_abre_la_ficha()
+    public async Task Codigo_inexistente_avisa_y_permite_abrir_el_catalogo()
     {
-        var contexto = Crear(api: ApiDeInicio(estadoTomo: 404, estadoBiblioteca: 200));
+        var contexto = Crear(api: ApiDeInicio(estadoCatalogo: 404));
         await contexto.Vm.IniciarAsync();
         contexto.Api.Peticiones.Clear();
         contexto.Vm.CodigoBusqueda = Codigo;
 
         await contexto.Vm.BuscarPorCodigoAsync();
 
-        var biblioteca = Assert.Single(
-            contexto.Api.Peticiones,
-            p => p.Ruta == "/api/biblioteca/fichas");
-        Assert.Contains($"codigo={Codigo}", biblioteca.Consulta, StringComparison.Ordinal);
-        var apertura = Assert.Single(contexto.Interaccion.BibliotecasAbiertas);
-        Assert.Equal(FichaId, apertura.FichaId);
-        Assert.Null(apertura.Codigo);
-        Assert.False(apertura.Nueva);
-        Assert.False(contexto.Vm.HayFaltaEnBiblioteca);
-    }
-
-    [Fact]
-    public async Task Codigo_inexistente_en_ambos_avisa_y_permite_crear_ficha()
-    {
-        var contexto = Crear(api: ApiDeInicio(estadoTomo: 404, estadoBiblioteca: 404));
-        await contexto.Vm.IniciarAsync();
-        contexto.Api.Peticiones.Clear();
-        contexto.Vm.CodigoBusqueda = Codigo;
-
-        await contexto.Vm.BuscarPorCodigoAsync();
-
-        Assert.True(contexto.Vm.HayFaltaEnBiblioteca);
-        Assert.Equal(Biblioteca.FaltaEnBiblioteca(Codigo), contexto.Vm.MensajeFaltaBiblioteca);
+        Assert.True(contexto.Vm.HayFaltaEnCatalogo);
+        Assert.Equal(MiColeccion.NoEncontrada, contexto.Vm.ErrorCodigo);
         Assert.Equal(Codigo, contexto.Vm.CodigoFaltante);
+        Assert.False(contexto.Vm.HayFichaEncontrada);
 
-        await contexto.Vm.AbrirBibliotecaNuevaAsync();
+        await ((ComandoAsync)contexto.Vm.AbrirCatalogoCodigoCommand).EjecutarAsync();
 
         var apertura = Assert.Single(contexto.Interaccion.BibliotecasAbiertas);
         Assert.Equal(Codigo, apertura.Codigo);
-        Assert.True(apertura.Nueva);
+        Assert.False(apertura.Nueva);
         Assert.Null(apertura.FichaId);
+    }
+
+    [Fact]
+    public async Task Abrir_la_obra_encontrada_usa_id_y_editorial()
+    {
+        var contexto = Crear();
+        await contexto.Vm.IniciarAsync();
+        contexto.Vm.CodigoBusqueda = Codigo;
+        await contexto.Vm.BuscarPorCodigoAsync();
+
+        await ((ComandoAsync)contexto.Vm.AbrirObraEncontradaCommand).EjecutarAsync();
+
+        var abierta = Assert.Single(contexto.Interaccion.ObrasAbiertas);
+        Assert.Equal(ObraId, abierta.ObraId);
+        Assert.Equal("Glénat", abierta.Editorial);
+    }
+
+    [Fact]
+    public async Task Cambiar_estado_de_la_ficha_encontrada_envia_put_y_recarga()
+    {
+        var servidor = new ServidorFalso((peticion, _) =>
+        {
+            var ruta = peticion.RequestUri?.AbsolutePath ?? "/";
+            if (peticion.Method.Method == "GET" && ruta == "/api/mi-coleccion")
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonPaginaVacia()));
+            }
+
+            if (peticion.Method.Method == "GET" && ruta.StartsWith("/api/catalogo/por-codigo/", StringComparison.Ordinal))
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonFicha()));
+            }
+
+            if (peticion.Method.Method == "PUT" && ruta == $"/api/cuenta/fichas/{FichaId}/estado")
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(
+                    HttpStatusCode.OK,
+                    JsonSerializer.Serialize(
+                        new EstadoCuentaDto(true, true),
+                        ContextoJson.Default.EstadoCuentaDto)));
+            }
+
+            return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.NotFound));
+        });
+        var contexto = Crear(api: servidor);
+        await contexto.Vm.IniciarAsync();
+        contexto.Vm.CodigoBusqueda = Codigo;
+        await contexto.Vm.BuscarPorCodigoAsync();
+        contexto.Api.Peticiones.Clear();
+
+        await contexto.Vm.CambiarEstadoEncontradaAsync(true, true);
+
+        var put = Assert.Single(contexto.Api.Peticiones, p => p.Metodo == "PUT");
+        Assert.Equal($"/api/cuenta/fichas/{FichaId}/estado", put.Ruta);
+        Assert.Contains("\"tengo\":true", put.Cuerpo, StringComparison.Ordinal);
+        Assert.Contains("\"leido\":true", put.Cuerpo, StringComparison.Ordinal);
+        Assert.True(contexto.Vm.TengoEncontrada);
+        Assert.True(contexto.Vm.LeidoEncontrada);
+        Assert.Equal(MiColeccion.Guardado, contexto.Vm.MensajeEstado);
+        Assert.False(contexto.Vm.HayErrorEstado);
+        Assert.Contains(contexto.Api.Peticiones, p => p.Metodo == "GET" && p.Ruta == "/api/mi-coleccion");
+    }
+
+    [Fact]
+    public async Task Cambiar_estado_con_404_muestra_error()
+    {
+        var servidor = new ServidorFalso((peticion, _) =>
+        {
+            var ruta = peticion.RequestUri?.AbsolutePath ?? "/";
+            if (peticion.Method.Method == "GET" && ruta == "/api/mi-coleccion")
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonPaginaVacia()));
+            }
+
+            if (peticion.Method.Method == "GET" && ruta.StartsWith("/api/catalogo/por-codigo/", StringComparison.Ordinal))
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonFicha()));
+            }
+
+            return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.NotFound, "{}"));
+        });
+        var contexto = Crear(api: servidor);
+        await contexto.Vm.IniciarAsync();
+        contexto.Vm.CodigoBusqueda = Codigo;
+        await contexto.Vm.BuscarPorCodigoAsync();
+
+        await contexto.Vm.CambiarEstadoEncontradaAsync(false, true);
+
+        Assert.Equal("La ficha ya no existe en el catálogo.", contexto.Vm.ErrorEstado);
+        Assert.False(contexto.Vm.GuardandoEstado);
     }
 
     [Fact]
@@ -218,8 +288,8 @@ public sealed class InicioBusquedaCodigoTests
         Assert.Equal(1, escaner.Llamadas);
         Assert.Equal(Codigo, contexto.Vm.CodigoBusqueda);
         var peticion = Assert.Single(contexto.Api.Peticiones);
-        Assert.Equal($"/api/tomos/por-codigo/{Codigo}", peticion.Ruta);
-        Assert.Equal(SerieId, Assert.Single(contexto.Interaccion.SeriesAbiertas));
+        Assert.Equal($"/api/catalogo/por-codigo/{Codigo}", peticion.Ruta);
+        Assert.True(contexto.Vm.HayFichaEncontrada);
     }
 
     [Fact]
@@ -253,13 +323,13 @@ public sealed class InicioBusquedaCodigoTests
         Assert.Equal(1, escaner.Llamadas);
         Assert.Equal("Permiso de cámara denegado. Escribe el código a mano.", contexto.Vm.ErrorCodigo);
         Assert.Contains("mano", contexto.Vm.ErrorCodigo!, StringComparison.OrdinalIgnoreCase);
-        Assert.Empty(contexto.Interaccion.SeriesAbiertas);
+        Assert.False(contexto.Vm.HayFichaEncontrada);
 
         contexto.Vm.CodigoBusqueda = Codigo;
         await contexto.Vm.BuscarPorCodigoAsync();
 
         Assert.Null(contexto.Vm.ErrorCodigo);
-        Assert.Equal(SerieId, Assert.Single(contexto.Interaccion.SeriesAbiertas));
+        Assert.True(contexto.Vm.HayFichaEncontrada);
     }
 
     [Fact]
@@ -296,7 +366,7 @@ public sealed class InicioBusquedaCodigoTests
         var api = new ServidorFalso((peticion, _) =>
         {
             var ruta = peticion.RequestUri?.AbsolutePath ?? "/";
-            if (ruta == "/api/series")
+            if (ruta == "/api/mi-coleccion")
             {
                 return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonPaginaVacia()));
             }

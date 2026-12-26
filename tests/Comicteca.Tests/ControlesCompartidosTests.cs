@@ -16,7 +16,7 @@ public sealed class ControlesCompartidosTests(ApiFactory factory) : IClassFixtur
     public async Task El_origen_permitido_recibe_la_cabecera_cors()
     {
         var cliente = factory.Cliente();
-        using var peticion = new HttpRequestMessage(HttpMethod.Get, "/api/series");
+        using var peticion = new HttpRequestMessage(HttpMethod.Get, "/api/mi-coleccion");
         peticion.Headers.Add("Origin", OrigenPermitido);
 
         var respuesta = await cliente.SendAsync(peticion);
@@ -29,7 +29,7 @@ public sealed class ControlesCompartidosTests(ApiFactory factory) : IClassFixtur
     public async Task El_origen_desconocido_no_recibe_la_cabecera_cors()
     {
         var cliente = factory.Cliente();
-        using var peticion = new HttpRequestMessage(HttpMethod.Get, "/api/series");
+        using var peticion = new HttpRequestMessage(HttpMethod.Get, "/api/mi-coleccion");
         peticion.Headers.Add("Origin", "http://desconocido.test");
 
         var respuesta = await cliente.SendAsync(peticion);
@@ -41,7 +41,7 @@ public sealed class ControlesCompartidosTests(ApiFactory factory) : IClassFixtur
     [Fact]
     public async Task Las_cabeceras_de_seguridad_van_en_una_respuesta_normal()
     {
-        var respuesta = await factory.Cliente().GetAsync("/api/series");
+        var respuesta = await factory.Cliente().GetAsync("/api/mi-coleccion");
 
         Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
         Assert.Equal("nosniff", respuesta.Headers.GetValues("X-Content-Type-Options").Single());
@@ -58,7 +58,7 @@ public sealed class ControlesCompartidosTests(ApiFactory factory) : IClassFixtur
     public async Task Las_cabeceras_de_seguridad_van_en_un_error()
     {
         var respuesta = await factory.Cliente()
-            .PostAsJsonAsync("/api/series", new { titulo = "", editorial = "" });
+            .PutAsJsonAsync($"/api/cuenta/fichas/{Guid.NewGuid()}/estado", new { tengo = true });
 
         Assert.Equal(HttpStatusCode.BadRequest, respuesta.StatusCode);
         Assert.Equal("nosniff", respuesta.Headers.GetValues("X-Content-Type-Options").Single());
@@ -74,7 +74,7 @@ public sealed class ProblemDetailsTests
     public async Task Una_excepcion_no_controlada_devuelve_problem_details()
     {
         using var factory = new ApiFactoryConFallo();
-        var respuesta = await factory.Cliente().GetAsync("/api/series");
+        var respuesta = await factory.Cliente().GetAsync("/api/mi-coleccion");
 
         Assert.Equal(HttpStatusCode.InternalServerError, respuesta.StatusCode);
         Assert.Equal("application/problem+json", respuesta.Content.Headers.ContentType?.MediaType);
@@ -94,26 +94,32 @@ public sealed class ProblemDetailsTests
             base.ConfigureWebHost(builder);
             builder.ConfigureServices(servicios =>
             {
-                servicios.RemoveAll<ISerieReader>();
-                servicios.AddScoped<ISerieReader, LectorQueFalla>();
+                servicios.RemoveAll<IMiColeccionReader>();
+                servicios.AddScoped<IMiColeccionReader, LectorQueFalla>();
             });
         }
     }
 
-    private sealed class LectorQueFalla : ISerieReader
+    private sealed class LectorQueFalla : IMiColeccionReader
     {
-        public Task<PaginaDeSeriesDto> ListarAsync(
-            ConsultaDeSeries consulta,
+        public Task<PaginaDeMiColeccionDto> ListarAsync(
+            string cuentaId,
+            ConsultaMiColeccion consulta,
             CancellationToken cancellationToken = default) =>
-            Task.FromException<PaginaDeSeriesDto>(new InvalidOperationException("Fallo de prueba."));
+            Task.FromException<PaginaDeMiColeccionDto>(new InvalidOperationException("Fallo de prueba."));
 
-        public Task<SerieDto?> ObtenerAsync(Guid id, CancellationToken cancellationToken = default) =>
-            Task.FromException<SerieDto?>(new InvalidOperationException("Fallo de prueba."));
+        public Task<ObraMiColeccionDto?> ObtenerObraAsync(
+            string cuentaId,
+            Guid obraId,
+            string editorial,
+            CancellationToken cancellationToken = default) =>
+            Task.FromException<ObraMiColeccionDto?>(new InvalidOperationException("Fallo de prueba."));
 
-        public Task<TomoPorCodigoDto?> ObtenerPorCodigoAsync(
+        public Task<FichaConEstadoDto?> BuscarPorCodigoAsync(
+            string cuentaId,
             string codigo,
             CancellationToken cancellationToken = default) =>
-            Task.FromException<TomoPorCodigoDto?>(new InvalidOperationException("Fallo de prueba."));
+            Task.FromException<FichaConEstadoDto?>(new InvalidOperationException("Fallo de prueba."));
     }
 }
 
@@ -126,11 +132,11 @@ public sealed class LimitePeticionesTests(ApiFactory factory) : IClassFixture<Ap
 
         for (var intento = 1; intento <= 120; intento++)
         {
-            var permitida = await cliente.GetAsync("/api/series");
+            var permitida = await cliente.GetAsync("/api/mi-coleccion");
             Assert.Equal(HttpStatusCode.OK, permitida.StatusCode);
         }
 
-        var rechazada = await cliente.GetAsync("/api/series");
+        var rechazada = await cliente.GetAsync("/api/mi-coleccion");
 
         Assert.Equal(HttpStatusCode.TooManyRequests, rechazada.StatusCode);
 
@@ -150,14 +156,14 @@ public sealed class CuotaPorIpTests(ApiFactory factory) : IClassFixture<ApiFacto
 
         for (var intento = 1; intento <= 120; intento++)
         {
-            using var peticion = new HttpRequestMessage(HttpMethod.Get, "/api/series");
+            using var peticion = new HttpRequestMessage(HttpMethod.Get, "/api/mi-coleccion");
             peticion.Headers.Add("X-Forwarded-For", $"203.0.113.{intento % 250}");
 
             var permitida = await cliente.SendAsync(peticion);
             Assert.Equal(HttpStatusCode.OK, permitida.StatusCode);
         }
 
-        using var otra = new HttpRequestMessage(HttpMethod.Get, "/api/series");
+        using var otra = new HttpRequestMessage(HttpMethod.Get, "/api/mi-coleccion");
         otra.Headers.Add("X-Forwarded-For", "198.51.100.7");
 
         var rechazada = await cliente.SendAsync(otra);
@@ -174,11 +180,14 @@ public sealed class LimiteDeCuerpoTests(ApiFactory factory) : IClassFixture<ApiF
         var cliente = factory.Cliente();
         var peticion = new
         {
-            titulo = new string('a', 20 * 1024),
-            editorial = "Editorial de prueba"
+            tengo = true,
+            leido = false,
+            carga = new string('a', 20 * 1024),
         };
 
-        var respuesta = await cliente.PostAsJsonAsync("/api/series", peticion);
+        var respuesta = await cliente.PutAsJsonAsync(
+            $"/api/cuenta/fichas/{Guid.NewGuid()}/estado",
+            peticion);
         var cuerpo = await respuesta.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.RequestEntityTooLarge, respuesta.StatusCode);
@@ -192,14 +201,12 @@ public sealed class LimiteDeCuerpoTests(ApiFactory factory) : IClassFixture<ApiF
     public async Task Una_escritura_normal_sigue_pasando()
     {
         var cliente = factory.Cliente();
-        var titulo = $"Serie límite {Guid.NewGuid():N}";
+        var fichaId = await factory.CrearFichaBibliotecaAsync(1, "Rústica");
 
-        var respuesta = await cliente.PostAsJsonAsync("/api/series", new { titulo, editorial = "Editorial" });
+        var respuesta = await cliente.PutAsJsonAsync(
+            $"/api/cuenta/fichas/{fichaId}/estado",
+            new { tengo = true, leido = false });
 
-        Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
-
-        var creada = await respuesta.Content.ReadFromJsonAsync<Dictionary<string, Guid>>();
-        Assert.NotNull(creada);
-        await cliente.DeleteAsync($"/api/series/{creada["id"]}");
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
     }
 }

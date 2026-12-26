@@ -63,7 +63,11 @@ public sealed class AuditoriaInterceptor(IIdentidadDeLaEscritura identidad) : Sa
             .Select(entrada => entrada.Entity.Id)
             .ToHashSet();
 
-        var filas = new List<Auditoria>(series.Count + tomos.Count);
+        var asociaciones = db.ChangeTracker.Entries<AsociacionCuenta>()
+            .Where(entrada => entrada.State is EntityState.Added or EntityState.Modified or EntityState.Deleted)
+            .ToList();
+
+        var filas = new List<Auditoria>(series.Count + tomos.Count + asociaciones.Count);
 
         foreach (var entrada in series)
         {
@@ -86,6 +90,16 @@ public sealed class AuditoriaInterceptor(IIdentidadDeLaEscritura identidad) : Sa
             filas.Add(entrada.State == EntityState.Added
                 ? Auditoria.AltaDeTomo(entrada.Entity, cuenta)
                 : Auditoria.BajaDeTomo(entrada.Entity, cuenta));
+        }
+
+        foreach (var entrada in asociaciones)
+        {
+            filas.Add(entrada.State switch
+            {
+                EntityState.Added => Auditoria.AltaDeAsociacion(entrada.Entity, cuenta),
+                EntityState.Modified => Auditoria.CambioDeAsociacion(entrada.Entity, cuenta),
+                _ => Auditoria.BajaDeAsociacion(entrada.Entity, cuenta),
+            });
         }
 
         if (filas.Count > 0)

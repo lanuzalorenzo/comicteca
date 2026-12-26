@@ -38,6 +38,8 @@ public sealed class ServiciosAppTests
         Assert.NotNull(proveedor.GetRequiredService<ClienteApi>());
         Assert.NotNull(proveedor.GetRequiredService<ComprobadorDeSalud>());
         Assert.NotNull(proveedor.GetRequiredService<InicioViewModel>());
+        Assert.NotNull(proveedor.GetRequiredService<ObraViewModel>());
+        Assert.NotNull(proveedor.GetRequiredService<BibliotecaViewModel>());
         Assert.NotNull(proveedor.GetRequiredService<DiagnosticoViewModel>());
         Assert.Same(proveedor.GetRequiredService<TimeProvider>(), TimeProvider.System);
 
@@ -70,7 +72,8 @@ public sealed class ServiciosAppTests
         var api = proveedor.GetRequiredService<ClienteApi>();
 
         await Assert.ThrowsAnyAsync<ErrorApiException>(() =>
-            api.CrearSerieAsync("Título", "Editorial"));
+            api.CrearFichaBibliotecaAsync(
+                new PeticionFichaBiblioteca("Bleach", "Bleach", "Glénat", 1, null, null)));
 
         Assert.Equal(1, handler.Llamadas);
     }
@@ -82,10 +85,23 @@ public sealed class ServiciosAppTests
         using var proveedor = Construir(handler);
         var api = proveedor.GetRequiredService<ClienteApi>();
 
-        await Assert.ThrowsAnyAsync<Exception>(() => api.ListarAsync());
+        await Assert.ThrowsAnyAsync<Exception>(() => api.ListarMiColeccionAsync());
 
         // La tubería admite dos reintentos: la petición se intenta tres veces.
         Assert.Equal(3, handler.Llamadas);
+    }
+
+    [Fact]
+    public async Task Un_put_de_estado_no_se_reintenta_ante_un_5xx()
+    {
+        var handler = new HandlerContador(fallarPorRed: false);
+        using var proveedor = Construir(handler);
+        var api = proveedor.GetRequiredService<ClienteApi>();
+
+        await Assert.ThrowsAnyAsync<ErrorApiException>(() =>
+            api.GuardarEstadoCuentaAsync(Guid.NewGuid(), true, false));
+
+        Assert.Equal(1, handler.Llamadas);
     }
 
     [Fact]
@@ -128,16 +144,16 @@ public sealed class ServiciosAppTests
         {
             handler.PrepararCancelacion();
             using var cancelacion = new CancellationTokenSource();
-            var tarea = api.ListarAsync(ct: cancelacion.Token);
+            var tarea = api.ListarMiColeccionAsync(ct: cancelacion.Token);
             await handler.Entrada.WaitAsync(TimeSpan.FromSeconds(5));
             cancelacion.Cancel();
             await Assert.ThrowsAnyAsync<OperationCanceledException>(() => tarea);
         }
 
         handler.Cancelar = false;
-        var pagina = await api.ListarAsync();
+        var pagina = await api.ListarMiColeccionAsync();
 
-        Assert.Empty(pagina.Series);
+        Assert.Empty(pagina.Grupos);
         Assert.Equal(1, handler.Exitosas);
     }
 
@@ -150,13 +166,13 @@ public sealed class ServiciosAppTests
 
         for (var i = 0; i < 10; i++)
         {
-            await Assert.ThrowsAsync<ErrorApiException>(() => api.ListarAsync());
+            await Assert.ThrowsAsync<ErrorApiException>(() => api.ListarMiColeccionAsync());
         }
 
         handler.Estado = HttpStatusCode.OK;
-        var pagina = await api.ListarAsync();
+        var pagina = await api.ListarMiColeccionAsync();
 
-        Assert.Empty(pagina.Series);
+        Assert.Empty(pagina.Grupos);
         Assert.Equal(10, handler.Fallidas);
         Assert.Equal(1, handler.Exitosas);
     }
@@ -226,8 +242,8 @@ public sealed class ServiciosAppTests
 
             Exitosas++;
             var json = JsonSerializer.Serialize(
-                PaginaDeSeriesDto.Vacia,
-                ContextoJson.Default.PaginaDeSeriesDto);
+                PaginaDeMiColeccionDto.Vacia,
+                ContextoJson.Default.PaginaDeMiColeccionDto);
             return new HttpResponseMessage(HttpStatusCode.OK)
             {
                 RequestMessage = request,

@@ -11,7 +11,7 @@
 #   --peticiones N          muestras medidas (por defecto 5)
 #   --calentamiento N       peticiones previas que no cuentan (por defecto 1)
 #   --timeout N             tiempo máximo por petición en segundos (por defecto 90)
-#   --exigir-protegida      exige 401 en /api/series sin token
+#   --exigir-protegida      exige 401 en /api/mi-coleccion sin token
 #   --autoprueba            ejecuta la autoprueba local
 set -euo pipefail
 
@@ -57,9 +57,9 @@ class Manejador(BaseHTTPRequestHandler):
         elif ruta == "/lento/health":
             time.sleep(0.2)
             self.responder(200, "Healthy")
-        elif ruta == "/sano/api/series":
+        elif ruta == "/sano/api/mi-coleccion":
             self.responder(401, "")
-        elif ruta == "/protegida-mala/api/series":
+        elif ruta == "/protegida-mala/api/mi-coleccion":
             self.responder(200, "{}", "application/json")
         else:
             self.responder(404, "")
@@ -288,14 +288,14 @@ echo "ok - /health en caliente: $minimo–$maximo ms, mediana $mediana ms (umbra
 
 if [ "$exigir_protegida" = "si" ]; then
     codigo="$(curl -sS --max-time "$timeout_s" -o /dev/null -w '%{http_code}' \
-        "$base/api/series?pagina=1&porPagina=24" 2>/dev/null || true)"
+        "$base/api/mi-coleccion?pagina=1&porPagina=24" 2>/dev/null || true)"
     if [ "$codigo" != "401" ]; then
         fallo "la ruta protegida sin token respondió ${codigo:-sin respuesta} y se esperaba 401"
         anotar "Ruta protegida sin token: ${codigo:-sin respuesta} (se esperaba 401)"
         anotar "Estado: fallo (ruta protegida)"
         terminar 1
     fi
-    echo "ok - /api/series sin token responde 401"
+    echo "ok - /api/mi-coleccion sin token responde 401"
     anotar "Ruta protegida sin token: 401"
 fi
 

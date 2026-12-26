@@ -49,18 +49,31 @@ public sealed class ListadoTests
     }
 
     [Fact]
-    public void La_ruta_del_listado_lleva_pagina_por_pagina_y_filtros_escapados()
+    public void La_ruta_de_mi_coleccion_lleva_pagina_por_pagina_y_filtros_escapados()
     {
         Assert.Equal(
-            "api/series?pagina=2&porPagina=24&texto=bleach%20%26%20m%C3%A1s&editorial=Gl%C3%A9nat",
-            ApiRutas.Listado(2, "  bleach & más ", " Glénat "));
+            "api/mi-coleccion?pagina=2&porPagina=24&texto=bleach%20%26%20m%C3%A1s&editorial=Gl%C3%A9nat",
+            ApiRutas.MiColeccion(2, "  bleach & más ", " Glénat "));
     }
 
     [Fact]
-    public void La_ruta_del_listado_normaliza_pagina_y_por_pagina_y_omite_filtros_vacios()
+    public void La_ruta_de_mi_coleccion_normaliza_pagina_y_por_pagina_y_omite_filtros_vacios()
     {
         Assert.Equal(
-            "api/series?pagina=1&porPagina=100",
-            ApiRutas.Listado(0, "   ", null, 999));
+            "api/mi-coleccion?pagina=1&porPagina=100",
+            ApiRutas.MiColeccion(0, "   ", null, 999));
+    }
+
+    [Fact]
+    public void Las_rutas_de_obra_cuenta_y_catalogo_por_codigo_escapan_valores()
+    {
+        var obra = Guid.NewGuid();
+        Assert.Equal($"api/mi-coleccion/{obra}?editorial=Gl%C3%A9nat", ApiRutas.ObraMiColeccion(obra, " Glénat "));
+
+        var ficha = Guid.NewGuid();
+        Assert.Equal($"api/cuenta/fichas/{ficha}/estado", ApiRutas.CuentaFichaEstado(ficha));
+        Assert.Equal("api/catalogo/por-codigo/978%200306406157", ApiRutas.CatalogoPorCodigo("978 0306406157"));
+        Assert.Equal("api/catalogo", ApiRutas.Catalogo);
+        Assert.Equal("api/cuenta", ApiRutas.Cuenta);
     }
 }

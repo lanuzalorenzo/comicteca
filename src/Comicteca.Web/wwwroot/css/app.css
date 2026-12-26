@@ -1288,3 +1288,72 @@ body {
         grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
     }
 }
+
+/* Estados de cuenta en Mi colección */
+.busqueda-destacada {
+    margin: 0 0 1.25rem;
+    padding: 1rem;
+    border: 1px solid var(--line);
+    background: var(--surface);
+}
+
+.ficha-encontrada {
+    margin: 0 0 1.5rem;
+    padding: 1rem;
+    border: 1px solid var(--line-strong);
+    background: var(--surface);
+}
+
+.ficha-encontrada h2 {
+    margin: 0 0 0.25rem;
+}
+
+.estados-ficha {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 0.75rem;
+}
+
+.estado-toggle {
+    min-height: 44px;
+    padding: 0 1rem;
+    border: 1px solid var(--line-strong);
+    border-radius: 0;
+    background: transparent;
+    color: var(--ink);
+    font: inherit;
+    cursor: pointer;
+}
+
+.estado-toggle[aria-pressed="true"],
+.estado-toggle.activo {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: var(--paper);
+    font-weight: 700;
+}
+
+.estado-toggle:focus-visible {
+    outline: 2px solid var(--accent-hover);
+    outline-offset: 2px;
+}
+
+.estado-toggle:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+
+.tomo-estados {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+}
+
+.tomo-etiqueta {
+    display: block;
+    font-weight: 700;
+}

@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using Comicteca.App.Core;
+using Comicteca.Client;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace Comicteca.App.Tests;
@@ -12,32 +13,71 @@ namespace Comicteca.App.Tests;
 /// </summary>
 public sealed class SesionCompartidaTests
 {
-    private static readonly Guid SerieUno = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly Guid ObraUno = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly Guid FichaUno = Guid.Parse("22222222-2222-2222-2222-222222222222");
+    private static readonly Guid ColeccionId = Guid.Parse("33333333-3333-3333-3333-333333333333");
 
-    private static List<SerieDto> Coleccion() =>
+    private static List<GrupoMiColeccionDto> Coleccion() =>
     [
-        new(SerieUno, "Bleach", "Glénat", [1, 2], [new TomoDto(Guid.NewGuid(), 1, "Normal")]),
+        new(ObraUno, "Bleach", "Glénat", 1, 0, 2),
     ];
+
+    private static ObraMiColeccionDto Obra() =>
+        new(
+            ObraUno,
+            "Bleach",
+            ColeccionId,
+            "Bleach",
+            "Glénat",
+            [
+                new FichaConEstadoDto(
+                    FichaUno,
+                    ObraUno,
+                    "Bleach",
+                    ColeccionId,
+                    "Bleach",
+                    "Glénat",
+                    1,
+                    "Normal",
+                    "9780306406157",
+                    true,
+                    false),
+            ]);
 
     private static ServidorFalso Api()
     {
-        var series = Coleccion();
-        var pagina = new PaginaDeSeriesDto(
-            [.. series],
+        var grupos = Coleccion();
+        var pagina = new PaginaDeMiColeccionDto(
+            [.. grupos],
             1,
             Listado.PorPagina,
-            series.Count,
-            series.Count,
-            series.Sum(serie => serie.Total),
-            Listado.Editoriales(series.Select(serie => serie.Editorial)).ToArray());
+            grupos.Count,
+            grupos.Sum(grupo => grupo.Tengo),
+            grupos.Sum(grupo => grupo.Leido),
+            Listado.Editoriales(grupos.Select(grupo => grupo.Editorial)).ToArray());
 
-        return new((_, _) => Task.FromResult(
-            ServidorFalso.Respuesta(
-                HttpStatusCode.OK,
-                JsonSerializer.Serialize(pagina, ContextoJson.Default.PaginaDeSeriesDto))));
+        return new((peticion, _) =>
+        {
+            var ruta = peticion.RequestUri?.AbsolutePath ?? "/";
+            if (ruta == "/api/mi-coleccion")
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(
+                    HttpStatusCode.OK,
+                    JsonSerializer.Serialize(pagina, ContextoJson.Default.PaginaDeMiColeccionDto)));
+            }
+
+            if (ruta == $"/api/mi-coleccion/{ObraUno}")
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(
+                    HttpStatusCode.OK,
+                    JsonSerializer.Serialize(Obra(), ContextoJson.Default.ObraMiColeccionDto)));
+            }
+
+            return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.NotFound));
+        });
     }
 
-    private static (InicioViewModel Inicio, SerieViewModel Serie, ServicioSesion Servicio,
+    private static (InicioViewModel Inicio, ObraViewModel Obra, ServicioSesion Servicio,
         SesionPagina Pagina, AlmacenFalso Almacen, InteraccionFalsa Interaccion, ServidorFalso Api) Crear()
     {
         var reloj = new RelojFalso(new DateTimeOffset(2026, 11, 29, 12, 0, 0, TimeSpan.Zero));
@@ -66,12 +106,12 @@ public sealed class SesionCompartidaTests
             Interaccion = interaccion,
         };
 
-        var serie = new SerieViewModel(cliente, pagina, NullLogger<SerieViewModel>.Instance)
+        var obra = new ObraViewModel(cliente, pagina, NullLogger<ObraViewModel>.Instance)
         {
             Interaccion = interaccion,
         };
 
-        return (inicio, serie, servicio, pagina, almacen, interaccion, api);
+        return (inicio, obra, servicio, pagina, almacen, interaccion, api);
     }
 
     [Fact]
@@ -79,28 +119,30 @@ public sealed class SesionCompartidaTests
     {
         var contexto = Crear();
         var inicio = contexto.Inicio;
-        var serie = contexto.Serie;
+        var obra = contexto.Obra;
 
         Assert.Same(contexto.Pagina, inicio.Sesion);
-        Assert.Same(contexto.Pagina, serie.Sesion);
+        Assert.Same(contexto.Pagina, obra.Sesion);
 
         inicio.Activar();
-        serie.Activar();
+        obra.Activar();
 
         await contexto.Pagina.IniciarSesionAsync();
         await inicio.IniciarAsync();
+        await obra.IniciarAsync(ObraUno, "Glénat");
 
         Assert.True(inicio.HaySesion);
-        Assert.True(serie.Sesion.HaySesion);
-        Assert.Single(inicio.SeriesVisibles);
+        Assert.True(obra.Sesion.HaySesion);
+        Assert.Single(inicio.GruposVisibles);
+        Assert.True(obra.HayObra);
 
         // Se cierra desde el listado: el detalle oculto no navega dos veces.
         await inicio.CerrarSesionAsync();
 
         Assert.False(inicio.HaySesion);
-        Assert.False(serie.Sesion.HaySesion);
+        Assert.False(obra.Sesion.HaySesion);
         Assert.Empty(contexto.Almacen.Valores);
-        Assert.Empty(inicio.SeriesVisibles);
+        Assert.Empty(inicio.GruposVisibles);
         Assert.Equal(1, contexto.Interaccion.VecesVolver);
     }
 
@@ -109,19 +151,19 @@ public sealed class SesionCompartidaTests
     {
         var contexto = Crear();
         var inicio = contexto.Inicio;
-        var serie = contexto.Serie;
+        var obra = contexto.Obra;
 
         inicio.Activar();
-        serie.Activar();
-        serie.Desactivar();
+        obra.Activar();
+        obra.Desactivar();
 
         await contexto.Pagina.IniciarSesionAsync();
         await inicio.IniciarAsync();
         await inicio.CerrarSesionAsync();
 
-        Assert.False(serie.Sesion.HaySesion);
+        Assert.False(obra.Sesion.HaySesion);
         Assert.Equal(0, contexto.Interaccion.VecesVolver);
-        Assert.Empty(inicio.SeriesVisibles);
+        Assert.Empty(inicio.GruposVisibles);
     }
 
     [Fact]
@@ -149,6 +191,6 @@ public sealed class SesionCompartidaTests
         Assert.Contains(nameof(InicioViewModel.SinSesion), propiedades);
         Assert.True(inicio.SinSesion);
         Assert.False(inicio.MostrarLista);
-        Assert.Empty(inicio.SeriesVisibles);
+        Assert.Empty(inicio.GruposVisibles);
     }
 }

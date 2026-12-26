@@ -75,7 +75,7 @@
                 @if (Actualizando)
                 {
                     <span class="cargador" aria-hidden="true"></span>
-                    <span>Actualizando la Biblioteca…</span>
+                    <span>Actualizando el catálogo…</span>
                 }
             </p>
 
@@ -137,7 +137,7 @@
             @if (CodigoFaltante is not null)
             {
                 <div class="biblioteca-falta" role="status">
-                    <p>@Mensajes.FaltaEnBiblioteca(CodigoFaltante)</p>
+                    <p>El código @CodigoFaltante no está en el catálogo. Incorpóralo como ficha desde administración.</p>
                     <div class="acciones">
                         <button type="button" class="boton" disabled="@Actualizando"
                                 @onclick="() => AbrirNuevaFichaAsync(CodigoFaltante)">
@@ -171,10 +171,6 @@
                                 <p class="biblioteca-detalle">@Mensajes.Detalle(ficha)</p>
                                 <p class="biblioteca-codigo">@Mensajes.Codigo(ficha)</p>
                                 <div class="biblioteca-acciones-ficha">
-                                    <button type="button" class="boton"
-                                            disabled="@Operando"
-                                            aria-label="@($"{Mensajes.LoTengo}: {ficha.Titulo}")"
-                                            @onclick="() => LoTengoAsync(ficha)">@Mensajes.LoTengo</button>
                                     <button type="button" class="boton boton-secundario"
                                             disabled="@Operando"
                                             aria-label="@($"{Mensajes.Editar}: {ficha.Titulo}")"
@@ -190,7 +186,7 @@
 
                     @if (_pagina.Total > 0)
                     {
-                        <nav class="paginado" aria-label="Páginas de la Biblioteca" aria-busy="@(Actualizando ? "true" : "false")">
+                        <nav class="paginado" aria-label="Páginas del catálogo" aria-busy="@(Actualizando ? "true" : "false")">
                             <button type="button" class="boton boton-secundario"
                                     disabled="@(Actualizando || _pagina.Pagina <= 1)"
                                     @onclick="PaginaAnteriorAsync">Anterior</button>
@@ -260,7 +256,7 @@
             <dialog id="dialogo-borrar-ficha" class="dialogo" aria-labelledby="titulo-dialogo-borrar-ficha">
                 <h2 id="titulo-dialogo-borrar-ficha">Borrar ficha</h2>
                 <p class="dialogo-texto">
-                    ¿Borrar «@(FichaParaBorrar is null ? "esta ficha" : FichaParaBorrar.Titulo)» de la Biblioteca?
+                    ¿Borrar «@(FichaParaBorrar is null ? "esta ficha" : FichaParaBorrar.Titulo)» del catálogo?
                     No se puede deshacer.
                 </p>
                 <div class="acciones">
@@ -679,59 +675,6 @@
         }
     }
 
-    private async Task LoTengoAsync(FichaBibliotecaDto ficha)
-    {
-        if (Operando)
-        {
-            return;
-        }
-
-        Operando = true;
-        ErrorAccion = null;
-        Mensaje = null;
-
-        try
-        {
-            using var respuesta = await Http.PostAsync(ApiRutas.BibliotecaFichaColeccion(ficha.Id), null);
-            if (!respuesta.IsSuccessStatusCode)
-            {
-                var texto = await Formato.LeerErrorAsync(respuesta);
-                if (respuesta.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.NotFound &&
-                    texto.StartsWith("Error ", StringComparison.Ordinal))
-                {
-                    texto = AltaBiblioteca.MensajeErrorAlta(respuesta.StatusCode);
-                }
-
-                ErrorAccion = texto;
-                if (respuesta.StatusCode == HttpStatusCode.NotFound)
-                {
-                    await CargarAsync(_pagina.Pagina);
-                }
-
-                return;
-            }
-
-            var alta = await respuesta.Content.ReadFromJsonAsync(Formato.AltaBiblioteca);
-            if (alta is null)
-            {
-                ErrorAccion = "No se pudo leer el alta de la ficha.";
-                return;
-            }
-
-            var mensaje = $"«{ficha.Titulo}» añadido a tu colección.";
-            Mensaje = mensaje;
-            Navegacion.NavigateTo($"/serie/{alta.SerieId}?mensaje={Uri.EscapeDataString(mensaje)}");
-        }
-        catch (Exception)
-        {
-            ErrorAccion = "No se pudo añadir la ficha a la colección. Inténtalo de nuevo.";
-        }
-        finally
-        {
-            Operando = false;
-        }
-    }
-
     private async Task EscanearFiltroAsync()
     {
         ErrorCodigo = null;
@@ -966,7 +909,7 @@
             using var respuesta = await Http.DeleteAsync(ApiRutas.BibliotecaFicha(ficha.Id));
             if (respuesta.StatusCode == HttpStatusCode.NotFound)
             {
-                ErrorAccion = "La ficha ya no existe en la Biblioteca.";
+                ErrorAccion = "La ficha ya no existe en el catálogo.";
                 await CargarAsync(_pagina.Pagina);
                 return;
             }

@@ -51,13 +51,8 @@ public sealed class ContratoDeLaBibliotecaTests
     }
 
     [Fact]
-    public void Los_resultados_de_alta_e_importacion_usan_camel_case_en_el_contrato()
+    public void Los_resultados_de_importacion_usan_camel_case_en_el_contrato()
     {
-        var servidor = new Cliente.ResultadoAltaBibliotecaDto(Guid.NewGuid(), Guid.NewGuid());
-        var jsonAlta = JsonSerializer.Serialize(servidor, Cliente.ContextoJson.Default.ResultadoAltaBibliotecaDto);
-        Assert.Contains("\"serieId\"", jsonAlta, StringComparison.Ordinal);
-        Assert.Contains("\"tomoId\"", jsonAlta, StringComparison.Ordinal);
-
         var importacion = new Cliente.ResultadoImportacionBibliotecaDto(
             true,
             2,

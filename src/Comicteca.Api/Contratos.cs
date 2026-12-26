@@ -3,14 +3,11 @@ using System.Text.Json.Serialization;
 
 namespace Comicteca.Api;
 
-/// <summary>Alta de una serie desde la API.</summary>
-public sealed record PeticionSerie(string? Titulo, string? Editorial);
-
 /// <summary>
-/// Alta de un tomo desde la API: solo referencia una ficha de Biblioteca existente.
-/// El número, la edición y el código se derivan de la ficha y no se aceptan del cliente.
+/// Estados «Tengo» y «Leído» de una ficha del catálogo. Ambos son obligatorios;
+/// cualquier campo ajeno se rechaza en lugar de ignorarse.
 /// </summary>
-public sealed record PeticionTomo(Guid? FichaBibliotecaId)
+public sealed record PeticionEstadoCuenta(bool? Tengo, bool? Leido)
 {
     /// <summary>Campos fuera del contrato: se rechazan en lugar de ignorarse.</summary>
     [JsonExtensionData]
@@ -34,8 +31,5 @@ public sealed record PeticionFichaBiblioteca(
     public Dictionary<string, JsonElement>? CamposExtra { get; init; }
 }
 
-/// <summary>Respuesta del alta: el identificador generado.</summary>
-public sealed record RespuestaCreada(Guid Id);
-
-/// <summary>Respuesta del alta que choca con una serie existente.</summary>
+/// <summary>Respuesta de conflicto con un motivo legible.</summary>
 public sealed record RespuestaConflicto(string Mensaje);

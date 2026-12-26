@@ -1,7 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Globalization;
-using System.Net;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Microsoft.Extensions.Logging;
@@ -53,7 +52,7 @@ public sealed class FichaBibliotecaVista
     public ICommand AbrirDetalleCommand { get; internal set; } = null!;
 }
 
-/// <summary>Error de importación de Biblioteca con su fila y campo ya legibles.</summary>
+/// <summary>Error de importación del catálogo con su fila y campo ya legibles.</summary>
 public sealed class ErrorImportacionVista(ErrorImportacionBibliotecaDto error)
 {
     public int Fila { get; } = error.Fila;
@@ -68,9 +67,9 @@ public sealed class ErrorImportacionVista(ErrorImportacionBibliotecaDto error)
 }
 
 /// <summary>
-/// Biblioteca de fichas: listado y búsqueda paginada de 24, detalle, alta,
-/// edición, baja, importación CSV y alta en la colección («Lo tengo»). La
-/// Biblioteca es independiente de la colección personal.
+/// Catálogo canónico de fichas: listado y búsqueda paginada de 24, detalle,
+/// alta, edición, baja e importación CSV. Se mantiene desde administración y
+/// es independiente de los estados de cada cuenta.
 /// </summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage(
     "Performance",
@@ -156,7 +155,6 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
         GuardarFichaCommand = new ComandoAsync(GuardarFichaAsync, () => PuedeGuardar);
         CancelarFormularioCommand = new ComandoAsync(CancelarFormularioAsync, () => !Guardando);
         BorrarFichaCommand = new ComandoAsync(BorrarFichaAsync, () => PuedeOperar && FichaActual is not null);
-        LoTengoCommand = new ComandoAsync(LoTengoAsync, () => PuedeOperar && FichaActual is not null);
         VolverAlListadoCommand = new ComandoAsync(VolverAlListadoAsync, () => !Guardando && !Operando);
         AbrirImportacionCommand = new ComandoAsync(AbrirImportacionAsync, () => PuedeOperar);
         CerrarImportacionCommand = new ComandoAsync(CerrarImportacionAsync, () => !Importando);
@@ -188,8 +186,6 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
     public ICommand CancelarFormularioCommand { get; }
 
     public ICommand BorrarFichaCommand { get; }
-
-    public ICommand LoTengoCommand { get; }
 
     public ICommand VolverAlListadoCommand { get; }
 
@@ -235,8 +231,6 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
 
     public string TextoBorrar => Biblioteca.Borrar;
 
-    public string TextoLoTengo => Biblioteca.LoTengo;
-
     public string TextoGuardar => Biblioteca.Guardar;
 
     public string TextoCancelar => Biblioteca.Cancelar;
@@ -247,7 +241,7 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
 
     public string TextoEscanear => Biblioteca.Escanear;
 
-    public string TextoTituloFormulario => _esNuevaFicha ? Biblioteca.NuevaFicha : $"Editar {Biblioteca.Titulo}";
+    public string TextoTituloFormulario => _esNuevaFicha ? Biblioteca.NuevaFicha : Biblioteca.Editar;
 
     public bool Cargando
     {
@@ -831,7 +825,7 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
             if (actualizada is null)
             {
                 await VolverAlListadoAsync(ct);
-                ErrorAccion = "La ficha ya no existe en la Biblioteca.";
+                ErrorAccion = "La ficha ya no existe en el catálogo.";
                 return;
             }
 
@@ -1023,7 +1017,7 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
 
         if (!await Interaccion.ConfirmarAsync(
                 "Borrar ficha",
-                $"¿Borrar «{ficha.Titulo}» ({ficha.Etiqueta}) de la Biblioteca?",
+                $"¿Borrar «{ficha.Titulo}» ({ficha.Etiqueta}) del catálogo?",
                 "Sí, borrar",
                 "Cancelar"))
         {
@@ -1056,13 +1050,13 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
             FichaActual = null;
             ViendoDetalle = false;
             _listaCargada = false;
-            ErrorAccion = "La ficha ya no existe en la Biblioteca.";
+            ErrorAccion = "La ficha ya no existe en el catálogo.";
             await CargarPaginaConFiltrosAsync(1, null, null, ct);
         }
         catch (ErrorApiException ex) when (ex.Estado == 409)
         {
             ErrorAccion = string.IsNullOrWhiteSpace(ex.Message)
-                ? "No se puede borrar: la ficha está enlazada a un tomo de la colección."
+                ? "No se puede borrar: la ficha está enlazada a un tomo heredado."
                 : ex.Message;
         }
         catch (ErrorApiException ex)
@@ -1073,58 +1067,6 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
         {
             RegistroEventos.BajaFichaBibliotecaFallida(_registro, ex.GetType().Name);
             ErrorAccion = $"No se pudo borrar la ficha: {ex.Message}";
-        }
-        finally
-        {
-            Operando = false;
-        }
-    }
-
-    public async Task LoTengoAsync(CancellationToken ct = default)
-    {
-        var ficha = FichaActual;
-        if (ficha is null)
-        {
-            return;
-        }
-
-        Operando = true;
-        ErrorAccion = null;
-        Mensaje = null;
-
-        try
-        {
-            var alta = await _api.AgregarFichaAColeccionAsync(ficha.Id, ct);
-            Mensaje = $"«{ficha.Titulo}» añadido a tu colección.";
-            _listaCargada = false;
-
-            if (Interaccion is not null)
-            {
-                await Interaccion.AbrirSerieAsync(alta.SerieId);
-            }
-        }
-        catch (SesionCaducadaException)
-        {
-            await Sesion.CaducarAsync(ct);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (ErrorApiException ex) when (ex.Estado is 404 or 409)
-        {
-            ErrorAccion = string.IsNullOrWhiteSpace(ex.Message)
-                ? AltaBiblioteca.MensajeErrorAlta((HttpStatusCode)ex.Estado)
-                : ex.Message;
-        }
-        catch (ErrorApiException ex)
-        {
-            ErrorAccion = AltaBiblioteca.MensajeErrorAlta((HttpStatusCode)ex.Estado);
-        }
-        catch (Exception ex)
-        {
-            RegistroEventos.AltaDesdeBibliotecaFallida(_registro, ex.GetType().Name);
-            ErrorAccion = $"No se pudo añadir a la colección: {ex.Message}";
         }
         finally
         {
@@ -1168,7 +1110,7 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
 
         if (string.IsNullOrWhiteSpace(CsvImportacion))
         {
-            ErrorImportacion = "Pega el contenido CSV de la Biblioteca.";
+            ErrorImportacion = "Pega el contenido CSV del Catálogo.";
             return;
         }
 
@@ -1263,7 +1205,7 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
             var ficha = await _api.ObtenerFichaBibliotecaAsync(fichaId, ct);
             if (ficha is null)
             {
-                ErrorAccion = "La ficha ya no existe en la Biblioteca.";
+                ErrorAccion = "La ficha ya no existe en el catálogo.";
                 await CargarInicialAsync(ct);
                 return;
             }
@@ -1305,7 +1247,7 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
             {
                 FichaActual = null;
                 ViendoDetalle = false;
-                ErrorAccion = "La ficha ya no existe en la Biblioteca.";
+                ErrorAccion = "La ficha ya no existe en el catálogo.";
                 await CargarConFiltrosAsync(1, ct);
                 return;
             }
@@ -1456,7 +1398,7 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
             {
                 Error = null;
                 Aplicar(new PaginaDeFichasBibliotecaDto([], 1, Listado.PorPagina, 0));
-                ErrorFiltro = Biblioteca.FaltaEnBiblioteca(codigo);
+                ErrorFiltro = $"El código {codigo} no está en el catálogo.";
             }
         }
         catch (ErrorApiException ex)

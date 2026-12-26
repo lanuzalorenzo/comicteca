@@ -8,8 +8,8 @@ namespace Comicteca.App.Tests;
 
 public sealed class InicioViewModelTests
 {
-    private static readonly Guid SerieUno = Guid.Parse("11111111-1111-1111-1111-111111111111");
-    private static readonly Guid SerieDos = Guid.Parse("22222222-2222-2222-2222-222222222222");
+    private static readonly Guid ObraUno = Guid.Parse("11111111-1111-1111-1111-111111111111");
+    private static readonly Guid ObraDos = Guid.Parse("22222222-2222-2222-2222-222222222222");
 
     private sealed record Contexto(
         InicioViewModel Vm,
@@ -19,14 +19,15 @@ public sealed class InicioViewModelTests
         InteraccionFalsa Interaccion,
         RelojFalso Reloj);
 
-    private static List<SerieDto> Coleccion(int total = 2) =>
+    private static List<GrupoMiColeccionDto> Coleccion(int total = 2) =>
         Enumerable.Range(1, total)
-            .Select(indice => new SerieDto(
-                indice == 1 ? SerieUno : indice == 2 ? SerieDos : Guid.NewGuid(),
-                indice == 1 ? "Bleach" : indice == 2 ? "Akira" : $"Serie {indice:D2}",
+            .Select(indice => new GrupoMiColeccionDto(
+                indice == 1 ? ObraUno : indice == 2 ? ObraDos : Guid.NewGuid(),
+                indice == 1 ? "Bleach" : indice == 2 ? "Akira" : $"Obra {indice:D2}",
                 indice % 2 == 0 ? "Norma" : "Glénat",
-                [1, 2],
-                [new TomoDto(Guid.NewGuid(), 1, "Normal")]))
+                1,
+                indice == 2 ? 1 : 0,
+                2))
             .ToList();
 
     private static Dictionary<string, string> Parametros(Uri? uri)
@@ -48,7 +49,7 @@ public sealed class InicioViewModelTests
         return resultado;
     }
 
-    private static PaginaDeSeriesDto Pagina(int total, Uri? uri)
+    private static PaginaDeMiColeccionDto Pagina(int total, Uri? uri)
     {
         var parametros = Parametros(uri);
         var numeroPagina = int.TryParse(parametros.GetValueOrDefault("pagina"), out var pagina)
@@ -61,19 +62,19 @@ public sealed class InicioViewModelTests
         var editorial = parametros.GetValueOrDefault("editorial");
 
         var todas = Coleccion(total);
-        IEnumerable<SerieDto> filtradas = todas;
+        IEnumerable<GrupoMiColeccionDto> filtradas = todas;
 
         if (!string.IsNullOrWhiteSpace(editorial))
         {
-            filtradas = filtradas.Where(serie =>
-                serie.Editorial.Equals(editorial, StringComparison.OrdinalIgnoreCase));
+            filtradas = filtradas.Where(grupo =>
+                grupo.Editorial.Equals(editorial, StringComparison.OrdinalIgnoreCase));
         }
 
         if (!string.IsNullOrWhiteSpace(texto))
         {
-            filtradas = filtradas.Where(serie =>
-                serie.Titulo.Contains(texto, StringComparison.OrdinalIgnoreCase) ||
-                serie.Editorial.Contains(texto, StringComparison.OrdinalIgnoreCase));
+            filtradas = filtradas.Where(grupo =>
+                grupo.Titulo.Contains(texto, StringComparison.OrdinalIgnoreCase) ||
+                grupo.Editorial.Contains(texto, StringComparison.OrdinalIgnoreCase));
         }
 
         var lista = filtradas.ToList();
@@ -84,30 +85,27 @@ public sealed class InicioViewModelTests
             .Take(porPagina)
             .ToArray();
 
-        return new PaginaDeSeriesDto(
+        return new PaginaDeMiColeccionDto(
             visibles,
             paginaActual,
             porPagina,
             lista.Count,
-            todas.Count,
-            todas.Sum(serie => serie.Total),
-            Listado.Editoriales(todas.Select(serie => serie.Editorial)).ToArray());
+            todas.Sum(grupo => grupo.Tengo),
+            todas.Sum(grupo => grupo.Leido),
+            Listado.Editoriales(todas.Select(grupo => grupo.Editorial)).ToArray());
     }
 
     private static string JsonPagina(int total, Uri? uri = null) =>
-        JsonSerializer.Serialize(Pagina(total, uri), ContextoJson.Default.PaginaDeSeriesDto);
+        JsonSerializer.Serialize(Pagina(total, uri), ContextoJson.Default.PaginaDeMiColeccionDto);
 
     private static ServidorFalso ApiPorDefecto(int total = 2) => new((peticion, _) =>
     {
         var ruta = peticion.RequestUri?.AbsolutePath ?? "/";
         HttpResponseMessage respuesta = peticion.Method.Method switch
         {
-            "GET" when ruta == "/api/series" => ServidorFalso.Respuesta(
+            "GET" when ruta == "/api/mi-coleccion" => ServidorFalso.Respuesta(
                 HttpStatusCode.OK,
                 JsonPagina(total, peticion.RequestUri)),
-            "POST" when ruta == "/api/series" => ServidorFalso.Respuesta(
-                HttpStatusCode.Created,
-                $$"""{ "id": "{{Guid.NewGuid()}}" }"""),
             _ => ServidorFalso.Respuesta(HttpStatusCode.NotFound),
         };
 
@@ -166,11 +164,11 @@ public sealed class InicioViewModelTests
         Assert.True(contexto.Vm.SinSesion);
         Assert.False(contexto.Vm.HaySesion);
         Assert.False(contexto.Vm.MostrarLista);
-        Assert.DoesNotContain(contexto.Api.Peticiones, peticion => peticion.Ruta == "/api/series");
+        Assert.DoesNotContain(contexto.Api.Peticiones, peticion => peticion.Ruta == "/api/mi-coleccion");
     }
 
     [Fact]
-    public async Task Con_sesion_restaurada_carga_la_coleccion()
+    public async Task Con_sesion_restaurada_carga_mi_coleccion()
     {
         var contexto = Crear(conSesion: true);
 
@@ -179,8 +177,11 @@ public sealed class InicioViewModelTests
         Assert.True(contexto.Vm.HaySesion);
         Assert.Equal("Cuenta de prueba", contexto.Vm.NombreCuenta);
         Assert.True(contexto.Vm.MostrarLista);
-        Assert.Equal(2, contexto.Vm.SeriesVisibles.Count);
-        Assert.Equal("2 series · 4 tomos", contexto.Vm.Resumen);
+        Assert.Equal(2, contexto.Vm.GruposVisibles.Count);
+        Assert.Equal("Bleach", contexto.Vm.GruposVisibles[0].Titulo);
+        Assert.Equal("Glénat", contexto.Vm.GruposVisibles[0].Editorial);
+        Assert.Contains("Tengo: 1", contexto.Vm.GruposVisibles[0].Resumen, StringComparison.Ordinal);
+        Assert.Equal("Tengo: 2 · Leído: 1", contexto.Vm.Resumen);
         Assert.Null(contexto.Vm.Error);
     }
 
@@ -195,7 +196,7 @@ public sealed class InicioViewModelTests
 
         Assert.True(contexto.Vm.HayAvisoConexion);
         Assert.Contains("503", contexto.Vm.AvisoConexion!, StringComparison.Ordinal);
-        Assert.Equal(2, contexto.Vm.SeriesVisibles.Count);
+        Assert.Equal(2, contexto.Vm.GruposVisibles.Count);
     }
 
     [Fact]
@@ -209,7 +210,7 @@ public sealed class InicioViewModelTests
         Assert.True(contexto.Vm.HaySesion);
         Assert.False(contexto.Vm.SinSesion);
         Assert.Equal("token-de-prueba", contexto.Almacen.Valores[ServicioSesion.ClaveToken]);
-        Assert.Equal(2, contexto.Vm.SeriesVisibles.Count);
+        Assert.Equal(2, contexto.Vm.GruposVisibles.Count);
     }
 
     [Fact]
@@ -225,99 +226,33 @@ public sealed class InicioViewModelTests
     }
 
     [Fact]
-    public async Task Alta_de_serie_valida_crea_y_recarga()
-    {
-        var contexto = Crear(conSesion: true);
-        await contexto.Vm.IniciarAsync();
-        contexto.Vm.TituloSerie = "Nueva";
-        contexto.Vm.EditorialSerie = "Editorial";
-
-        await contexto.Vm.CrearSerieAsync();
-
-        var peticion = Assert.Single(contexto.Api.Peticiones, p => p.Metodo == "POST" && p.Ruta == "/api/series");
-        Assert.Contains("\"titulo\":\"Nueva\"", peticion.Cuerpo, StringComparison.Ordinal);
-        Assert.Contains("añadida", contexto.Vm.Aviso!, StringComparison.Ordinal);
-        Assert.Equal(string.Empty, contexto.Vm.TituloSerie);
-        Assert.Equal(string.Empty, contexto.Vm.EditorialSerie);
-    }
-
-    [Fact]
-    public async Task Alta_duplicada_muestra_el_conflicto_de_la_api()
-    {
-        var contexto = Crear(
-            api: new ServidorFalso((peticion, _) => Task.FromResult(
-                peticion.Method == HttpMethod.Post
-                    ? ServidorFalso.Respuesta(
-                        HttpStatusCode.Conflict,
-                        """{ "mensaje": "Ya existe una serie con ese título y editorial." }""")
-                    : ServidorFalso.Respuesta(HttpStatusCode.OK, JsonPagina(2, peticion.RequestUri)))),
-            conSesion: true);
-        await contexto.Vm.IniciarAsync();
-        contexto.Vm.TituloSerie = "Bleach";
-        contexto.Vm.EditorialSerie = "Glénat";
-
-        await contexto.Vm.CrearSerieAsync();
-
-        Assert.Equal("Ya existe una serie con ese título y editorial.", contexto.Vm.ErrorSerie);
-    }
-
-    [Fact]
-    public async Task Alta_sin_titulo_no_llama_a_la_api()
-    {
-        var contexto = Crear(conSesion: true);
-        await contexto.Vm.IniciarAsync();
-
-        await contexto.Vm.CrearSerieAsync();
-
-        Assert.Equal("El título es obligatorio.", contexto.Vm.ErrorSerie);
-        Assert.DoesNotContain(contexto.Api.Peticiones, peticion => peticion.Metodo == "POST");
-    }
-
-    [Fact]
-    public async Task Un_fallo_de_red_al_crear_serie_se_muestra()
-    {
-        var contexto = Crear(
-            api: new ServidorFalso((peticion, _) => peticion.Method == HttpMethod.Post
-                ? throw new HttpRequestException("sin red")
-                : Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonPagina(2, peticion.RequestUri)))),
-            conSesion: true);
-        await contexto.Vm.IniciarAsync();
-        contexto.Vm.TituloSerie = "Nueva";
-        contexto.Vm.EditorialSerie = "Editorial";
-
-        await contexto.Vm.CrearSerieAsync();
-
-        Assert.Contains("No se pudo añadir la serie", contexto.Vm.ErrorSerie!, StringComparison.Ordinal);
-    }
-
-    [Fact]
     public async Task Pagina_de_24_y_filtro_por_editorial_los_resuelve_la_api()
     {
         var contexto = Crear(conSesion: true, total: 30);
         await contexto.Vm.IniciarAsync();
 
-        Assert.Equal(24, contexto.Vm.SeriesVisibles.Count);
+        Assert.Equal(24, contexto.Vm.GruposVisibles.Count);
         Assert.Equal(2, contexto.Vm.TotalPaginas);
         Assert.Contains(Listado.TodasLasEditoriales, contexto.Vm.Editoriales);
         Assert.Contains("Glénat", contexto.Vm.Editoriales);
 
         await ((ComandoAsync)contexto.Vm.PaginaSiguienteCommand).EjecutarAsync();
         Assert.Equal(2, contexto.Vm.Pagina);
-        Assert.Equal(6, contexto.Vm.SeriesVisibles.Count);
+        Assert.Equal(6, contexto.Vm.GruposVisibles.Count);
         Assert.Contains("pagina=2", contexto.Api.Peticiones[^1].Consulta, StringComparison.Ordinal);
 
         contexto.Vm.EditorialFiltro = "Norma";
         await contexto.Vm.EsperarCargaAsync();
         Assert.Equal(1, contexto.Vm.Pagina);
-        Assert.Equal(15, contexto.Vm.SeriesVisibles.Count);
+        Assert.Equal(15, contexto.Vm.GruposVisibles.Count);
         Assert.Contains("editorial=Norma", contexto.Api.Peticiones[^1].Consulta, StringComparison.Ordinal);
 
-        contexto.Vm.Filtro = "serie 2";
+        contexto.Vm.Filtro = "obra 2";
         await contexto.Vm.EsperarCargaAsync();
         Assert.Equal(1, contexto.Vm.Pagina);
-        Assert.Equal(5, contexto.Vm.SeriesVisibles.Count);
+        Assert.Equal(5, contexto.Vm.GruposVisibles.Count);
         var consulta = Uri.UnescapeDataString(contexto.Api.Peticiones[^1].Consulta);
-        Assert.Contains("texto=serie 2", consulta, StringComparison.Ordinal);
+        Assert.Contains("texto=obra 2", consulta, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -346,18 +281,18 @@ public sealed class InicioViewModelTests
 
         Assert.True(contexto.Vm.Actualizando);
         Assert.Equal(1, contexto.Vm.Pagina);
-        Assert.Equal(24, contexto.Vm.SeriesVisibles.Count);
+        Assert.Equal(24, contexto.Vm.GruposVisibles.Count);
         Assert.False(contexto.Vm.PuedeIrAnterior);
         Assert.False(contexto.Vm.PuedeIrSiguiente);
 
         paginaDos.SetResult(ServidorFalso.Respuesta(
             HttpStatusCode.OK,
-            JsonPagina(30, new Uri("http://prueba/api/series?pagina=2"))));
+            JsonPagina(30, new Uri("http://prueba/api/mi-coleccion?pagina=2"))));
         await cambio;
 
         Assert.False(contexto.Vm.Actualizando);
         Assert.Equal(2, contexto.Vm.Pagina);
-        Assert.Equal(6, contexto.Vm.SeriesVisibles.Count);
+        Assert.Equal(6, contexto.Vm.GruposVisibles.Count);
         Assert.True(contexto.Vm.PuedeIrAnterior);
         Assert.False(contexto.Vm.PuedeIrSiguiente);
     }
@@ -370,16 +305,16 @@ public sealed class InicioViewModelTests
 
         contexto.Vm.Filtro = "akira";
         await contexto.Vm.EsperarCargaAsync();
-        Assert.Single(contexto.Vm.SeriesVisibles);
+        Assert.Single(contexto.Vm.GruposVisibles);
 
         contexto.Vm.Filtro = "glénat";
         await contexto.Vm.EsperarCargaAsync();
-        Assert.Single(contexto.Vm.SeriesVisibles);
+        Assert.Single(contexto.Vm.GruposVisibles);
 
         contexto.Vm.Filtro = "no existe";
         await contexto.Vm.EsperarCargaAsync();
-        Assert.Empty(contexto.Vm.SeriesVisibles);
-        Assert.Contains("Ninguna serie coincide", contexto.Vm.TextoVacio, StringComparison.Ordinal);
+        Assert.Empty(contexto.Vm.GruposVisibles);
+        Assert.Contains("Ninguna obra coincide", contexto.Vm.TextoVacio, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -411,7 +346,7 @@ public sealed class InicioViewModelTests
         contexto.Vm.Filtro = "akira";
         await contexto.Vm.EsperarCargaAsync();
 
-        Assert.Equal("Akira", Assert.Single(contexto.Vm.SeriesVisibles).Titulo);
+        Assert.Equal("Akira", Assert.Single(contexto.Vm.GruposVisibles).Titulo);
         Assert.True(primera.Task.IsCanceled);
     }
 
@@ -423,45 +358,41 @@ public sealed class InicioViewModelTests
         {
             var parametros = Parametros(peticion.RequestUri);
             var editorial = parametros.GetValueOrDefault("editorial");
-            PaginaDeSeriesDto pagina;
+            PaginaDeMiColeccionDto pagina;
             if (!string.IsNullOrWhiteSpace(editorial))
             {
                 normaBorrada = true;
-                pagina = new PaginaDeSeriesDto([], 1, Listado.PorPagina, 0, 1, 1, ["Editorial X"]);
+                pagina = new PaginaDeMiColeccionDto([], 1, Listado.PorPagina, 0, 1, 0, ["Editorial X"]);
             }
             else
             {
-                var serieA = new SerieDto(
+                var grupoA = new GrupoMiColeccionDto(
                     Guid.NewGuid(),
-                    "Serie A",
+                    "Obra A",
                     "Editorial X",
-                    [1],
-                    [new TomoDto(Guid.NewGuid(), 1, "Rústica")]);
-                var series = normaBorrada
-                    ? new[] { serieA }
+                    1,
+                    0,
+                    1);
+                var grupos = normaBorrada
+                    ? new[] { grupoA }
                     : new[]
                     {
-                        serieA,
-                        new SerieDto(
-                            Guid.NewGuid(),
-                            "Serie B",
-                            "Norma",
-                            [1],
-                            [new TomoDto(Guid.NewGuid(), 1, "Rústica")]),
+                        grupoA,
+                        new GrupoMiColeccionDto(Guid.NewGuid(), "Obra B", "Norma", 1, 0, 1),
                     };
-                pagina = new PaginaDeSeriesDto(
-                    series,
+                pagina = new PaginaDeMiColeccionDto(
+                    grupos,
                     1,
                     Listado.PorPagina,
-                    series.Length,
-                    series.Length,
-                    series.Length,
-                    Listado.Editoriales(series.Select(serie => serie.Editorial)).ToArray());
+                    grupos.Length,
+                    grupos.Length,
+                    0,
+                    Listado.Editoriales(grupos.Select(grupo => grupo.Editorial)).ToArray());
             }
 
             return Task.FromResult(ServidorFalso.Respuesta(
                 HttpStatusCode.OK,
-                JsonSerializer.Serialize(pagina, ContextoJson.Default.PaginaDeSeriesDto)));
+                JsonSerializer.Serialize(pagina, ContextoJson.Default.PaginaDeMiColeccionDto)));
         });
         var contexto = Crear(api: servidor, conSesion: true);
         await contexto.Vm.IniciarAsync();
@@ -471,13 +402,13 @@ public sealed class InicioViewModelTests
 
         Assert.Equal(Listado.TodasLasEditoriales, contexto.Vm.EditorialFiltro);
         Assert.Equal(1, contexto.Vm.Pagina);
-        Assert.Equal("Serie A", Assert.Single(contexto.Vm.SeriesVisibles).Titulo);
+        Assert.Equal("Obra A", Assert.Single(contexto.Vm.GruposVisibles).Titulo);
         var ultima = contexto.Api.Peticiones[^1].Consulta;
         Assert.DoesNotContain("editorial=", ultima, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task Una_coleccion_vacia_muestra_el_texto_sin_series()
+    public async Task Una_coleccion_vacia_muestra_el_texto_sin_marcas()
     {
         var contexto = Crear(
             api: ServidorFalso.ConRespuesta(HttpStatusCode.OK, JsonPagina(0)),
@@ -485,14 +416,14 @@ public sealed class InicioViewModelTests
 
         await contexto.Vm.IniciarAsync();
 
-        Assert.Empty(contexto.Vm.SeriesVisibles);
+        Assert.Empty(contexto.Vm.GruposVisibles);
         Assert.True(contexto.Vm.HayVacio);
-        Assert.Equal("No hay series todavía.", contexto.Vm.TextoVacio);
-        Assert.Equal("0 series · 0 tomos", contexto.Vm.Resumen);
+        Assert.Equal(MiColeccion.Vacio, contexto.Vm.TextoVacio);
+        Assert.Equal("Tengo: 0 · Leído: 0", contexto.Vm.Resumen);
     }
 
     [Fact]
-    public async Task Hay_vacio_distingue_coleccion_con_series_y_se_actualiza_al_cerrar_sesion()
+    public async Task Hay_vacio_distingue_coleccion_con_obras_y_se_actualiza_al_cerrar_sesion()
     {
         var contexto = Crear(conSesion: true);
         await contexto.Vm.IniciarAsync();
@@ -508,25 +439,25 @@ public sealed class InicioViewModelTests
     }
 
     [Fact]
-    public async Task El_filtro_conserva_la_instancia_de_las_series_que_siguen()
+    public async Task El_filtro_conserva_la_instancia_de_las_obras_que_siguen()
     {
         var contexto = Crear(conSesion: true);
         await contexto.Vm.IniciarAsync();
-        var bleach = contexto.Vm.SeriesVisibles[0];
-        var akira = contexto.Vm.SeriesVisibles[1];
+        var bleach = contexto.Vm.GruposVisibles[0];
+        var akira = contexto.Vm.GruposVisibles[1];
 
         contexto.Vm.Filtro = "a";
         await contexto.Vm.EsperarCargaAsync();
 
         Assert.Collection(
-            contexto.Vm.SeriesVisibles,
+            contexto.Vm.GruposVisibles,
             primera => Assert.Same(bleach, primera),
             segunda => Assert.Same(akira, segunda));
 
         contexto.Vm.Filtro = "glénat";
         await contexto.Vm.EsperarCargaAsync();
 
-        Assert.Same(bleach, Assert.Single(contexto.Vm.SeriesVisibles));
+        Assert.Same(bleach, Assert.Single(contexto.Vm.GruposVisibles));
     }
 
     [Fact]
@@ -540,7 +471,7 @@ public sealed class InicioViewModelTests
 
         Assert.True(contexto.Vm.HayError);
         Assert.False(contexto.Vm.MostrarLista);
-        Assert.Contains("No se pudo cargar", contexto.Vm.Error!, StringComparison.Ordinal);
+        Assert.Contains("No se pudo consultar tu colección", contexto.Vm.Error!, StringComparison.Ordinal);
 
         await ((ComandoAsync)contexto.Vm.ReintentarCommand).EjecutarAsync();
         Assert.True(contexto.Vm.HayError);
@@ -572,20 +503,22 @@ public sealed class InicioViewModelTests
 
         Assert.False(contexto.Vm.HaySesion);
         Assert.True(contexto.Vm.SinSesion);
-        Assert.Empty(contexto.Vm.SeriesVisibles);
+        Assert.Empty(contexto.Vm.GruposVisibles);
         Assert.Empty(contexto.Almacen.Valores);
-        Assert.Equal("0 series · 0 tomos", contexto.Vm.Resumen);
+        Assert.Equal("Tengo: 0 · Leído: 0", contexto.Vm.Resumen);
     }
 
     [Fact]
-    public async Task Abrir_una_serie_usa_la_navegacion_del_detalle()
+    public async Task Abrir_una_obra_usa_la_navegacion_del_detalle()
     {
         var contexto = Crear(conSesion: true);
         await contexto.Vm.IniciarAsync();
 
-        await contexto.Vm.AbrirDetalleAsync(contexto.Vm.SeriesVisibles[0]);
+        await ((ComandoAsync)contexto.Vm.GruposVisibles[0].AbrirObraCommand).EjecutarAsync();
 
-        Assert.Equal(SerieUno, Assert.Single(contexto.Interaccion.SeriesAbiertas));
+        var abierta = Assert.Single(contexto.Interaccion.ObrasAbiertas);
+        Assert.Equal(ObraUno, abierta.ObraId);
+        Assert.Equal("Glénat", abierta.Editorial);
     }
 
     [Fact]
@@ -609,6 +542,6 @@ public sealed class InicioViewModelTests
         await contexto.Vm.IniciarAsync();
 
         Assert.True(contexto.Vm.HayError);
-        Assert.Contains("No se pudo cargar", contexto.Vm.Error!, StringComparison.Ordinal);
+        Assert.Contains("No se pudo consultar tu colección", contexto.Vm.Error!, StringComparison.Ordinal);
     }
 }

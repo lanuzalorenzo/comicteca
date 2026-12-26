@@ -10,13 +10,13 @@ using Cliente = Comicteca.Client;
 namespace Comicteca.Tests;
 
 /// <summary>
-/// Pruebas del contrato HTTP de mantenimiento de la Biblioteca, alta desde ficha
-/// e importación CSV: códigos de estado, normalización, conflictos y límites.
+/// Pruebas del contrato HTTP de mantenimiento del Catálogo e importación CSV:
+/// códigos de estado, normalización, conflictos y límites.
 /// </summary>
 public sealed class MantenimientoBibliotecaApiTests(ApiFactory factory) : IClassFixture<ApiFactory>
 {
     [Fact]
-    public async Task Mantenimiento_y_alta_exigen_autenticacion()
+    public async Task Mantenimiento_y_estado_exigen_autenticacion()
     {
         var anonimo = factory.Anonimo();
         var id = Guid.NewGuid();
@@ -31,13 +31,15 @@ public sealed class MantenimientoBibliotecaApiTests(ApiFactory factory) : IClass
         var importar = await anonimo.PostAsync(
             "/api/biblioteca/importacion",
             new StringContent(string.Empty, Encoding.UTF8, "text/csv"));
-        var alta = await anonimo.PostAsync($"/api/biblioteca/fichas/{id}/coleccion", null);
+        var estado = await anonimo.PutAsJsonAsync(
+            $"/api/cuenta/fichas/{id}/estado",
+            new { tengo = true, leido = false });
 
         Assert.Equal(HttpStatusCode.Unauthorized, crear.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, actualizar.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, borrar.StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, importar.StatusCode);
-        Assert.Equal(HttpStatusCode.Unauthorized, alta.StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, estado.StatusCode);
     }
 
     [Fact]
@@ -185,10 +187,9 @@ public sealed class MantenimientoBibliotecaApiTests(ApiFactory factory) : IClass
             "Rústica",
             eanUno);
 
-        var alta = await cliente.PostAsync($"/api/biblioteca/fichas/{ficha.Id}/coleccion", null);
-        Assert.Equal(HttpStatusCode.Created, alta.StatusCode);
-        var resultadoAlta = await alta.Content.ReadFromJsonAsync<Cliente.ResultadoAltaBibliotecaDto>();
-        Assert.NotNull(resultadoAlta);
+        await cliente.PutAsJsonAsync(
+            $"/api/cuenta/fichas/{ficha.Id}/estado",
+            new { tengo = true, leido = false });
 
         var otra = await CrearFichaAsync(
             cliente,
@@ -233,24 +234,27 @@ public sealed class MantenimientoBibliotecaApiTests(ApiFactory factory) : IClass
         Assert.Equal("Editorial Cambiada", leida.Editorial);
         Assert.Equal(eanTres, leida.CodigoEan);
 
-        var serie = await cliente.GetFromJsonAsync<Cliente.SerieDto>($"/api/series/{resultadoAlta.SerieId}");
-        Assert.NotNull(serie);
-        var tomo = Assert.Single(serie.Tomos);
-        Assert.Equal(ficha.Id, tomo.FichaBibliotecaId);
-        Assert.Equal(eanTres, tomo.CodigoEan);
-        Assert.Equal(3, tomo.Numero);
-        Assert.Equal("Cartoné", tomo.Edicion);
+        var porCodigo = await cliente.GetFromJsonAsync<FichaConEstadoDto>(
+            $"/api/catalogo/por-codigo/{eanTres}");
+        Assert.NotNull(porCodigo);
+        Assert.Equal(ficha.Id, porCodigo.Id);
+        Assert.Equal(eanTres, porCodigo.CodigoEan);
+        Assert.Equal(3, porCodigo.Numero);
+        Assert.Equal("Cartoné", porCodigo.Edicion);
+        Assert.Equal("Editorial Cambiada", porCodigo.Editorial);
+        Assert.True(porCodigo.Tengo);
+        Assert.False(porCodigo.Leido);
 
         var inexistente = await cliente.PutAsJsonAsync(
             $"/api/biblioteca/fichas/{Guid.NewGuid()}",
             new { coleccion = "C", titulo = "T", editorial = "E" });
         Assert.Equal(HttpStatusCode.NotFound, inexistente.StatusCode);
 
+        // La asociación de cuenta no impide administrar el catálogo: se borra con la ficha.
         var borrado = await cliente.DeleteAsync($"/api/biblioteca/fichas/{ficha.Id}");
-        Assert.Equal(HttpStatusCode.Conflict, borrado.StatusCode);
-        var mensaje = await borrado.Content.ReadFromJsonAsync<RespuestaConflicto>();
-        Assert.NotNull(mensaje);
-        Assert.Contains("vinculada", mensaje.Mensaje, StringComparison.Ordinal);
+        Assert.Equal(HttpStatusCode.NoContent, borrado.StatusCode);
+        var trasBorrar = await cliente.GetAsync($"/api/catalogo/por-codigo/{eanTres}");
+        Assert.Equal(HttpStatusCode.NotFound, trasBorrar.StatusCode);
 
         Assert.Equal(HttpStatusCode.NoContent, (await cliente.DeleteAsync($"/api/biblioteca/fichas/{otra.Id}")).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await cliente.DeleteAsync($"/api/biblioteca/fichas/{otra.Id}")).StatusCode);
@@ -303,52 +307,26 @@ public sealed class MantenimientoBibliotecaApiTests(ApiFactory factory) : IClass
     }
 
     [Fact]
-    public async Task Alta_desde_ficha_resuelve_la_serie_por_obra_y_editorial_y_bloquea_duplicados()
+    public async Task Alta_desde_ficha_retirada_responde_not_found()
     {
         var cliente = factory.Cliente();
-        var id = Guid.NewGuid().ToString("N");
-        var titulo = $"Obra Colección {id}";
-        var editorial = $"Editorial Colección {id}";
-        var peticionSerie = await cliente.PostAsJsonAsync(
-            "/api/series",
-            new { titulo, editorial });
-        Assert.Equal(HttpStatusCode.Created, peticionSerie.StatusCode);
-        var serieExistente = await peticionSerie.Content.ReadFromJsonAsync<RespuestaCreada>();
-        Assert.NotNull(serieExistente);
-
         var ficha = await CrearFichaAsync(
             cliente,
-            $"Colección Fuente {id}",
-            titulo,
-            editorial,
+            $"Colección Retirada {Guid.NewGuid():N}",
+            $"Obra Retirada {Guid.NewGuid():N}",
+            "Editorial Retirada",
             1,
             "Rústica",
             NuevoEan());
 
         var alta = await cliente.PostAsync($"/api/biblioteca/fichas/{ficha.Id}/coleccion", null);
-        Assert.Equal(HttpStatusCode.Created, alta.StatusCode);
-        var resultado = await alta.Content.ReadFromJsonAsync<Cliente.ResultadoAltaBibliotecaDto>();
-        Assert.NotNull(resultado);
-        Assert.Equal(serieExistente.Id, resultado.SerieId);
-        Assert.NotEqual(Guid.Empty, resultado.TomoId);
-        Assert.Equal($"/api/series/{serieExistente.Id}", alta.Headers.Location?.OriginalString);
 
-        var serie = await cliente.GetFromJsonAsync<Cliente.SerieDto>($"/api/series/{serieExistente.Id}");
-        Assert.NotNull(serie);
-        var tomo = Assert.Single(serie.Tomos);
-        Assert.Equal(resultado.TomoId, tomo.Id);
-        Assert.Equal(ficha.Id, tomo.FichaBibliotecaId);
-        Assert.Equal(1, tomo.Numero);
-        Assert.Equal("Rústica", tomo.Edicion);
+        Assert.Equal(HttpStatusCode.NotFound, alta.StatusCode);
 
-        var repetida = await cliente.PostAsync($"/api/biblioteca/fichas/{ficha.Id}/coleccion", null);
-        Assert.Equal(HttpStatusCode.Conflict, repetida.StatusCode);
-        var conflicto = await repetida.Content.ReadFromJsonAsync<RespuestaConflicto>();
-        Assert.NotNull(conflicto);
-        Assert.Contains("vinculada", conflicto.Mensaje, StringComparison.Ordinal);
-
-        var inexistente = await cliente.PostAsync($"/api/biblioteca/fichas/{Guid.NewGuid()}/coleccion", null);
-        Assert.Equal(HttpStatusCode.NotFound, inexistente.StatusCode);
+        var estado = await cliente.PutAsJsonAsync(
+            $"/api/cuenta/fichas/{ficha.Id}/estado",
+            new { tengo = true, leido = false });
+        Assert.Equal(HttpStatusCode.OK, estado.StatusCode);
     }
 
     [Fact]
