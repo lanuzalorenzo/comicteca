@@ -1,6 +1,6 @@
 # 25 de diciembre de 2026 — Flujo completo de Biblioteca e ISBN/EAN
 
-Entrada ligada al [ADR 0019](../docs/adr/0019-flujo-completo-biblioteca-isbn-ean.md), al [ADR 0018](../docs/adr/0018-biblioteca-fuente-de-verdad.md), al [ADR 0015](../docs/adr/0015-isbn-ean-alta-asistida.md) y a la tabla de [capacidades](../docs/capacidades.md). Recoge el lote que completa las etapas 2 y 3: mantenimiento de la Biblioteca, importación, alta desde ficha, pantallas equivalentes, búsqueda por código y lector local.
+Entrada ligada al [ADR 0020](../docs/adr/0020-catalogo-canonico-y-estados-de-cuenta.md), que consolida los ADR 0015, 0018, 0019 y 0021, y a la tabla de [capacidades](../docs/capacidades.md). Recoge el lote que completa las etapas 2 y 3: mantenimiento de la Biblioteca, importación, alta desde ficha, pantallas equivalentes, búsqueda por código y lector local.
 
 ## Qué se completa
 
@@ -17,13 +17,15 @@ Este lote añade:
 ## Por qué no se hizo antes
 
 - La etapa 1 acotó el alcance a propósito para no exponer escritura de Biblioteca mientras el modelo aún no estaba aplicado en Azure SQL y la colección real ya vivía allí.
-- El alta libre por serie y tomo se sustituyó por la Biblioteca como fuente de verdad en el ADR 0015 revisado y el ADR 0018; el mantenimiento y la importación se dejaron probados en local pero sin endpoint ni pantalla.
+- El alta libre por serie y tomo se sustituyó por la Biblioteca como fuente de verdad en el ADR 0020 (que consolidó los ADR 0015, 0018, 0019 y 0021); el mantenimiento y la importación se dejaron probados en local pero sin endpoint ni pantalla.
 - Las migraciones de Biblioteca y Cuarentena siguen sin aplicar en Azure SQL; el script de SQL Server está generado y comprobado por pruebas, pero no ejecutado en el despliegue.
 - El lector de códigos se dejó para la etapa 3 porque depende de permisos, librería empaquetada y ajustes de cabeceras y CSP.
 
 ## Decisiones que fija
 
-- La Biblioteca es la fuente de verdad; no hay alta libre de tomos.
+> Las decisiones de esta lista son las del lote del 25 de diciembre de 2026. El [ADR 0020](../docs/adr/0020-catalogo-canonico-y-estados-de-cuenta.md) consolidado las amplía después: el Catálogo local pasa a ser caché de fuentes externas, la cuenta usa `Tengo` y `Leído` independientes y la posesión ya no vive en `Tomo`.
+
+- La Biblioteca es la fuente de verdad local; no hay alta libre de tomos.
 - La ficha manda y el código del tomo es una copia derivada de solo lectura.
 - Un tomo por ficha; la baja de una ficha enlazada se bloquea con 409 y no hay cascada.
 - Código canónico EAN-13; ISBN-10 y UPC-A se normalizan y se comprueba el dígito de control.
@@ -31,7 +33,7 @@ Este lote añade:
 - Sin servicios de terceros ni catálogo colaborativo; ni la web ni Android envían vídeo, fotogramas ni imágenes a la API.
 - Escanear solo busca y confirma, nunca da de alta.
 
-El detalle, las alternativas y los límites están en el [ADR 0019](../docs/adr/0019-flujo-completo-biblioteca-isbn-ean.md).
+El detalle, las alternativas y los límites están en el [ADR 0020](../docs/adr/0020-catalogo-canonico-y-estados-de-cuenta.md).
 
 ## Correcciones tras la revisión
 

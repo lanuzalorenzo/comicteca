@@ -1,6 +1,6 @@
-# 26 de diciembre de 2026 — Catálogo canónico y estados de cuenta Tengo y Leído
+# 26 de diciembre de 2026 — Catálogo local y estados de cuenta Tengo y Leído
 
-Entrada ligada al [ADR 0020](../docs/adr/0020-catalogo-canonico-y-estados-de-cuenta.md), que desarrolla el [ADR 0018](../docs/adr/0018-biblioteca-fuente-de-verdad.md) y actualiza el alcance del [ADR 0015](../docs/adr/0015-isbn-ean-alta-asistida.md) y del [ADR 0019](../docs/adr/0019-flujo-completo-biblioteca-isbn-ean.md), y a la tabla de [capacidades](../docs/capacidades.md). Recoge el primer lote del modelo de catálogo propio y estados de cuenta personales.
+Entrada ligada al [ADR 0020](../docs/adr/0020-catalogo-canonico-y-estados-de-cuenta.md), que consolida los ADR 0015, 0018, 0019 y 0021, y a la tabla de [capacidades](../docs/capacidades.md). Recoge el primer lote del modelo de catálogo local como caché y estados de cuenta personales.
 
 ## Qué cambia
 
@@ -14,7 +14,7 @@ Entrada ligada al [ADR 0020](../docs/adr/0020-catalogo-canonico-y-estados-de-cue
 
 ## Decisiones que fija
 
-- El Catálogo es la Biblioteca actual, llamada **Catálogo** en producto; no se crea un segundo catálogo ni se consulta un proveedor externo.
+- En este lote el Catálogo es la Biblioteca actual, llamada **Catálogo** en producto; no se crea un segundo catálogo ni se consulta todavía un proveedor externo. La procedencia y la sincronización con fuentes externas quedan aprobadas en el [ADR 0020](../docs/adr/0020-catalogo-canonico-y-estados-de-cuenta.md) para el lote siguiente.
 - Los identificadores de código y JSON van sin tilde (`Leido`); «Tengo» y «Leído» son las etiquetas visibles.
 - `Serie` y `Tomo` se conservan temporalmente en el esquema para la migración y la conciliación, con las rutas antiguas retiradas.
 - El orden seguro en Azure SQL es aplicar primero Biblioteca y Cuarentena, conciliar la colección real y solo entonces aplicar `AsociacionesCuenta`.
@@ -32,8 +32,9 @@ El detalle, las alternativas y los límites están en el [ADR 0020](../docs/adr/
 
 ## Qué sigue pendiente
 
-1. **Azure SQL y colección real:** aplicar con autorización y copia verificada las migraciones pendientes de Biblioteca y Cuarentena, conciliar la colección real y después aplicar `AsociacionesCuenta`; comprobar que no se pierden posesiones ni se inventan lecturas y sin publicar cifras ni nombres.
-2. **Retirada física del modelo antiguo:** cuando la migración esté verificada y no queden lectores, retirar las tablas `Series` y `Tomos` y el puente transitorio de la conciliación.
-3. **Clientes reales:** compilar el APK nuevo y ejecutar la e2e Android en emulador; probar la cámara en navegador y móvil físicos; repetir el flujo nuevo con la cuenta real tras desplegar.
-4. **Cabeceras en contenedor:** validar `tests/e2e/prueba-cabeceras.js` contra la pila con contenedor o el perfil de producción.
-5. **Revisión y publicación:** pasar el lote por revisión antes de commitear, abrir la pull request y dejar que el CI y el despliegue automático den su evidencia; el camino de rollback sigue sin ejercitarse.
+1. **Procedencia y sincronización externas:** implementar en el mismo ADR 0020 los mapeos externos, adaptadores genéricos por formato, configuración fuera del repositorio, ejecuciones de sincronización, revisión de conflictos y la pantalla de «Fuentes y sincronización»; probarlo con fixtures sintéticos y sin tocar Azure SQL sin autorización.
+2. **Azure SQL y colección real:** aplicar con autorización y copia verificada las migraciones pendientes de Biblioteca y Cuarentena, conciliar la colección real y después aplicar `AsociacionesCuenta`; comprobar que no se pierden posesiones ni se inventan lecturas y sin publicar cifras ni nombres.
+3. **Retirada física del modelo antiguo:** cuando la migración esté verificada y no queden lectores, retirar las tablas `Series` y `Tomos` y el puente transitorio de la conciliación.
+4. **Clientes reales:** compilar el APK nuevo y ejecutar la e2e Android en emulador; probar la cámara en navegador y móvil físicos; repetir el flujo nuevo con la cuenta real tras desplegar.
+5. **Cabeceras en contenedor:** validar `tests/e2e/prueba-cabeceras.js` contra la pila con contenedor o el perfil de producción.
+6. **Revisión y publicación:** pasar el lote por revisión antes de commitear, abrir la pull request y dejar que el CI y el despliegue automático den su evidencia; el camino de rollback sigue sin ejercitarse.
