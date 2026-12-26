@@ -7,7 +7,7 @@ namespace Comicteca.App.Tests;
 public sealed class ClienteApiTests
 {
     private static string JsonPaginaVacia() =>
-        JsonSerializer.Serialize(PaginaDeSeriesDto.Vacia, ContextoJson.Default.PaginaDeSeriesDto);
+        JsonSerializer.Serialize(PaginaDeMiColeccionDto.Vacia, ContextoJson.Default.PaginaDeMiColeccionDto);
 
     private static ClienteApi Api(ServidorFalso servidor, TimeSpan? timeout = null)
     {
@@ -21,41 +21,44 @@ public sealed class ClienteApiTests
     }
 
     [Fact]
-    public async Task Lista_las_series_del_contrato()
+    public async Task Lista_mi_coleccion_del_contrato()
     {
         var id = Guid.NewGuid();
         var servidor = ServidorFalso.ConRespuesta(
             HttpStatusCode.OK,
             $$"""
             {
-              "series": [{ "id": "{{id}}", "titulo": "Serie", "editorial": "Editorial", "numeros": [1], "tomos": [] }],
+              "grupos": [{ "obraId": "{{id}}", "titulo": "Bleach", "editorial": "Glénat", "tengo": 1, "leido": 0, "total": 2 }],
               "pagina": 1,
               "porPagina": 24,
               "total": 1,
-              "totalSeries": 1,
-              "totalTomos": 0,
-              "editoriales": ["Editorial"]
+              "totalTengo": 1,
+              "totalLeido": 0,
+              "editoriales": ["Glénat"]
             }
             """);
 
-        var pagina = await Api(servidor).ListarAsync();
+        var pagina = await Api(servidor).ListarMiColeccionAsync();
 
-        Assert.Equal("Serie", Assert.Single(pagina.Series).Titulo);
+        var grupo = Assert.Single(pagina.Grupos);
+        Assert.Equal("Bleach", grupo.Titulo);
+        Assert.Equal(1, grupo.Tengo);
+        Assert.Equal(0, grupo.Leido);
         Assert.Equal(1, pagina.Total);
-        Assert.Equal(["Editorial"], pagina.Editoriales);
+        Assert.Equal(["Glénat"], pagina.Editoriales);
         var peticion = Assert.Single(servidor.Peticiones);
         Assert.Equal("GET", peticion.Metodo);
-        Assert.Equal("/api/series", peticion.Ruta);
+        Assert.Equal("/api/mi-coleccion", peticion.Ruta);
         Assert.Contains("pagina=1", peticion.Consulta, StringComparison.Ordinal);
         Assert.Contains("porPagina=24", peticion.Consulta, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task El_listado_envia_pagina_y_filtros_en_la_consulta()
+    public async Task Mi_coleccion_envia_pagina_y_filtros_en_la_consulta()
     {
         var servidor = ServidorFalso.ConRespuesta(HttpStatusCode.OK, JsonPaginaVacia());
 
-        await Api(servidor).ListarAsync(2, "  bleach ", "Glénat");
+        await Api(servidor).ListarMiColeccionAsync(2, "  bleach ", "Glénat");
 
         var peticion = Assert.Single(servidor.Peticiones);
         Assert.Contains("pagina=2", peticion.Consulta, StringComparison.Ordinal);
@@ -64,29 +67,128 @@ public sealed class ClienteApiTests
     }
 
     [Fact]
-    public async Task Lee_una_serie_por_identificador()
+    public async Task Lee_la_obra_con_su_editorial()
     {
-        var id = Guid.NewGuid();
+        var obraId = Guid.NewGuid();
+        var fichaId = Guid.NewGuid();
         var servidor = ServidorFalso.ConRespuesta(
             HttpStatusCode.OK,
             $$"""
-            { "id": "{{id}}", "titulo": "Serie", "editorial": "Editorial", "numeros": [1], "tomos": [] }
+            {
+              "obraId": "{{obraId}}",
+              "titulo": "Bleach",
+              "coleccionId": "{{Guid.NewGuid()}}",
+              "coleccion": "Bleach",
+              "editorial": "Glénat",
+              "fichas": [
+                {
+                  "id": "{{fichaId}}",
+                  "obraId": "{{obraId}}",
+                  "titulo": "Bleach",
+                  "coleccionId": "{{Guid.NewGuid()}}",
+                  "coleccion": "Bleach",
+                  "editorial": "Glénat",
+                  "numero": 1,
+                  "edicion": "Normal",
+                  "codigoEan": "9780306406157",
+                  "tengo": true,
+                  "leido": false
+                }
+              ]
+            }
             """);
 
-        var serie = await Api(servidor).ObtenerSerieAsync(id);
+        var obra = await Api(servidor).ObtenerObraMiColeccionAsync(obraId, " Glénat ");
 
-        Assert.Equal(id, serie?.Id);
-        Assert.Equal($"/api/series/{id}", Assert.Single(servidor.Peticiones).Ruta);
+        Assert.NotNull(obra);
+        Assert.Equal("Bleach", obra!.Titulo);
+        Assert.True(Assert.Single(obra.Fichas).Tengo);
+        var peticion = Assert.Single(servidor.Peticiones);
+        Assert.Equal($"/api/mi-coleccion/{obraId}", peticion.Ruta);
+        Assert.Contains("editorial=Gl%C3%A9nat", peticion.Consulta, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
-    public async Task Una_serie_que_ya_no_existe_devuelve_null()
+    public async Task Una_obra_que_ya_no_existe_devuelve_null()
     {
         var servidor = ServidorFalso.ConRespuesta(HttpStatusCode.NotFound, "{}");
 
-        var serie = await Api(servidor).ObtenerSerieAsync(Guid.NewGuid());
+        var obra = await Api(servidor).ObtenerObraMiColeccionAsync(Guid.NewGuid(), "Glénat");
 
-        Assert.Null(serie);
+        Assert.Null(obra);
+    }
+
+    [Fact]
+    public async Task Guarda_los_estados_de_la_ficha_con_put()
+    {
+        var fichaId = Guid.NewGuid();
+        var servidor = ServidorFalso.ConRespuesta(
+            HttpStatusCode.OK,
+            """{ "tengo": false, "leido": true }""");
+
+        var estado = await Api(servidor).GuardarEstadoCuentaAsync(fichaId, false, true);
+
+        Assert.False(estado.Tengo);
+        Assert.True(estado.Leido);
+        var peticion = Assert.Single(servidor.Peticiones);
+        Assert.Equal("PUT", peticion.Metodo);
+        Assert.Equal($"/api/cuenta/fichas/{fichaId}/estado", peticion.Ruta);
+        Assert.Equal("""{"tengo":false,"leido":true}""", peticion.Cuerpo);
+    }
+
+    [Fact]
+    public async Task Busca_la_ficha_en_el_catalogo_por_codigo()
+    {
+        var servidor = ServidorFalso.ConRespuesta(
+            HttpStatusCode.OK,
+            """
+            {
+              "id": "11111111-1111-1111-1111-111111111111",
+              "obraId": "22222222-2222-2222-2222-222222222222",
+              "titulo": "Bleach",
+              "coleccionId": "33333333-3333-3333-3333-333333333333",
+              "coleccion": "Bleach",
+              "editorial": "Glénat",
+              "numero": 1,
+              "edicion": "Normal",
+              "codigoEan": "9780306406157",
+              "tengo": false,
+              "leido": true
+            }
+            """);
+
+        var ficha = await Api(servidor).BuscarFichaPorCodigoAsync("9780306406157");
+
+        Assert.NotNull(ficha);
+        Assert.Equal("Bleach", ficha!.Titulo);
+        Assert.False(ficha.Tengo);
+        Assert.True(ficha.Leido);
+        var peticion = Assert.Single(servidor.Peticiones);
+        Assert.Equal("GET", peticion.Metodo);
+        Assert.Equal("/api/catalogo/por-codigo/9780306406157", peticion.Ruta);
+    }
+
+    [Fact]
+    public async Task Un_404_por_codigo_devuelve_null()
+    {
+        var servidor = ServidorFalso.ConRespuesta(HttpStatusCode.NotFound, "{}");
+
+        var ficha = await Api(servidor).BuscarFichaPorCodigoAsync("9780306406157");
+
+        Assert.Null(ficha);
+    }
+
+    [Fact]
+    public async Task Un_400_por_codigo_se_propaga_como_error_de_api()
+    {
+        var servidor = ServidorFalso.ConRespuesta(
+            HttpStatusCode.BadRequest,
+            """{ "mensaje": "Código EAN inválido." }""");
+
+        var excepcion = await Assert.ThrowsAsync<ErrorApiException>(() =>
+            Api(servidor).BuscarFichaPorCodigoAsync("123"));
+
+        Assert.Equal(400, excepcion.Estado);
     }
 
     [Fact]
@@ -94,7 +196,7 @@ public sealed class ClienteApiTests
     {
         var servidor = ServidorFalso.ConRespuesta(HttpStatusCode.Unauthorized, "{}");
 
-        await Assert.ThrowsAsync<SesionCaducadaException>(() => Api(servidor).ListarAsync());
+        await Assert.ThrowsAsync<SesionCaducadaException>(() => Api(servidor).ListarMiColeccionAsync());
     }
 
     [Theory]
@@ -108,11 +210,11 @@ public sealed class ClienteApiTests
         string fragmento)
     {
         var json = estado == HttpStatusCode.Conflict
-            ? """{ "mensaje": "Ya existe una serie con ese título y editorial." }"""
+            ? """{ "mensaje": "Ya existe una ficha con ese código." }"""
             : "{}";
         var servidor = ServidorFalso.ConRespuesta(estado, json);
 
-        var excepcion = await Assert.ThrowsAsync<ErrorApiException>(() => Api(servidor).ListarAsync());
+        var excepcion = await Assert.ThrowsAsync<ErrorApiException>(() => Api(servidor).ListarMiColeccionAsync());
 
         Assert.Equal(esperado, excepcion.Estado);
         Assert.Contains(fragmento, excepcion.Message, StringComparison.OrdinalIgnoreCase);
@@ -123,11 +225,11 @@ public sealed class ClienteApiTests
     {
         var servidor = ServidorFalso.ConRespuesta(
             HttpStatusCode.BadRequest,
-            """{ "errors": { "Titulo": ["El título es obligatorio."] } }""");
+            """{ "errors": { "Editorial": ["La editorial es obligatoria."] } }""");
 
-        var excepcion = await Assert.ThrowsAsync<ErrorApiException>(() => Api(servidor).ListarAsync());
+        var excepcion = await Assert.ThrowsAsync<ErrorApiException>(() => Api(servidor).ListarMiColeccionAsync());
 
-        Assert.Equal("El título es obligatorio.", excepcion.Message);
+        Assert.Equal("La editorial es obligatoria.", excepcion.Message);
     }
 
     [Fact]
@@ -135,53 +237,10 @@ public sealed class ClienteApiTests
     {
         var servidor = ServidorFalso.ConRespuesta(HttpStatusCode.BadGateway, "texto plano");
 
-        var excepcion = await Assert.ThrowsAsync<ErrorApiException>(() => Api(servidor).ListarAsync());
+        var excepcion = await Assert.ThrowsAsync<ErrorApiException>(() => Api(servidor).ListarMiColeccionAsync());
 
         Assert.Equal(502, excepcion.Estado);
         Assert.Contains("502", excepcion.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Crear_serie_devuelve_el_id_y_envia_el_cuerpo()
-    {
-        var id = Guid.NewGuid();
-        var servidor = ServidorFalso.ConRespuesta(
-            HttpStatusCode.Created,
-            JsonSerializer.Serialize(new RespuestaCreada(id), ContextoJson.Default.RespuestaCreada));
-
-        var creada = await Api(servidor).CrearSerieAsync("Serie", "Editorial");
-
-        Assert.Equal(id, creada);
-        var peticion = Assert.Single(servidor.Peticiones);
-        Assert.Equal("POST", peticion.Metodo);
-        Assert.Contains("\"titulo\":\"Serie\"", peticion.Cuerpo, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Alta_y_baja_de_tomo_usan_la_ruta_de_la_serie()
-    {
-        var serieId = Guid.NewGuid();
-        var tomoId = Guid.NewGuid();
-        var servidor = new ServidorFalso((peticion, _) => peticion.Method == HttpMethod.Post
-            ? Task.FromResult(ServidorFalso.Respuesta(
-                HttpStatusCode.Created,
-                JsonSerializer.Serialize(new RespuestaCreada(tomoId), ContextoJson.Default.RespuestaCreada)))
-            : Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.NoContent)));
-
-        var api = Api(servidor);
-        var fichaId = Guid.NewGuid();
-        var creado = await api.AgregarTomoAsync(serieId, fichaId);
-        await api.BorrarTomoAsync(serieId, tomoId);
-        await api.BorrarSerieAsync(serieId);
-
-        Assert.Equal(tomoId, creado);
-        Assert.Equal($"/api/series/{serieId}/tomos", servidor.Peticiones[0].Ruta);
-        Assert.Contains(
-            $"\"fichaBibliotecaId\":\"{fichaId}\"",
-            servidor.Peticiones[0].Cuerpo,
-            StringComparison.Ordinal);
-        Assert.Equal($"/api/series/{serieId}/tomos/{tomoId}", servidor.Peticiones[1].Ruta);
-        Assert.Equal($"/api/series/{serieId}", servidor.Peticiones[2].Ruta);
     }
 
     [Fact]
@@ -194,7 +253,7 @@ public sealed class ClienteApiTests
         });
 
         var excepcion = await Assert.ThrowsAsync<ErrorApiException>(
-            () => Api(servidor, TimeSpan.FromMilliseconds(50)).ListarAsync());
+            () => Api(servidor, TimeSpan.FromMilliseconds(50)).ListarMiColeccionAsync());
 
         Assert.Equal(408, excepcion.Estado);
     }
@@ -210,7 +269,7 @@ public sealed class ClienteApiTests
         using var cancelacion = new CancellationTokenSource(TimeSpan.FromMilliseconds(50));
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => Api(servidor).ListarAsync(ct: cancelacion.Token));
+            () => Api(servidor).ListarMiColeccionAsync(ct: cancelacion.Token));
     }
 
     [Fact]
@@ -218,7 +277,7 @@ public sealed class ClienteApiTests
     {
         var servidor = new ServidorFalso((_, _) => throw new HttpRequestException("sin red"));
 
-        var excepcion = await Assert.ThrowsAsync<ErrorApiException>(() => Api(servidor).ListarAsync());
+        var excepcion = await Assert.ThrowsAsync<ErrorApiException>(() => Api(servidor).ListarMiColeccionAsync());
 
         Assert.Equal(0, excepcion.Estado);
         Assert.Contains("No se pudo conectar", excepcion.Message, StringComparison.Ordinal);
@@ -229,22 +288,10 @@ public sealed class ClienteApiTests
     {
         var servidor = ServidorFalso.ConRespuesta(HttpStatusCode.OK, JsonPaginaVacia());
 
-        var pagina = await Api(servidor).ListarAsync();
+        var pagina = await Api(servidor).ListarMiColeccionAsync();
 
-        Assert.Empty(pagina.Series);
+        Assert.Empty(pagina.Grupos);
         Assert.Equal(0, pagina.Total);
-    }
-
-    [Fact]
-    public async Task Una_baja_sin_cuerpo_termina_bien()
-    {
-        var servidor = ServidorFalso.ConRespuesta(HttpStatusCode.NoContent);
-        var api = Api(servidor);
-
-        await api.BorrarSerieAsync(Guid.NewGuid());
-        await api.BorrarTomoAsync(Guid.NewGuid(), Guid.NewGuid());
-
-        Assert.All(servidor.Peticiones, peticion => Assert.Equal("DELETE", peticion.Metodo));
     }
 
     [Fact]
@@ -254,7 +301,7 @@ public sealed class ClienteApiTests
             HttpStatusCode.BadRequest,
             """{ "errors": { "Titulo": ["El título es obligatorio.", "Máximo 200."] } }""");
 
-        var excepcion = await Assert.ThrowsAsync<ErrorApiException>(() => Api(servidor).ListarAsync());
+        var excepcion = await Assert.ThrowsAsync<ErrorApiException>(() => Api(servidor).ListarMiColeccionAsync());
 
         Assert.Equal("El título es obligatorio. Máximo 200.", excepcion.Message);
     }
@@ -272,7 +319,7 @@ public sealed class ClienteApiTests
         await cancelacion.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
-            () => Api(servidor).ListarAsync(ct: cancelacion.Token));
+            () => Api(servidor).ListarMiColeccionAsync(ct: cancelacion.Token));
 
         Assert.True(contenido.Liberado);
     }

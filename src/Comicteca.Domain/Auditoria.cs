@@ -119,6 +119,52 @@ public sealed class Auditoria
     public static Auditoria BajaDeTomo(Tomo tomo, string? cuenta) =>
         new(Guid.NewGuid(), "baja-tomo", "Tomo", tomo.Id, tomo.SerieId, 0, Describir(tomo), cuenta);
 
+    public static Auditoria AltaDeAsociacion(AsociacionCuenta asociacion, string? cuenta) =>
+        new(
+            Guid.NewGuid(),
+            "alta-asociacion",
+            "AsociacionCuenta",
+            asociacion.Id,
+            null,
+            0,
+            Describir(asociacion),
+            cuenta);
+
+    public static Auditoria CambioDeAsociacion(AsociacionCuenta asociacion, string? cuenta) =>
+        new(
+            Guid.NewGuid(),
+            "cambio-asociacion",
+            "AsociacionCuenta",
+            asociacion.Id,
+            null,
+            0,
+            Describir(asociacion),
+            cuenta);
+
+    public static Auditoria BajaDeAsociacion(AsociacionCuenta asociacion, string? cuenta) =>
+        new(
+            Guid.NewGuid(),
+            "baja-asociacion",
+            "AsociacionCuenta",
+            asociacion.Id,
+            null,
+            0,
+            Describir(asociacion),
+            cuenta);
+
+    private static string Describir(AsociacionCuenta asociacion)
+    {
+        var estados = (asociacion.Tengo, asociacion.Leido) switch
+        {
+            (true, true) => "Tengo y Leído",
+            (true, false) => "Tengo",
+            (false, true) => "Leído",
+            _ => "sin marcas",
+        };
+
+        return $"{estados} · ficha {asociacion.FichaBibliotecaId}";
+    }
+
     private static string Describir(Tomo tomo)
     {
         if (tomo.FichaBibliotecaId is not null)

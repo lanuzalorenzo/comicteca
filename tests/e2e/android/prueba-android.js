@@ -1,10 +1,11 @@
 'use strict';
 
 // Prueba de extremo a extremo de la app Android en un emulador:
-// humo sin sesión, inicio de sesión con el emisor OIDC de prueba, listado y
-// paginación, búsqueda y filtro, alta y baja de serie, detalle, diagnóstico,
-// cuarentena y cierre de sesión. Lee la pantalla con uiautomator porque la
-// actividad lleva FLAG_SECURE y las capturas salen en negro.
+// humo sin sesión, inicio de sesión con el emisor OIDC de prueba, «Mi
+// colección» con paginación, búsqueda por código y estados Tengo/Leído,
+// detalle de obra, Catálogo, diagnóstico, cuarentena y cierre de sesión. Lee
+// la pantalla con uiautomator porque la actividad lleva FLAG_SECURE y las
+// capturas salen en negro.
 
 const fs = require('node:fs');
 const path = require('node:path');
@@ -363,6 +364,39 @@ async function api(token, metodo, ruta, cuerpo) {
   return respuesta.json;
 }
 
+async function esperarApi(descripcion, consulta, timeout = 20000) {
+  const fin = Date.now() + timeout;
+  let ultimoError = null;
+  while (Date.now() < fin) {
+    try {
+      const resultado = await consulta();
+      if (resultado) return resultado;
+      ultimoError = null;
+    } catch (error) {
+      ultimoError = error;
+    }
+    await dormir(300);
+  }
+  throw new Error(`No se cumplió en la API: ${descripcion}${ultimoError ? ` (${ultimoError.message})` : ''}`);
+}
+
+function esperarBotonHabilitado(texto, timeout = 15000) {
+  return esperar((nodos) => {
+    const nodo = nodoConTexto(nodos, texto);
+    return nodo && nodo.enabled ? nodo : null;
+  }, `el botón «${texto}» habilitado`, timeout);
+}
+
+function calcularEan13(base12) {
+  const digitos = String(base12).replace(/\D/g, '').padStart(12, '0').slice(0, 12);
+  let suma = 0;
+  for (let posicion = 0; posicion < 12; posicion += 1) {
+    const digito = Number(digitos[posicion]);
+    suma += posicion % 2 === 0 ? digito : digito * 3;
+  }
+  return `${digitos}${(10 - (suma % 10)) % 10}`;
+}
+
 function lanzarApp() {
   adbSilencioso('shell', 'am', 'force-stop', PAQUETE);
   for (let intento = 0; intento < 5; intento += 1) {
@@ -442,7 +476,7 @@ async function main() {
   lanzarApp();
 
   // 1. Humo sin sesión.
-  await esperarTexto('Inicia sesión para ver la colección.');
+  await esperarTexto('Inicia sesión para ver tu colección.');
   check(Boolean(nodoConTexto(volcar(), 'Iniciar sesión')), 'sin sesión la app ofrece Iniciar sesión');
   check(!nodoConTexto(volcar(), 'Sin conexión con la API.', false),
     'sin sesión la app no muestra el aviso de conexión con la API');
@@ -452,9 +486,31 @@ async function main() {
   // 2. Inicio de sesión con el emisor OIDC de prueba.
   await iniciarSesion();
   await esperarTexto('Cerrar sesión', 30000);
-  await esperarTexto('30 series · 30 tomos', 30000);
   check(nodoConTexto(volcar(), emisor.usuario), 'la cabecera muestra la cuenta de prueba');
-  check(nodoConTexto(volcar(), 'Zeta E2E 01'), 'el listado muestra la colección cargada');
+  await buscarDesplazando(
+    (nodos) => nodoConTexto(nodos, 'Tengo: 30 · Leído: 0'),
+    'el resumen de los estados de la cuenta',
+    14,
+  );
+  check(Boolean(nodoConTexto(volcar(), 'Tengo: 30 · Leído: 0')),
+    'el resumen muestra los estados Tengo y Leído de la cuenta');
+  subirAlPrincipio();
+  const nodosInicio = volcar();
+  check(nodoConTexto(nodosInicio, 'Mi colección'), 'la portada se titula Mi colección');
+  check(nodoConTexto(nodosInicio, 'Buscar por EAN/ISBN'),
+    'la búsqueda por EAN/ISBN está visible de entrada');
+  check(Boolean(nodoConDesc(nodosInicio, 'Código EAN o ISBN')),
+    'el campo de código está disponible de entrada');
+  check(!nodoConTexto(volcar(), 'Nueva serie', false),
+    'la portada no ofrece alta libre de series');
+  const nodosConEscaner = await buscarDesplazando(
+    (nodos) => nodoConTexto(nodos, 'Escanear código'),
+    'el botón Escanear código',
+    5,
+  );
+  check(nodoConTexto(nodosConEscaner, 'Escanear código')?.enabled === true,
+    'el botón Escanear código está visible y habilitado');
+  subirAlPrincipio();
 
   // 3. Paginación de 24 en 24.
   const pie1 = await buscarDesplazando(
@@ -477,9 +533,13 @@ async function main() {
   check(anterior.enabled, 'en la página 2 Anterior está habilitado');
   check(!siguiente.enabled, 'en la última página Siguiente está deshabilitado');
   subirAlPrincipio();
-  const primeraPaginaDos = await esperarTextoQueContenga('Zeta E2E 25', 15000);
-  check(Boolean(primeraPaginaDos), 'la página 2 muestra las series restantes');
-  check(!nodoConTexto(volcar(), 'Zeta E2E 01'), 'la página 2 ya no muestra la primera serie');
+  const primeraPaginaDos = await buscarDesplazando(
+    (nodos) => nodoConTexto(nodos, 'Zeta E2E 25'),
+    'la primera obra de la página 2',
+    10,
+  );
+  check(Boolean(primeraPaginaDos), 'la página 2 muestra las obras restantes');
+  check(!nodoConTexto(volcar(), 'Zeta E2E 01'), 'la página 2 ya no muestra la primera obra');
   pulsar(await buscarDesplazando((nodos) => nodoConTexto(nodos, 'Anterior'), 'Anterior en la página 2'));
   await buscarDesplazando((nodos) => nodoConTexto(nodos, 'Página 1 de 2', false), 'el pie de la página 1');
   anterior = await esperarTexto('Anterior');
@@ -489,72 +549,205 @@ async function main() {
   subirAlPrincipio();
 
   // 4. Búsqueda y filtro por editorial.
-  await escribirEn('Buscar por serie o editorial', 'Zeta E2E 01');
+  await escribirEn('Buscar por título o editorial', 'Zeta E2E 01');
   await buscarDesplazando((nodos) => nodoConTexto(nodos, '1–1 de 1', false),
-    'el pie con un solo resultado', 6);
-  check(nodoConTexto(volcar(), 'Zeta E2E 01'), 'la búsqueda deja la serie buscada');
-  check(!nodoConTexto(volcar(), 'Zeta E2E 02'), 'la búsqueda retira las demás series');
-  limpiarCampo('Buscar por serie o editorial', 'Zeta E2E 01'.length);
+    'el pie con un solo resultado', 8);
+  subirAlPrincipio();
+  await buscarDesplazando((nodos) => nodoConTexto(nodos, 'Zeta E2E 01'),
+    'la obra buscada por título', 10);
+  check(Boolean(nodoConTexto(volcar(), 'Zeta E2E 01')), 'la búsqueda deja la obra buscada');
+  check(!nodoConTexto(volcar(), 'Zeta E2E 02'), 'la búsqueda retira las demás obras');
+  subirAlPrincipio();
+  limpiarCampo('Buscar por título o editorial', 'Zeta E2E 01'.length);
   await buscarDesplazando((nodos) => nodoConTexto(nodos, '1–24 de 30', false),
-    'el pie de la colección completa', 6);
+    'el pie de la colección completa', 10);
 
   subirAlPrincipio();
-  const selector = await esperarTexto('Todas las editoriales', 15000);
+  const selector = await buscarDesplazando(
+    (nodos) => nodoConTexto(nodos, 'Todas las editoriales'),
+    'el selector de editorial',
+    8,
+  );
   pulsar(selector);
   await esperarTexto('Editorial E2E Beta', 15000);
   pulsarTexto('Editorial E2E Beta');
   await buscarDesplazando((nodos) => nodoConTexto(nodos, '1–10 de 10', false),
-    'el pie filtrado por editorial', 8);
+    'el pie filtrado por editorial', 10);
   subirAlPrincipio();
-  check(nodoConTexto(volcar(), 'Zeta E2E 11'), 'el filtro por editorial muestra las series de esa editorial');
-  check(!nodoConTexto(volcar(), 'Zeta E2E 01'), 'el filtro por editorial retira las de otras editoriales');
-  pulsar(await esperarTexto('Editorial E2E Beta', 15000));
+  await buscarDesplazando((nodos) => nodoConTexto(nodos, 'Zeta E2E 11'),
+    'la primera obra de la editorial filtrada', 10);
+  check(Boolean(nodoConTexto(volcar(), 'Zeta E2E 11')),
+    'el filtro por editorial muestra las obras de esa editorial');
+  check(!nodoConTexto(volcar(), 'Zeta E2E 01'),
+    'el filtro por editorial retira las de otras editoriales');
+  subirAlPrincipio();
+  const selectorFiltrado = await buscarDesplazando(
+    (nodos) => nodoConTexto(nodos, 'Editorial E2E Beta'),
+    'el selector con la editorial filtrada',
+    8,
+  );
+  pulsar(selectorFiltrado);
   await esperarTexto('Todas las editoriales', 15000);
   pulsarTexto('Todas las editoriales');
   await buscarDesplazando((nodos) => nodoConTexto(nodos, '1–24 de 30', false),
-    'el pie de la colección completa tras quitar el filtro', 8);
+    'el pie de la colección completa tras quitar el filtro', 10);
 
-  // 5. Alta, detalle y baja de serie.
-  const titulo = `Serie E2E Android ${Date.now()}`;
-  const editorial = 'Editorial E2E Android';
+  // 5. Búsqueda por código y estados Tengo/Leído independientes.
+  const token = await obtenerToken();
+  let selloCodigo = Date.now() % 1e9;
+  let codigoFicha = calcularEan13(`977${String(selloCodigo).padStart(9, '0')}`);
+  if (codigoFicha === '9780306406157') {
+    selloCodigo = (selloCodigo + 1) % 1e9;
+    codigoFicha = calcularEan13(`977${String(selloCodigo).padStart(9, '0')}`);
+  }
+  const tituloCodigo = `Ficha Código Android ${Date.now()}`;
+  const coleccionCodigo = 'Colección Código Android';
+  const editorialCodigo = 'Editorial Código Android';
+  const fichaCodigo = await api(token, 'POST', '/api/biblioteca/fichas', {
+    coleccion: coleccionCodigo,
+    titulo: tituloCodigo,
+    editorial: editorialCodigo,
+    numero: 1,
+    edicion: 'Rústica',
+    codigoEan: codigoFicha,
+  });
+  check(Boolean(fichaCodigo.id), 'la API crea una ficha de catálogo con su código EAN');
+
+  const esperarEstadoFicha = (esperado, descripcion) => esperarApi(descripcion, async () => {
+    const pagina = await api(token, 'GET', `/api/mi-coleccion?texto=${encodeURIComponent(tituloCodigo)}`);
+    const grupo = pagina.grupos.find((elemento) => elemento.titulo === tituloCodigo);
+    if (esperado.total === 0) {
+      return pagina.total === 0 ? { total: 0 } : null;
+    }
+    return grupo && grupo.tengo === esperado.tengo && grupo.leido === esperado.leido ? grupo : null;
+  });
+
   subirAlPrincipio();
-  await escribirEn('Título de la serie', titulo);
-  await escribirEn('Editorial', editorial);
-  pulsarTexto('Añadir serie');
-  await esperarTexto('31 series · 30 tomos', 30000);
-  await escribirEn('Buscar por serie o editorial', titulo);
-  await esperarTexto(titulo, 30000);
+  await escribirEn('Código EAN o ISBN', codigoFicha);
+  pulsarTexto('Buscar');
+  await esperarTexto(tituloCodigo, 30000);
+  const nodosFicha = volcar();
+  check(nodoConTexto(nodosFicha, `EAN/ISBN: ${codigoFicha}`),
+    'la búsqueda por código muestra la ficha encontrada con su código');
+  check(nodosFicha.some((nodo) => nodo.text.includes(editorialCodigo)
+    && nodo.text.includes('Tomo 1 · Rústica')),
+  'la ficha encontrada muestra su editorial, número y edición');
+  check(nodoConTexto(nodosFicha, 'Abrir obra') !== undefined,
+    'la ficha encontrada se puede abrir en el detalle de la obra');
+
+  pulsar(esperarBotonHabilitado('Tengo'));
+  await esperarTexto('Estados guardados.', 30000);
+  const trasTengo = await esperarEstadoFicha({ tengo: 1, leido: 0 }, 'Tengo marcado sin Leído');
+  check(trasTengo.tengo === 1 && trasTengo.leido === 0,
+    'marcar Tengo guarda el estado sin marcar Leído');
+
+  pulsar(esperarBotonHabilitado('Leído'));
+  const trasLeido = await esperarEstadoFicha({ tengo: 1, leido: 1 }, 'Leído sobre la misma ficha');
+  check(trasLeido.tengo === 1 && trasLeido.leido === 1,
+    'marcar Leído conserva Tengo en la misma ficha');
+
+  pulsar(esperarBotonHabilitado('Tengo'));
+  const soloLeido = await esperarEstadoFicha({ tengo: 0, leido: 1 }, 'Leído sin Tengo');
+  check(soloLeido.tengo === 0 && soloLeido.leido === 1,
+    'quitar Tengo conserva Leído');
+
+  pulsar(esperarBotonHabilitado('Leído'));
+  await esperarEstadoFicha({ total: 0 }, 'quitar la asociación al vaciar los dos estados');
+  check(true, 'dejar Tengo y Leído vacíos retira la ficha de Mi colección');
+
+  await api(token, 'DELETE', `/api/biblioteca/fichas/${fichaCodigo.id}`);
+  check(true, 'la ficha de prueba se borra del catálogo sin quedar asociada');
+
+  // 6. Detalle de obra y estados desde la ficha del catálogo.
+  const coleccionDemo = await api(token, 'GET',
+    `/api/mi-coleccion?texto=${encodeURIComponent('Zeta E2E 01')}`);
+  const obraDemo = coleccionDemo.grupos.find((elemento) => elemento.titulo === 'Zeta E2E 01');
+  check(Boolean(obraDemo && obraDemo.editorial === 'Editorial E2E Alfa'),
+    'la API devuelve la obra de demostración con su editorial');
+
+  subirAlPrincipio();
+  await escribirEn('Buscar por título o editorial', 'Zeta E2E 01');
   await buscarDesplazando((nodos) => nodoConTexto(nodos, '1–1 de 1', false),
-    'el pie con la serie nueva', 6);
-  check(nodoConTexto(volcar(), editorial), 'la serie nueva aparece con su editorial');
-  pulsar(await esperarTexto(titulo));
-  await esperarTexto('Borrar serie', 30000);
-  check(nodoConTexto(volcar(), titulo), 'el detalle muestra el título de la serie');
-  check(nodoConTexto(volcar(), editorial), 'el detalle muestra la editorial de la serie');
-  check(nodoConTexto(volcar(), 'El alta de tomos se hará desde la Biblioteca.'),
-    'el detalle mantiene el aviso de Biblioteca sin alta libre');
-  check(nodoConTexto(volcar(), 'Todavía no hay tomos en esta serie.'),
-    'la serie nueva no tiene tomos');
-  check(!nodoConTexto(volcar(), 'Añadir tomo', false), 'el detalle no ofrece alta libre de tomos');
-
-  pulsarTexto('Borrar serie');
-  await esperarTexto('¿Borrar la serie y sus tomos?', 15000);
-  pulsarTexto('Cancelar');
-  await esperarTexto('Borrar serie', 15000);
-  check(nodoConTexto(volcar(), titulo), 'cancelar la confirmación conserva la serie');
-
-  pulsarTexto('Borrar serie');
-  await esperarTexto('¿Borrar la serie y sus tomos?', 15000);
-  pulsarTexto('Sí, borrar');
-  await esperarTextoQueContenga('Ninguna serie coincide con', 30000);
-  check(!nodoConTexto(volcar(), titulo), 'la serie borrada desaparece del listado filtrado');
-  limpiarCampo('Buscar por serie o editorial', titulo.length);
-  await buscarDesplazando((nodos) => nodoConTexto(nodos, '1–24 de 30', false),
-    'el pie de la colección completa tras borrar', 8);
-
-  // 6. Diagnóstico local.
+    'el pie con una sola obra', 14);
   subirAlPrincipio();
-  pulsarTexto('Diagnóstico');
+  const nodoObra = await buscarDesplazando((nodos) => nodoConTexto(nodos, 'Editorial E2E Alfa'),
+    'la obra Zeta E2E 01 en el listado', 12);
+  pulsar(nodoObra);
+  await esperarTexto('← Mi colección', 30000);
+  await esperarTexto('Zeta E2E 01', 30000);
+  const nodosObra = volcar();
+  check(nodoConTexto(nodosObra, 'Zeta E2E 01'), 'el detalle muestra el título de la obra');
+  check(nodoConTexto(nodosObra, 'Editorial E2E Alfa'), 'el detalle muestra la editorial de la obra');
+  check(nodoConTexto(nodosObra, 'Tomo 1 · Rústica'),
+    'el detalle etiqueta la ficha con su número y edición');
+  check(!nodoConTexto(volcar(), 'Nueva serie', false),
+    'el detalle no ofrece alta libre de series');
+  check(!nodoConTexto(volcar(), 'Añadir tomo', false),
+    'el detalle no ofrece alta libre de tomos');
+
+  const detalleEstado = async (esperaLeido) => esperarApi(
+    esperaLeido ? 'Leído guardado en el detalle de obra' : 'Leído retirado en el detalle de obra',
+    async () => {
+      const detalle = await api(token, 'GET',
+        `/api/mi-coleccion/${obraDemo.obraId}?editorial=${encodeURIComponent(obraDemo.editorial)}`);
+      const ficha = detalle.fichas.find((elemento) => elemento.numero === 1
+        && elemento.edicion === 'Rústica');
+      return ficha && ficha.tengo === true && ficha.leido === esperaLeido ? ficha : null;
+    },
+  );
+
+  pulsar(esperarBotonHabilitado('Leído'));
+  const fichaLeida = await detalleEstado(true);
+  check(fichaLeida.tengo === true && fichaLeida.leido === true,
+    'marcar Leído desde la obra conserva Tengo');
+
+  pulsar(esperarBotonHabilitado('Leído'));
+  const fichaRestaurada = await detalleEstado(false);
+  check(fichaRestaurada.tengo === true && fichaRestaurada.leido === false,
+    'quitar Leído desde la obra conserva Tengo');
+
+  pulsarTexto('← Mi colección');
+  await esperarSinTexto('← Mi colección', 30000);
+  await esperarTexto('Cerrar sesión', 30000);
+  subirAlPrincipio();
+  await buscarDesplazando(
+    (nodos) => nodoConTexto(nodos, 'Tengo: 30 · Leído: 0'),
+    'el resumen de Mi colección restaurado',
+    14,
+  );
+  check(true, 'el detalle de obra deja los estados de la cuenta como estaban');
+
+  // 7. Catálogo separado de los estados de cuenta.
+  subirAlPrincipio();
+  const nodoCatalogo = await buscarDesplazando(
+    (nodos) => nodoConTexto(nodos, 'Catálogo'),
+    'el botón Catálogo',
+    10,
+  );
+  pulsar(nodoCatalogo);
+  await esperarTextoQueContenga('separado de los estados de cada cuenta', 30000);
+  const nodosCatalogo = volcar();
+  check(nodoConTexto(nodosCatalogo, 'Catálogo'), 'el Catálogo se abre desde Mi colección');
+  await buscarDesplazando((nodos) => nodoConTexto(nodos, 'Nueva ficha'),
+    'el botón Nueva ficha del Catálogo', 6);
+  const nodosCatalogoAcciones = volcar();
+  check(nodoConTexto(nodosCatalogoAcciones, 'Nueva ficha') !== undefined
+    && nodoConTexto(nodosCatalogoAcciones, 'Importar CSV') !== undefined,
+  'el Catálogo mantiene el alta y la importación desde administración');
+  check(!nodoConTexto(nodosCatalogoAcciones, 'Lo tengo', false),
+    'el Catálogo no ofrece asociar fichas desde administración');
+  pulsarTexto('← Mi colección');
+  await esperarSinTexto('← Mi colección', 30000);
+  await esperarTexto('Cerrar sesión', 30000);
+
+  // 8. Diagnóstico local.
+  subirAlPrincipio();
+  const nodoDiagnostico = await buscarDesplazando(
+    (nodos) => nodoConTexto(nodos, 'Diagnóstico'),
+    'el botón Diagnóstico',
+    12,
+  );
+  pulsar(nodoDiagnostico);
   await esperarTexto('La API responde', 30000);
   const nodosDiagnostico = volcar();
   check(nodoConTexto(nodosDiagnostico, 'Diagnóstico'), 'el diagnóstico se abre desde el listado');
@@ -574,11 +767,19 @@ async function main() {
   await esperarTexto('La API responde', 30000);
   check(nodoConTexto(volcar(), 'Sana'), 'Comprobar ahora mantiene la API sana');
   pulsarTexto('← Volver');
-  await esperarTexto('Nueva serie', 30000);
+  await esperarSinTexto('← Volver', 30000);
+  await esperarTexto('Cerrar sesión', 30000);
+  subirAlPrincipio();
+  await esperarTexto('Buscar por EAN/ISBN', 30000);
+  check(true, 'el diagnóstico vuelve a Mi colección con la sesión abierta');
 
-  // 7. Cuarentena: se siembra una fila sin conciliar por la API.
-  const token = await obtenerToken();
-  const seriesAntes = await api(token, 'GET', '/api/series');
+  // 9. Cuarentena: se siembra una fila sin conciliar por la API.
+  const rutaRetirada = await peticionHttps({
+    url: `${API}/api/series`,
+    cabeceras: { authorization: `Bearer ${token}` },
+  });
+  check(rutaRetirada.estado === 404, 'la API retiró la lectura antigua de series');
+  const coleccionAntes = await api(token, 'GET', '/api/mi-coleccion');
   const bibliotecaAntes = await api(token, 'GET', '/api/biblioteca/fichas');
   const tituloCuarentena = `Serie Cuarentena Android ${Date.now()}`;
   const editorialCuarentena = 'Editorial Cuarentena Android';
@@ -596,43 +797,61 @@ async function main() {
     && filaApi.edicion === 'Integral'
     && filaApi.codigo === codigoCuarentena,
   'la API devuelve la fila de cuarentena con sus datos');
-  const seriesDespues = await api(token, 'GET', '/api/series');
+  const coleccionDespues = await api(token, 'GET', '/api/mi-coleccion');
   const bibliotecaDespues = await api(token, 'GET', '/api/biblioteca/fichas');
-  check(seriesDespues.total === seriesAntes.total, 'la cuarentena no altera el recuento de la colección');
+  check(coleccionDespues.total === coleccionAntes.total
+    && coleccionDespues.totalTengo === coleccionAntes.totalTengo
+    && coleccionDespues.totalLeido === coleccionAntes.totalLeido,
+  'la cuarentena no altera el recuento de Mi colección');
   check(bibliotecaDespues.total === bibliotecaAntes.total,
-    'la cuarentena no altera el recuento de la Biblioteca');
+    'la cuarentena no altera el recuento del Catálogo');
 
   const resumenCuarentena = filasApi.length === 1
     ? '1 fila sin conciliar'
     : `${filasApi.length} filas sin conciliar`;
 
   subirAlPrincipio();
-  pulsarTexto('Cuarentena');
+  const nodoCuarentena = await buscarDesplazando(
+    (nodos) => nodoConTexto(nodos, 'Cuarentena'),
+    'el botón Cuarentena',
+    12,
+  );
+  pulsar(nodoCuarentena);
   await esperarTexto(resumenCuarentena, 30000);
   const nodosCuarentena = volcar();
-  check(nodoConTexto(nodosCuarentena, 'Cuarentena'), 'la cuarentena se abre desde el listado');
+  check(nodoConTexto(nodosCuarentena, 'Cuarentena'), 'la cuarentena se abre desde Mi colección');
   check(nodoConTexto(nodosCuarentena, 'Filas sin conciliar, en solo lectura.'),
     'la cuarentena declara la solo lectura');
+  check(nodoConTexto(nodosCuarentena, 'separadas de la colección y del Catálogo', false),
+    'la cuarentena declara su separación de Mi colección y del Catálogo');
   check(nodoConTexto(nodosCuarentena, 'sin conciliar'), 'la fila se marca como sin conciliar');
   check(nodoConTexto(nodosCuarentena, tituloCuarentena), 'la fila de cuarentena muestra su serie');
   check(nodoConTexto(nodosCuarentena, `${editorialCuarentena} · N.º 7 · Integral`),
     'la fila de cuarentena muestra editorial, número y edición');
   check(nodoConTexto(nodosCuarentena, `Código: ${codigoCuarentena}`),
     'la fila de cuarentena muestra su código EAN/ISBN');
-  check(!nodosCuarentena.some((nodo) => ['Borrar', 'Borrar serie', 'Añadir serie', 'Editar', 'Enlazar']
-    .includes(nodo.text)), 'la cuarentena no ofrece acciones de escritura');
+  check(!nodosCuarentena.some((nodo) => ['Borrar', 'Nueva ficha', 'Editar', 'Enlazar',
+    'Lo tengo', 'Nueva serie', 'Añadir serie'].includes(nodo.text)),
+  'la cuarentena no ofrece acciones de escritura');
   pulsarTexto('← Colección');
-  await esperarTexto('Nueva serie', 30000);
-  await esperarTexto('30 series · 30 tomos', 30000);
+  await esperarSinTexto('← Colección', 30000);
+  await esperarTexto('Cerrar sesión', 30000);
+  subirAlPrincipio();
+  await buscarDesplazando(
+    (nodos) => nodoConTexto(nodos, 'Tengo: 30 · Leído: 0'),
+    'el resumen de Mi colección tras visitar la cuarentena',
+    14,
+  );
+  check(true, 'la cuarentena deja Mi colección como estaba');
 
-  // 8. Cierre de sesión.
+  // 10. Cierre de sesión.
   subirAlPrincipio();
   pulsarTexto('Cerrar sesión');
-  await esperarTexto('Inicia sesión para ver la colección.', 30000);
+  await esperarTexto('Inicia sesión para ver tu colección.', 30000);
   const nodosFinal = volcar();
   check(nodoConTexto(nodosFinal, 'Iniciar sesión'), 'el cierre de sesión vuelve al estado sin sesión');
   check(!nodoConTexto(nodosFinal, 'Cerrar sesión'), 'el cierre de sesión retira la cabecera con sesión');
-  check(!nodoConTexto(nodosFinal, '30 series · 30 tomos', false),
+  check(!nodoConTexto(nodosFinal, 'Tengo: 30 · Leído: 0', false),
     'el cierre de sesión deja de mostrar la colección');
   const actividad = adb('shell', 'dumpsys', 'activity', 'activities');
   check(/topResumedActivity=.*com\.lanuzalorenzo\.comicteca/.test(actividad),

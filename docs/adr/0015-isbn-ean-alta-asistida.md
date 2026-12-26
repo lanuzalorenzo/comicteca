@@ -3,6 +3,8 @@
 **Fecha:** 21 de diciembre de 2026
 **Estado:** Aceptada
 
+> **Actualización (26 de diciembre de 2026):** el [ADR 0020](0020-catalogo-canonico-y-estados-de-cuenta.md) mantiene la identificación por EAN/ISBN, la ficha de Biblioteca como fuente del código, la búsqueda local, la normalización, el lector y la prohibición de alta libre. Sustituye la colección de series y tomos por asociaciones de cuenta con `Tengo` y `Leído` independientes, llama **Catálogo** al plano de la Biblioteca y separa su administración del uso personal. Donde este ADR habla de «colección» o de «Lo tengo» como único estado, se lee con el ADR 0020.
+
 > Esta versión sustituye a la primera redacción del ADR, que admitía un alta manual cuando no había datos de catálogo. El [ADR 0018](0018-biblioteca-fuente-de-verdad.md) decide que la Biblioteca de cómics es la fuente de verdad y que no se crea un tomo que no exista en ella.
 
 ## De qué iba

@@ -9,7 +9,7 @@ public interface IInteraccion
 {
     Task<bool> ConfirmarAsync(string titulo, string mensaje, string aceptar, string cancelar);
 
-    Task AbrirSerieAsync(Guid id);
+    Task AbrirObraAsync(Guid obraId, string editorial);
 
     Task VolverAsync();
 

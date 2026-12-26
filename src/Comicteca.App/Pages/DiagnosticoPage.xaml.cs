@@ -39,7 +39,7 @@ public partial class DiagnosticoPage : ContentPage, IInteraccion
     Task<bool> IInteraccion.ConfirmarAsync(string titulo, string mensaje, string aceptar, string cancelar) =>
         Task.FromResult(false);
 
-    Task IInteraccion.AbrirSerieAsync(Guid id) => Task.CompletedTask;
+    Task IInteraccion.AbrirObraAsync(Guid obraId, string editorial) => Task.CompletedTask;
 
     Task IInteraccion.VolverAsync()
     {

@@ -9,8 +9,6 @@ public sealed class ClienteApiBibliotecaTests
     private static readonly Guid FichaId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid ObraId = Guid.Parse("22222222-2222-2222-2222-222222222222");
     private static readonly Guid ColeccionId = Guid.Parse("33333333-3333-3333-3333-333333333333");
-    private static readonly Guid SerieId = Guid.Parse("44444444-4444-4444-4444-444444444444");
-    private static readonly Guid TomoId = Guid.Parse("55555555-5555-5555-5555-555555555555");
 
     private static ClienteApi Api(ServidorFalso servidor) =>
         new(new HttpClient(servidor) { BaseAddress = new Uri("https://api.example.test/") });
@@ -214,44 +212,13 @@ public sealed class ClienteApiBibliotecaTests
     {
         var servidor = ServidorFalso.ConRespuesta(
             HttpStatusCode.Conflict,
-            """{ "mensaje": "La ficha está enlazada a un tomo de la colección." }""");
+            """{ "mensaje": "La ficha está vinculada a un tomo heredado y no se puede borrar." }""");
 
         var excepcion = await Assert.ThrowsAsync<ErrorApiException>(() =>
             Api(servidor).BorrarFichaBibliotecaAsync(FichaId));
 
         Assert.Equal(409, excepcion.Estado);
-        Assert.Equal("La ficha está enlazada a un tomo de la colección.", excepcion.Message);
-    }
-
-    [Fact]
-    public async Task Agrega_la_ficha_a_la_coleccion()
-    {
-        var servidor = ServidorFalso.ConRespuesta(
-            HttpStatusCode.Created,
-            $$"""{ "serieId": "{{SerieId}}", "tomoId": "{{TomoId}}" }""");
-
-        var alta = await Api(servidor).AgregarFichaAColeccionAsync(FichaId);
-
-        Assert.Equal(SerieId, alta.SerieId);
-        Assert.Equal(TomoId, alta.TomoId);
-        var peticion = Assert.Single(servidor.Peticiones);
-        Assert.Equal("POST", peticion.Metodo);
-        Assert.Equal($"/api/biblioteca/fichas/{FichaId}/coleccion", peticion.Ruta);
-        Assert.Null(peticion.Cuerpo);
-    }
-
-    [Fact]
-    public async Task Un_409_al_agregar_a_coleccion_expone_el_conflicto()
-    {
-        var servidor = ServidorFalso.ConRespuesta(
-            HttpStatusCode.Conflict,
-            """{ "mensaje": "La ficha ya está vinculada a otro tomo." }""");
-
-        var excepcion = await Assert.ThrowsAsync<ErrorApiException>(() =>
-            Api(servidor).AgregarFichaAColeccionAsync(FichaId));
-
-        Assert.Equal(409, excepcion.Estado);
-        Assert.Equal("La ficha ya está vinculada a otro tomo.", excepcion.Message);
+        Assert.Equal("La ficha está vinculada a un tomo heredado y no se puede borrar.", excepcion.Message);
     }
 
     [Fact]
@@ -350,51 +317,6 @@ public sealed class ClienteApiBibliotecaTests
             error => error.Fila == 3
                 && error.Campo == "CodigoEan"
                 && error.Motivo == "Dígito de control inválido.");
-    }
-
-    [Fact]
-    public async Task Busca_un_tomo_por_codigo()
-    {
-        var servidor = ServidorFalso.ConRespuesta(
-            HttpStatusCode.OK,
-            $$"""
-            {
-              "tomo": { "id": "{{TomoId}}", "numero": 1, "edicion": "Normal" },
-              "serie": { "id": "{{SerieId}}", "titulo": "Bleach", "editorial": "Glénat" }
-            }
-            """);
-
-        var encontrado = await Api(servidor).BuscarTomoPorCodigoAsync("9780306406157");
-
-        Assert.NotNull(encontrado);
-        Assert.Equal(TomoId, encontrado!.Tomo.Id);
-        Assert.Equal(SerieId, encontrado.Serie.Id);
-        var peticion = Assert.Single(servidor.Peticiones);
-        Assert.Equal("GET", peticion.Metodo);
-        Assert.Equal("/api/tomos/por-codigo/9780306406157", peticion.Ruta);
-    }
-
-    [Fact]
-    public async Task Un_404_por_codigo_devuelve_null()
-    {
-        var servidor = ServidorFalso.ConRespuesta(HttpStatusCode.NotFound, "{}");
-
-        var encontrado = await Api(servidor).BuscarTomoPorCodigoAsync("9780306406157");
-
-        Assert.Null(encontrado);
-    }
-
-    [Fact]
-    public async Task Un_400_por_codigo_se_propaga_como_error_de_api()
-    {
-        var servidor = ServidorFalso.ConRespuesta(
-            HttpStatusCode.BadRequest,
-            """{ "mensaje": "Código EAN inválido." }""");
-
-        var excepcion = await Assert.ThrowsAsync<ErrorApiException>(() =>
-            Api(servidor).BuscarTomoPorCodigoAsync("123"));
-
-        Assert.Equal(400, excepcion.Estado);
     }
 
     [Fact]

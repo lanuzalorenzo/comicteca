@@ -17,6 +17,36 @@ namespace Comicteca.Infrastructure.Migrations
 #pragma warning disable 612, 618
             modelBuilder.HasAnnotation("ProductVersion", "10.0.15");
 
+            modelBuilder.Entity("Comicteca.Domain.AsociacionCuenta", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("CuentaId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("TEXT");
+
+                    b.Property<Guid>("FichaBibliotecaId")
+                        .HasColumnType("TEXT");
+
+                    b.Property<bool>("Leido")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<bool>("Tengo")
+                        .HasColumnType("INTEGER");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FichaBibliotecaId");
+
+                    b.HasIndex("CuentaId", "FichaBibliotecaId")
+                        .IsUnique();
+
+                    b.ToTable("AsociacionesCuenta", (string)null);
+                });
+
             modelBuilder.Entity("Comicteca.Domain.Auditoria", b =>
                 {
                     b.Property<Guid>("Id")
@@ -246,6 +276,15 @@ namespace Comicteca.Infrastructure.Migrations
                     b.HasIndex("SerieId", "NumeroHeredado");
 
                     b.ToTable("Tomos", (string)null);
+                });
+
+            modelBuilder.Entity("Comicteca.Domain.AsociacionCuenta", b =>
+                {
+                    b.HasOne("Comicteca.Domain.FichaBiblioteca", null)
+                        .WithMany()
+                        .HasForeignKey("FichaBibliotecaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("Comicteca.Domain.FichaBiblioteca", b =>

@@ -10,7 +10,9 @@ namespace Comicteca.Infrastructure;
 /// editorial y número; una coincidencia ambigua no se confirma. Nunca crea ni modifica
 /// fichas de Biblioteca y mueve las filas no resueltas a la cuarentena sin duplicarlas.
 /// </summary>
-public sealed class EfConciliacionColeccion(ComictecaDbContext db) : IConciliacionColeccion
+public sealed class EfConciliacionColeccion(
+    ComictecaDbContext db,
+    IIdentidadDeLaEscritura? identidad = null) : IConciliacionColeccion
 {
     public async Task<ResultadoConciliacion> ConciliarAsync(
         IReadOnlyList<FilaConciliacion> filasCsv,
@@ -33,6 +35,41 @@ public sealed class EfConciliacionColeccion(ComictecaDbContext db) : IConciliaci
             var tomos = await db.Tomos.ToListAsync(cancellationToken);
             var cuarentena = await db.Cuarentena.ToListAsync(cancellationToken);
             var indice = await CargarIndiceAsync(cancellationToken);
+
+            var cuenta = string.IsNullOrWhiteSpace(identidad?.Cuenta) ? null : identidad!.Cuenta!.Trim();
+            var asociaciones = cuenta is null
+                ? []
+                : await db.AsociacionesCuenta
+                    .Where(asociacion => asociacion.CuentaId == cuenta)
+                    .ToListAsync(cancellationToken);
+            var asociacionesPorFicha = asociaciones.ToDictionary(asociacion => asociacion.FichaBibliotecaId);
+
+            void AsegurarAsociacion(Guid fichaId)
+            {
+                if (cuenta is null)
+                {
+                    return;
+                }
+
+                if (asociacionesPorFicha.TryGetValue(fichaId, out var existente))
+                {
+                    if (!existente.Tengo)
+                    {
+                        existente.Actualizar(true, existente.Leido);
+                    }
+
+                    return;
+                }
+
+                var nueva = new AsociacionCuenta(
+                    Guid.NewGuid(),
+                    cuenta,
+                    fichaId,
+                    tengo: true,
+                    leido: false);
+                db.AsociacionesCuenta.Add(nueva);
+                asociacionesPorFicha[fichaId] = nueva;
+            }
 
             var cuarentenaPorClave = new Dictionary<ClaveCuarentena, FilaEnCuarentena>();
             foreach (var fila in cuarentena)
@@ -171,6 +208,7 @@ public sealed class EfConciliacionColeccion(ComictecaDbContext db) : IConciliaci
                         codigosUsados.Add(ficha.CodigoEan.Valor);
                     }
 
+                    AsegurarAsociacion(ficha.Id);
                     confirmadas++;
                     enlazadas++;
                 }
@@ -202,6 +240,7 @@ public sealed class EfConciliacionColeccion(ComictecaDbContext db) : IConciliaci
                 if (fichasEnlazadas.Contains(ficha.Id))
                 {
                     RetirarDeCuarentena(fila.Serie, fila.Editorial, fila.Numero, fila.Edicion, fila.Codigo);
+                    AsegurarAsociacion(ficha.Id);
                     confirmadas++;
                     yaEnlazadas++;
                     continue;
@@ -233,6 +272,7 @@ public sealed class EfConciliacionColeccion(ComictecaDbContext db) : IConciliaci
                     codigosUsados.Add(ficha.CodigoEan.Valor);
                 }
 
+                AsegurarAsociacion(ficha.Id);
                 confirmadas++;
                 enlazadas++;
             }

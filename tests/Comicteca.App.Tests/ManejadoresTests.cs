@@ -35,7 +35,7 @@ public sealed class ManejadoresTests
         var manejador = new ManejadorDeAutorizacion(SesionCon("token-secreto")) { InnerHandler = servidor };
         using var http = new HttpClient(manejador) { BaseAddress = new Uri("https://api.example.test/") };
 
-        await http.GetAsync("api/series");
+        await http.GetAsync("api/mi-coleccion");
 
         Assert.Equal("token-secreto", Assert.Single(servidor.Peticiones).Token);
     }
@@ -47,7 +47,7 @@ public sealed class ManejadoresTests
         var manejador = new ManejadorDeAutorizacion(SesionCon(null)) { InnerHandler = servidor };
         using var http = new HttpClient(manejador) { BaseAddress = new Uri("https://api.example.test/") };
 
-        await Assert.ThrowsAsync<SesionCaducadaException>(() => http.GetAsync("api/series"));
+        await Assert.ThrowsAsync<SesionCaducadaException>(() => http.GetAsync("api/mi-coleccion"));
         Assert.Empty(servidor.Peticiones);
     }
 
@@ -61,7 +61,7 @@ public sealed class ManejadoresTests
         var manejador = new ManejadorDeRegistro(registro) { InnerHandler = servidor };
         using var http = new HttpClient(manejador) { BaseAddress = new Uri("https://api.example.test/") };
 
-        using var peticion = new HttpRequestMessage(HttpMethod.Post, "api/series")
+        using var peticion = new HttpRequestMessage(HttpMethod.Post, "api/mi-coleccion")
         {
             Content = new StringContent("""{ "titulo": "cuerpo-de-peticion-secreto" }"""),
         };
@@ -70,7 +70,7 @@ public sealed class ManejadoresTests
         await http.SendAsync(peticion);
 
         var mensaje = Assert.Single(registro.Mensajes);
-        Assert.Contains("/api/series", mensaje, StringComparison.Ordinal);
+        Assert.Contains("/api/mi-coleccion", mensaje, StringComparison.Ordinal);
         Assert.Contains("200", mensaje, StringComparison.Ordinal);
         Assert.DoesNotContain("token-super-secreto", mensaje, StringComparison.Ordinal);
         Assert.DoesNotContain("cuerpo-de-peticion-secreto", mensaje, StringComparison.Ordinal);
@@ -86,7 +86,7 @@ public sealed class ManejadoresTests
         var manejador = new ManejadorDeRegistro(registro) { InnerHandler = servidor };
         using var http = new HttpClient(manejador) { BaseAddress = new Uri("https://api.example.test/") };
 
-        await Assert.ThrowsAsync<HttpRequestException>(() => http.GetAsync("api/series"));
+        await Assert.ThrowsAsync<HttpRequestException>(() => http.GetAsync("api/mi-coleccion"));
 
         var mensaje = Assert.Single(registro.Mensajes);
         Assert.Contains("HttpRequestException", mensaje, StringComparison.Ordinal);
@@ -102,10 +102,10 @@ public sealed class ManejadoresTests
         var manejador = new ManejadorDeRegistro(registro) { InnerHandler = servidor };
         using var http = new HttpClient(manejador) { BaseAddress = new Uri("https://api.example.test/") };
 
-        await http.GetAsync($"api/series/{identificador}/tomos");
+        await http.GetAsync($"api/cuenta/fichas/{identificador}/estado");
 
         var mensaje = Assert.Single(registro.Mensajes);
-        Assert.Contains("/api/series/{id}/tomos", mensaje, StringComparison.Ordinal);
+        Assert.Contains("/api/cuenta/fichas/{id}/estado", mensaje, StringComparison.Ordinal);
         Assert.DoesNotContain(identificador.ToString(), mensaje, StringComparison.Ordinal);
     }
 }

@@ -62,7 +62,7 @@ public static class MauiProgram
         builder.Services.AddSingleton<IEscannerDeCodigo, EscanerDeCodigoAndroid>();
 
         builder.Services.AddTransient<InicioPage>();
-        builder.Services.AddTransient<SeriePage>();
+        builder.Services.AddTransient<ObraPage>();
         builder.Services.AddTransient<BibliotecaPage>();
         builder.Services.AddTransient<CuarentenaPage>();
         builder.Services.AddTransient<DiagnosticoPage>();

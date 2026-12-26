@@ -3,6 +3,8 @@
 **Fecha:** 25 de diciembre de 2026
 **Estado:** Aceptada
 
+> **Actualización (26 de diciembre de 2026):** el [ADR 0020](0020-catalogo-canonico-y-estados-de-cuenta.md) mantiene el mantenimiento e importación del Catálogo, la búsqueda por EAN/ISBN, el lector local y la separación entre catálogo y uso personal. Sustituye «Lo tengo» como único estado y `POST /api/biblioteca/fichas/{id}/coleccion` como alta que crea o reutiliza una serie: la asociación de cuenta a la ficha guarda `Tengo` y `Leído` independientes, la vista «Mi colección» se deriva del Catálogo y la administración del Catálogo queda separada de la navegación normal. Lo implementado en este ADR sigue siendo la base técnica; el modelo objetivo y la retirada de las rutas de series y tomos de colección son del ADR 0020.
+
 > Desarrolla las etapas 2 y 3 del [ADR 0015](0015-isbn-ean-alta-asistida.md) sobre el modelo y la fuente de verdad fijados en el [ADR 0018](0018-biblioteca-fuente-de-verdad.md). No cambia la decisión de fondo: la Biblioteca es la fuente de verdad y la colección solo enlaza fichas existentes.
 
 ## De qué iba

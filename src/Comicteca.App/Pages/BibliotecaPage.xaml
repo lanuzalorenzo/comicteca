@@ -6,7 +6,7 @@
              xmlns:views="clr-namespace:Comicteca.App.Views"
              x:Class="Comicteca.App.Pages.BibliotecaPage"
              x:DataType="vm:BibliotecaViewModel"
-             Title="Biblioteca"
+             Title="Catálogo"
              NavigationPage.HasNavigationBar="False">
 
     <Grid RowDefinitions="Auto,*,Auto">
@@ -260,10 +260,6 @@
                            IsVisible="{Binding HayErrorAccion}"
                            TextColor="{StaticResource Warning}" />
 
-                    <Button Text="{Binding TextoLoTengo}"
-                            Command="{Binding LoTengoCommand}"
-                            IsEnabled="{Binding PuedeOperar}" />
-
                     <HorizontalStackLayout Spacing="8">
                         <Button Text="{Binding TextoEditar}"
                                 Command="{Binding EditarFichaCommand}"
@@ -399,7 +395,7 @@
                     <Border Style="{StaticResource Caja}"
                             HeightRequest="160">
                         <Editor Placeholder="Coleccion,Titulo,Editorial,Numero,Edicion,CodigoEan"
-                                SemanticProperties.Description="CSV de fichas de Biblioteca"
+                                SemanticProperties.Description="CSV de fichas del catálogo"
                                 Text="{Binding CsvImportacion, Mode=TwoWay}"
                                 BackgroundColor="Transparent"
                                 TextColor="{StaticResource Ink}"

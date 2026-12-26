@@ -25,6 +25,8 @@ public sealed class ComictecaDbContext(DbContextOptions<ComictecaDbContext> opti
 
     public DbSet<FilaEnCuarentena> Cuarentena => Set<FilaEnCuarentena>();
 
+    public DbSet<AsociacionCuenta> AsociacionesCuenta => Set<AsociacionCuenta>();
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         NormalizarFichas();
@@ -133,6 +135,21 @@ public sealed class ComictecaDbContext(DbContextOptions<ComictecaDbContext> opti
             entidad.HasOne<ObraBiblioteca>()
                 .WithMany()
                 .HasForeignKey(ficha => ficha.ObraId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<AsociacionCuenta>(entidad =>
+        {
+            entidad.ToTable("AsociacionesCuenta");
+            entidad.HasKey(asociacion => asociacion.Id);
+            entidad.Property(asociacion => asociacion.CuentaId)
+                .IsRequired()
+                .HasMaxLength(AsociacionCuenta.CuentaMaxima);
+            entidad.HasIndex(asociacion => new { asociacion.CuentaId, asociacion.FichaBibliotecaId })
+                .IsUnique();
+            entidad.HasOne<FichaBiblioteca>()
+                .WithMany()
+                .HasForeignKey(asociacion => asociacion.FichaBibliotecaId)
                 .OnDelete(DeleteBehavior.Restrict);
         });
 

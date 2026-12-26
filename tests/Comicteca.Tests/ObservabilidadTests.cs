@@ -9,55 +9,39 @@ using Microsoft.Extensions.Logging;
 namespace Comicteca.Tests;
 
 /// <summary>
-/// La API registra las escrituras por el paquete compartido: el identificador
-/// va en la línea y en el alcance, la traza W3C entra en el alcance y la carga
-/// —título, editorial y edición— no aparece nunca. La fuente y el medidor llevan
-/// el nombre propio de la API, no el de la cola de eventos.
+/// La API registra las escrituras de estado por el paquete compartido: el
+/// identificador de la ficha va en la línea y en el alcance, la traza W3C entra
+/// en el alcance y la carga —título, editorial y edición— no aparece nunca. La
+/// fuente y el medidor llevan el nombre propio de la API, no el de la cola de eventos.
 /// </summary>
 public sealed class ObservabilidadTests
 {
     private const string Traza = "0af7651916cd43dd8448eb211c80319c";
-    private const string Titulo = "Serie confidencial 8f0c";
+    private const string Titulo = "Obra confidencial 8f0c";
     private const string Editorial = "Editorial confidencial 31a2";
     private const string Edicion = "Edición confidencial 5e9b";
 
     [Fact]
-    public async Task Las_cuatro_escrituras_registran_solo_el_id()
+    public async Task Las_escrituras_de_estado_registran_solo_el_id()
     {
         var capturador = new Capturador();
         using var factory = new ApiFactoryConRegistro(capturador);
+        var fichaId = await factory.CrearFichaBibliotecaAsync(1, Edicion, titulo: Titulo, editorial: Editorial);
+        var cliente = factory.Cliente();
 
-        var respuesta = await factory.Cliente()
-            .PostAsJsonAsync("/api/series", new { titulo = Titulo, editorial = Editorial });
+        var primera = await cliente.PutAsJsonAsync(
+            $"/api/cuenta/fichas/{fichaId}/estado",
+            new { tengo = true, leido = false });
+        Assert.Equal(HttpStatusCode.OK, primera.StatusCode);
 
-        Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
-        var serie = await respuesta.Content.ReadFromJsonAsync<RespuestaDePrueba>();
-        Assert.NotNull(serie);
-
-        var fichaId = await factory.CrearFichaBibliotecaAsync(1, Edicion);
-        var tomoRespuesta = await factory.Cliente()
-            .PostAsJsonAsync(
-                $"/api/series/{serie.Id}/tomos",
-                new { fichaBibliotecaId = fichaId });
-        Assert.Equal(HttpStatusCode.Created, tomoRespuesta.StatusCode);
-        var tomo = await tomoRespuesta.Content.ReadFromJsonAsync<RespuestaDePrueba>();
-        Assert.NotNull(tomo);
-
-        var bajaTomo = await factory.Cliente()
-            .DeleteAsync($"/api/series/{serie.Id}/tomos/{tomo.Id}");
-        Assert.Equal(HttpStatusCode.NoContent, bajaTomo.StatusCode);
-
-        var bajaSerie = await factory.Cliente().DeleteAsync($"/api/series/{serie.Id}");
-        Assert.Equal(HttpStatusCode.NoContent, bajaSerie.StatusCode);
+        var segunda = await cliente.PutAsJsonAsync(
+            $"/api/cuenta/fichas/{fichaId}/estado",
+            new { tengo = true, leido = true });
+        Assert.Equal(HttpStatusCode.OK, segunda.StatusCode);
 
         var registros = capturador.Registros.ToArray();
-        // Alta de serie, alta de tomo, baja de tomo y baja de serie.
-        Assert.Equal(
-            [120, 121, 122, 123],
-            registros.Select(registro => registro.Evento)
-                .Where(evento => evento is >= 120 and <= 123)
-                .Order()
-                .ToArray());
+        var escrituras = registros.Where(registro => registro.Evento == 124).ToArray();
+        Assert.Equal(2, escrituras.Length);
 
         var texto = string.Concat(registros.Select(registro => registro.Mensaje));
         var alcances = string.Concat(
@@ -68,22 +52,11 @@ public sealed class ObservabilidadTests
             Assert.DoesNotContain(carga, alcances);
         }
 
-        var creada = Uno(registros, 120);
-        Assert.Contains(serie.Id.ToString(), creada.Mensaje);
-        Assert.Contains(ParesDe(creada), par => par.Key == "serie.id" && Equals(par.Value, serie.Id));
-
-        var borrada = Uno(registros, 121);
-        Assert.Contains(serie.Id.ToString(), borrada.Mensaje);
-        Assert.Contains(ParesDe(borrada), par => par.Key == "serie.id" && Equals(par.Value, serie.Id));
-
-        foreach (var evento in new[] { 122, 123 })
+        Assert.All(escrituras, escritura =>
         {
-            var registro = Uno(registros, evento);
-            Assert.Contains(serie.Id.ToString(), registro.Mensaje);
-            Assert.Contains(tomo.Id.ToString(), registro.Mensaje);
-            Assert.Contains(ParesDe(registro), par => par.Key == "serie.id" && Equals(par.Value, serie.Id));
-            Assert.Contains(ParesDe(registro), par => par.Key == "tomo.id" && Equals(par.Value, tomo.Id));
-        }
+            Assert.Contains(fichaId.ToString(), escritura.Mensaje);
+            Assert.Contains(ParesDe(escritura), par => par.Key == "ficha.id" && Equals(par.Value, fichaId));
+        });
     }
 
     [Fact]
@@ -91,23 +64,19 @@ public sealed class ObservabilidadTests
     {
         var capturador = new Capturador();
         using var factory = new ApiFactoryConRegistro(capturador);
-        using var peticion = new HttpRequestMessage(HttpMethod.Post, "/api/series")
+        var fichaId = await factory.CrearFichaBibliotecaAsync(1, Edicion, titulo: Titulo, editorial: Editorial);
+        using var peticion = new HttpRequestMessage(HttpMethod.Put, $"/api/cuenta/fichas/{fichaId}/estado")
         {
-            Content = JsonContent.Create(new
-            {
-                titulo = "Serie con traza 7d1e",
-                editorial = "Editorial con traza 4c2a",
-            }),
+            Content = JsonContent.Create(new { tengo = false, leido = true }),
         };
         peticion.Headers.Add("traceparent", $"00-{Traza}-b7ad6b7169203331-01");
 
         var respuesta = await factory.Cliente().SendAsync(peticion);
 
-        Assert.Equal(HttpStatusCode.Created, respuesta.StatusCode);
+        Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
         var registros = capturador.Registros.ToArray();
-        // La línea de la escritura, la del registro propio, no una de EF.
-        var creada = Assert.Single(registros, registro => registro.Evento == 120);
-        Assert.Contains("creada", creada.Mensaje);
+        var creada = Assert.Single(registros, registro => registro.Evento == 124);
+        Assert.Contains("guardados", creada.Mensaje);
         Assert.Contains(
             creada.Alcances.SelectMany(Pares),
             par => par.Key == "TraceId" && Equals(par.Value, Traza));
@@ -136,16 +105,8 @@ public sealed class ObservabilidadTests
     private static string Valor(object? alcance) =>
         string.Join(" ", Pares(alcance).Select(par => $"{par.Key}={par.Value}"));
 
-    private static RegistroCapturado Uno(RegistroCapturado[] registros, int evento) =>
-        Assert.Single(registros, registro => registro.Evento == evento);
-
     private static IEnumerable<KeyValuePair<string, object?>> ParesDe(RegistroCapturado registro) =>
         registro.Alcances.SelectMany(Pares);
-
-    private sealed class RespuestaDePrueba
-    {
-        public Guid Id { get; set; }
-    }
 
     private sealed class ApiFactoryConRegistro(Capturador capturador) : ApiFactory
     {

@@ -212,59 +212,58 @@ como_migra() {
         -C -S localhost -U "$usuario_migra" -P "$clave_migra" -d "$base" "$@"
 }
 
-echo "== La API escribe con el usuario limitado: alta y baja"
-# Los tomos nuevos solo se vinculan a una ficha de Biblioteca existente. Se
-# libera una de las fichas sembradas borrando su tomo y se reutiliza en el alta.
-semilla="$(como_app -h -1 -W -s '|' -Q "SET NOCOUNT ON; SELECT TOP 1 CONVERT(varchar(36), SerieId), CONVERT(varchar(36), Id), CONVERT(varchar(36), FichaBibliotecaId) FROM dbo.Tomos WHERE FichaBibliotecaId IS NOT NULL ORDER BY Id" | tr -d '\r' | head -n 1)"
-serie_semilla="$(printf '%s' "$semilla" | cut -d'|' -f1 | tr -d '[:space:]')"
-tomo_semilla="$(printf '%s' "$semilla" | cut -d'|' -f2 | tr -d '[:space:]')"
-ficha_semilla="$(printf '%s' "$semilla" | cut -d'|' -f3 | tr -d '[:space:]')"
-[ -n "$serie_semilla" ] && [ -n "$tomo_semilla" ] && [ -n "$ficha_semilla" ] || {
-    echo "No hay ningún tomo sembrado con ficha para liberar" >&2
+echo "== La API escribe el estado de la cuenta con el usuario limitado: cambio, baja y alta"
+# Se parte de una ficha sembrada que ya tiene asociación con la cuenta del
+# emisor de prueba. La API debe cambiar su estado, borrar la asociación y
+# volver a crearla sin tocar el catálogo.
+semilla="$(como_app -h -1 -W -Q "SET NOCOUNT ON; SELECT TOP 1 CONVERT(varchar(36), f.Id) FROM dbo.FichasBiblioteca f INNER JOIN dbo.AsociacionesCuenta a ON a.FichaBibliotecaId = f.Id ORDER BY f.Id" | tr -d '\r' | head -n 1)"
+ficha_semilla="$(printf '%s' "$semilla" | tr -d '[:space:]' | tr 'A-Z' 'a-z')"
+[ -n "$ficha_semilla" ] || {
+    echo "No hay ninguna ficha sembrada con asociación para ensayar" >&2
     exit 1
 }
 
-liberar="$(curl -s -o /dev/null -w '%{http_code}' \
-    -X DELETE "http://localhost:$puerto_api/api/series/$serie_semilla/tomos/$tomo_semilla" \
-    -H "Authorization: Bearer $token")"
-[ "$liberar" = "204" ] || { echo "La baja del tomo sembrado devolvió $liberar" >&2; exit 1; }
+estado() {
+    curl -s -o /dev/null -w '%{http_code}' \
+        -X PUT "http://localhost:$puerto_api/api/cuenta/fichas/$ficha_semilla/estado" \
+        -H "Authorization: Bearer $token" \
+        -H "Content-Type: application/json" \
+        --data "$1"
+}
 
-alta="$(curl -s -o "$trabajo/alta.json" -w '%{http_code}' \
-    -X POST "http://localhost:$puerto_api/api/series" \
-    -H "Authorization: Bearer $token" \
-    -H "Content-Type: application/json" \
-    --data '{"titulo":"Ensayo de minimo privilegio","editorial":"Ensayo"}')"
-[ "$alta" = "201" ] || { echo "El alta devolvió $alta" >&2; exit 1; }
-id="$(node -p "require('$trabajo/alta.json').id")"
+cambio="$(estado '{"tengo":true,"leido":true}')"
+[ "$cambio" = "200" ] || { echo "El cambio de estado devolvió $cambio" >&2; exit 1; }
 
-tomo="$(curl -s -o /dev/null -w '%{http_code}' \
-    -X POST "http://localhost:$puerto_api/api/series/$id/tomos" \
-    -H "Authorization: Bearer $token" \
-    -H "Content-Type: application/json" \
-    --data "{\"fichaBibliotecaId\":\"$ficha_semilla\"}")"
-[ "$tomo" = "201" ] || { echo "El alta del tomo devolvió $tomo" >&2; exit 1; }
+baja="$(estado '{"tengo":false,"leido":false}')"
+[ "$baja" = "200" ] || { echo "La baja de la asociación devolvió $baja" >&2; exit 1; }
 
-baja="$(curl -s -o /dev/null -w '%{http_code}' \
-    -X DELETE "http://localhost:$puerto_api/api/series/$id" \
-    -H "Authorization: Bearer $token")"
-[ "$baja" = "204" ] || { echo "La baja devolvió $baja" >&2; exit 1; }
+alta="$(estado '{"tengo":true,"leido":false}')"
+[ "$alta" = "200" ] || { echo "El alta de la asociación devolvió $alta" >&2; exit 1; }
 
-filas="$(como_app -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.Series" | tr -d '[:space:]')"
-esperadas="$(awk -F, 'NR > 1 { print $1 "," $2 }' "$repo/data/coleccion.csv" | sort -u | wc -l)"
-[ "$filas" = "$esperadas" ] || {
-    echo "El sembrado dejó $filas series y el CSV tiene $esperadas" >&2
+fichas="$(como_app -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.FichasBiblioteca" | tr -d '[:space:]')"
+asociaciones="$(como_app -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.AsociacionesCuenta" | tr -d '[:space:]')"
+[ "$asociaciones" = "$fichas" ] || {
+    echo "Quedaron $asociaciones asociaciones para $fichas fichas" >&2
     exit 1
 }
-resto="$(como_app -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.Series WHERE Titulo = 'Ensayo de minimo privilegio'" | tr -d '[:space:]')"
-[ "$resto" = "0" ] || { echo "La baja no borró la serie" >&2; exit 1; }
 
-rastro="$(como_app -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.Auditoria WHERE EntidadId = '$id'" | tr -d '[:space:]')"
-[ "$rastro" = "2" ] || {
-    echo "La auditoría dejó $rastro filas para la serie de ensayo y esperaba dos (alta y baja)" >&2
+final="$(como_app -h -1 -W -Q "SET NOCOUNT ON; SELECT CONCAT(CONVERT(int, Tengo), ',', CONVERT(int, Leido)) FROM dbo.AsociacionesCuenta WHERE FichaBibliotecaId = '$ficha_semilla' AND CuentaId = '$cuenta'" | tr -d '[:space:]')"
+[ "$final" = "1,0" ] || {
+    echo "El estado final de la ficha fue '$final' y esperaba 1,0" >&2
     exit 1
 }
-tomos_rastro="$(como_app -h -1 -W -Q "SET NOCOUNT ON; SELECT TomosAfectados FROM dbo.Auditoria WHERE EntidadId = '$id' AND Operacion = 'baja-serie'" | tr -d '[:space:]')"
-[ "$tomos_rastro" = "1" ] || { echo "La baja anotó $tomos_rastro tomos y esperaba uno" >&2; exit 1; }
+
+marcador="$(como_app -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.AsociacionesCuenta WHERE CuentaId = 'cuenta-migrada'" | tr -d '[:space:]')"
+[ "$marcador" = "0" ] || {
+    echo "Quedaron $marcador asociaciones con cuenta-migrada" >&2
+    exit 1
+}
+
+rastro="$(como_app -h -1 -W -Q "SET NOCOUNT ON; SELECT STRING_AGG(Operacion, ',') WITHIN GROUP (ORDER BY Operacion) FROM dbo.Auditoria WHERE Entidad = 'AsociacionCuenta' AND Origen = 'usuario' AND Detalle LIKE '%ficha $ficha_semilla%'" | tr -d '[:space:]')"
+[ "$rastro" = "alta-asociacion,baja-asociacion,cambio-asociacion" ] || {
+    echo "La auditoría dejó '$rastro' para la ficha de ensayo y esperaba alta-asociacion,baja-asociacion,cambio-asociacion" >&2
+    exit 1
+}
 
 migraciones="$(como_migra -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.__EFMigrationsHistory" | tr -d '[:space:]')"
 [ "${migraciones:-0}" -ge 1 ] || { echo "El esquema no dejó historial de migraciones" >&2; exit 1; }
@@ -301,8 +300,8 @@ como_migra -b -Q "CREATE TABLE dbo.Prueba (id int); DROP TABLE dbo.Prueba" >/dev
 
 echo
 echo "Ensayo cerrado:"
-echo "  - la API arrancó y escribió con $usuario_app (alta 201, tomo 201, baja 204);"
+echo "  - la API arrancó y escribió con $usuario_app (cambio 200, baja 200, alta 200);"
 echo "  - el esquema lo aplicó $usuario_migra, con su propia cadena y su propio historial;"
 echo "  - sin 'ComictecaMigraciones' la API se niega a arrancar;"
 echo "  - CREATE TABLE e INSERT en el historial con $usuario_app fueron rechazados por permisos;"
-echo "  - el alta y la baja dejaron su rastro en la auditoría y $usuario_app no pudo borrarlo ni reescribirlo."
+echo "  - el cambio, la baja y el alta de la asociación dejaron su rastro en la auditoría y $usuario_app no pudo borrarlo ni reescribirlo."

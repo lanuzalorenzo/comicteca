@@ -387,6 +387,16 @@ public sealed class EfMantenimientoBiblioteca(ComictecaDbContext db) : IMantenim
             return EstadoBorradoFicha.EnUso;
         }
 
+        // Las asociaciones de cuenta son datos personales de la ficha; al borrar la
+        // ficha del catálogo se retiran para no impedir su mantenimiento.
+        var asociaciones = await db.AsociacionesCuenta
+            .Where(asociacion => asociacion.FichaBibliotecaId == id)
+            .ToListAsync(cancellationToken);
+        if (asociaciones.Count > 0)
+        {
+            db.AsociacionesCuenta.RemoveRange(asociaciones);
+        }
+
         var obra = await db.ObrasBiblioteca.SingleOrDefaultAsync(otra => otra.Id == ficha.ObraId, cancellationToken);
         db.FichasBiblioteca.Remove(ficha);
 

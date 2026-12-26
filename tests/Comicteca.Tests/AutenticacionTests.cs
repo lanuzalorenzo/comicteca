@@ -12,7 +12,7 @@ public sealed class AutenticacionTests(ApiFactory factory) : IClassFixture<ApiFa
     [Fact]
     public async Task Sin_token_la_lectura_devuelve_401()
     {
-        var respuesta = await factory.Anonimo().GetAsync("/api/series");
+        var respuesta = await factory.Anonimo().GetAsync("/api/mi-coleccion");
 
         Assert.Equal(HttpStatusCode.Unauthorized, respuesta.StatusCode);
     }
@@ -21,7 +21,7 @@ public sealed class AutenticacionTests(ApiFactory factory) : IClassFixture<ApiFa
     public async Task Sin_token_la_escritura_devuelve_401()
     {
         var respuesta = await factory.Anonimo()
-            .PostAsJsonAsync("/api/series", new { titulo = "Serie Nueva", editorial = "Editorial Z" });
+            .PutAsJsonAsync($"/api/cuenta/fichas/{Guid.NewGuid()}/estado", new { tengo = true, leido = false });
 
         Assert.Equal(HttpStatusCode.Unauthorized, respuesta.StatusCode);
     }
@@ -29,7 +29,7 @@ public sealed class AutenticacionTests(ApiFactory factory) : IClassFixture<ApiFa
     [Fact]
     public async Task La_cuenta_permitida_lee_la_coleccion()
     {
-        var respuesta = await factory.Cliente().GetAsync("/api/series");
+        var respuesta = await factory.Cliente().GetAsync("/api/mi-coleccion");
 
         Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
     }
@@ -39,7 +39,7 @@ public sealed class AutenticacionTests(ApiFactory factory) : IClassFixture<ApiFa
     {
         var token = factory.Token(ApiFactory.CuentaPermitida, cliente: ApiFactory.ClienteAndroid);
 
-        var respuesta = await factory.ConTokenPersonalizado(token).GetAsync("/api/series");
+        var respuesta = await factory.ConTokenPersonalizado(token).GetAsync("/api/mi-coleccion");
 
         Assert.Equal(HttpStatusCode.OK, respuesta.StatusCode);
     }
@@ -47,7 +47,7 @@ public sealed class AutenticacionTests(ApiFactory factory) : IClassFixture<ApiFa
     [Fact]
     public async Task Un_token_de_otra_cuenta_devuelve_403()
     {
-        var respuesta = await factory.ConToken(ApiFactory.OtraCuenta).GetAsync("/api/series");
+        var respuesta = await factory.ConToken(ApiFactory.OtraCuenta).GetAsync("/api/mi-coleccion");
 
         Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
     }
@@ -56,7 +56,7 @@ public sealed class AutenticacionTests(ApiFactory factory) : IClassFixture<ApiFa
     public async Task Un_token_de_otra_cuenta_no_puede_escribir()
     {
         var respuesta = await factory.ConToken(ApiFactory.OtraCuenta)
-            .PostAsJsonAsync("/api/series", new { titulo = "Serie Ajena", editorial = "Editorial Z" });
+            .PutAsJsonAsync($"/api/cuenta/fichas/{Guid.NewGuid()}/estado", new { tengo = true, leido = false });
 
         Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
     }
@@ -67,7 +67,7 @@ public sealed class AutenticacionTests(ApiFactory factory) : IClassFixture<ApiFa
         using var otraClave = RSA.Create(2048);
         var token = factory.Token(ApiFactory.CuentaPermitida, firmante: otraClave);
 
-        var respuesta = await factory.ConTokenPersonalizado(token).GetAsync("/api/series");
+        var respuesta = await factory.ConTokenPersonalizado(token).GetAsync("/api/mi-coleccion");
 
         Assert.Equal(HttpStatusCode.Unauthorized, respuesta.StatusCode);
     }
@@ -77,7 +77,7 @@ public sealed class AutenticacionTests(ApiFactory factory) : IClassFixture<ApiFa
     {
         var token = factory.Token(ApiFactory.CuentaPermitida, emisor: "https://otro.test/tenant/v2.0");
 
-        var respuesta = await factory.ConTokenPersonalizado(token).GetAsync("/api/series");
+        var respuesta = await factory.ConTokenPersonalizado(token).GetAsync("/api/mi-coleccion");
 
         Assert.Equal(HttpStatusCode.Unauthorized, respuesta.StatusCode);
     }
@@ -87,7 +87,7 @@ public sealed class AutenticacionTests(ApiFactory factory) : IClassFixture<ApiFa
     {
         var token = factory.Token(ApiFactory.CuentaPermitida, audiencia: "api://otra");
 
-        var respuesta = await factory.ConTokenPersonalizado(token).GetAsync("/api/series");
+        var respuesta = await factory.ConTokenPersonalizado(token).GetAsync("/api/mi-coleccion");
 
         Assert.Equal(HttpStatusCode.Unauthorized, respuesta.StatusCode);
     }
@@ -97,7 +97,7 @@ public sealed class AutenticacionTests(ApiFactory factory) : IClassFixture<ApiFa
     {
         var token = factory.Token(ApiFactory.CuentaPermitida, cliente: null);
 
-        var respuesta = await factory.ConTokenPersonalizado(token).GetAsync("/api/series");
+        var respuesta = await factory.ConTokenPersonalizado(token).GetAsync("/api/mi-coleccion");
 
         Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
     }
@@ -107,7 +107,7 @@ public sealed class AutenticacionTests(ApiFactory factory) : IClassFixture<ApiFa
     {
         var token = factory.Token(ApiFactory.CuentaPermitida, cliente: ApiFactory.OtroCliente);
 
-        var respuesta = await factory.ConTokenPersonalizado(token).GetAsync("/api/series");
+        var respuesta = await factory.ConTokenPersonalizado(token).GetAsync("/api/mi-coleccion");
 
         Assert.Equal(HttpStatusCode.Forbidden, respuesta.StatusCode);
     }
@@ -120,7 +120,7 @@ public sealed class AutenticacionTests(ApiFactory factory) : IClassFixture<ApiFa
             desde: DateTime.UtcNow.AddHours(-1),
             caduca: DateTime.UtcNow.AddMinutes(-10));
 
-        var respuesta = await factory.ConTokenPersonalizado(token).GetAsync("/api/series");
+        var respuesta = await factory.ConTokenPersonalizado(token).GetAsync("/api/mi-coleccion");
 
         Assert.Equal(HttpStatusCode.Unauthorized, respuesta.StatusCode);
     }

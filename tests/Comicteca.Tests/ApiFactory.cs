@@ -109,6 +109,83 @@ public class ApiFactory : WebApplicationFactory<Program>
         return ficha.Id;
     }
 
+    /// <summary>
+    /// Crea otra ficha de Biblioteca en la misma obra y editorial que una existente,
+    /// para probar el detalle de obra con varias fichas del catálogo.
+    /// </summary>
+    public async Task<Guid> CrearFichaEnObraAsync(
+        Guid fichaBaseId,
+        int? numero = null,
+        string? edicion = null,
+        string? codigoEan = null)
+    {
+        _ = Services;
+
+        var opciones = new DbContextOptionsBuilder<ComictecaDbContext>()
+            .UseSqlite($"Data Source={_baseDatos}")
+            .Options;
+        await using var db = new ComictecaDbContext(opciones);
+
+        var baseFicha = await db.FichasBiblioteca.AsNoTracking()
+            .SingleAsync(ficha => ficha.Id == fichaBaseId);
+        var ficha = new FichaBiblioteca(
+            Guid.NewGuid(),
+            baseFicha.ObraId,
+            baseFicha.Editorial,
+            numero,
+            edicion,
+            codigoEan is null ? null : new CodigoEan(codigoEan));
+        db.FichasBiblioteca.Add(ficha);
+        await db.SaveChangesAsync();
+        return ficha.Id;
+    }
+
+    /// <summary>
+    /// Inserta una asociación directamente en la base temporal, para probar
+    /// aislamiento entre cuentas sin pasar por la API de una sola cuenta.
+    /// </summary>
+    public async Task CrearAsociacionAsync(Guid fichaId, string cuenta, bool tengo, bool leido)
+    {
+        _ = Services;
+
+        var opciones = new DbContextOptionsBuilder<ComictecaDbContext>()
+            .UseSqlite($"Data Source={_baseDatos}")
+            .Options;
+        await using var db = new ComictecaDbContext(opciones);
+        db.AsociacionesCuenta.Add(
+            new AsociacionCuenta(Guid.NewGuid(), cuenta, fichaId, tengo, leido));
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>Lee la asociación de una cuenta y una ficha en la base temporal.</summary>
+    public async Task<AsociacionInstantanea?> LeerAsociacionAsync(Guid fichaId, string cuenta)
+    {
+        _ = Services;
+
+        var opciones = new DbContextOptionsBuilder<ComictecaDbContext>()
+            .UseSqlite($"Data Source={_baseDatos}")
+            .Options;
+        await using var db = new ComictecaDbContext(opciones);
+        var asociacion = await db.AsociacionesCuenta.AsNoTracking()
+            .SingleOrDefaultAsync(otra => otra.FichaBibliotecaId == fichaId && otra.CuentaId == cuenta);
+        return asociacion is null
+            ? null
+            : new AsociacionInstantanea(asociacion.CuentaId, asociacion.Tengo, asociacion.Leido);
+    }
+
+    /// <summary>Recuento de asociaciones de una ficha en todas las cuentas.</summary>
+    public async Task<int> ContarAsociacionesAsync(Guid fichaId)
+    {
+        _ = Services;
+
+        var opciones = new DbContextOptionsBuilder<ComictecaDbContext>()
+            .UseSqlite($"Data Source={_baseDatos}")
+            .Options;
+        await using var db = new ComictecaDbContext(opciones);
+        return await db.AsociacionesCuenta.AsNoTracking()
+            .CountAsync(asociacion => asociacion.FichaBibliotecaId == fichaId);
+    }
+
     /// <summary>Recuento de fichas de Biblioteca y valores actuales de una ficha en la base temporal.</summary>
     public async Task<FichaBibliotecaInstantanea> LeerFichaBibliotecaAsync(Guid fichaId)
     {
@@ -129,6 +206,56 @@ public class ApiFactory : WebApplicationFactory<Program>
             ficha.Numero,
             ficha.Edicion,
             ficha.CodigoEan?.Valor);
+    }
+
+    /// <summary>
+    /// Inserta una serie heredada y un tomo sin ficha con su número/edición
+    /// heredados o código, como los conservados por la migración.
+    /// </summary>
+    public async Task<(Guid SerieId, Guid TomoId)> CrearSerieHeredadaConTomoAsync(
+        string titulo,
+        string editorial,
+        string? codigoEan = null,
+        int? numeroHeredado = null,
+        string? edicionHeredada = null)
+    {
+        _ = Services;
+
+        var opciones = new DbContextOptionsBuilder<ComictecaDbContext>()
+            .UseSqlite($"Data Source={_baseDatos}")
+            .Options;
+        await using var db = new ComictecaDbContext(opciones);
+
+        var serieId = Guid.NewGuid();
+        var tomoId = Guid.NewGuid();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "Series" ("Id", "Titulo", "Editorial")
+            VALUES ({serieId}, {titulo}, {editorial});
+            """);
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "Tomos" ("Id", "SerieId", "FichaBibliotecaId", "NumeroHeredado", "EdicionHeredada", "Codigo")
+            VALUES ({tomoId}, {serieId}, NULL, {numeroHeredado}, {edicionHeredada}, {codigoEan});
+            """);
+        return (serieId, tomoId);
+    }
+
+    /// <summary>Lee el enlace y los campos heredados de un tomo de la base temporal.</summary>
+    public async Task<TomoInstantanea> LeerTomoAsync(Guid tomoId)
+    {
+        _ = Services;
+
+        var opciones = new DbContextOptionsBuilder<ComictecaDbContext>()
+            .UseSqlite($"Data Source={_baseDatos}")
+            .Options;
+        await using var db = new ComictecaDbContext(opciones);
+        var tomo = await db.Tomos.AsNoTracking().SingleAsync(otro => otro.Id == tomoId);
+        return new TomoInstantanea(
+            tomo.Id,
+            tomo.SerieId,
+            tomo.FichaBibliotecaId,
+            tomo.NumeroHeredado,
+            tomo.EdicionHeredada,
+            tomo.Codigo?.Valor);
     }
 
     /// <summary>Inserta una fila heredada de Tomo sin ficha, como las conservadas por la migración.</summary>
@@ -203,6 +330,18 @@ public class ApiFactory : WebApplicationFactory<Program>
         }
     }
 }
+
+/// <summary>Valores observados de un tomo heredado o enlazado.</summary>
+public sealed record TomoInstantanea(
+    Guid Id,
+    Guid SerieId,
+    Guid? FichaBibliotecaId,
+    int? NumeroHeredado,
+    string? EdicionHeredada,
+    string? Codigo);
+
+/// <summary>Valores observados de una asociación de cuenta.</summary>
+public sealed record AsociacionInstantanea(string CuentaId, bool Tengo, bool Leido);
 
 /// <summary>Valores observados de una ficha de Biblioteca y recuento total de fichas.</summary>
 public sealed record FichaBibliotecaInstantanea(

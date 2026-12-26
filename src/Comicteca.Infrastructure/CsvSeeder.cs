@@ -4,17 +4,27 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Comicteca.Infrastructure;
 
-/// <summary>Carga inicial de la colección desde el CSV exportado. Solo escribe si la base está vacía.</summary>
+/// <summary>
+/// Carga inicial del catálogo de demostración desde el CSV exportado. Solo escribe si
+/// no existe ninguna ficha de Biblioteca ni quedan series o tomos heredados y, cuando
+/// hay cuenta de demostración, deja sus asociaciones con «Tengo» marcado y «Leído» sin marcar.
+/// </summary>
 public static class CsvSeeder
 {
-    public static async Task SembrarAsync(ComictecaDbContext db, string ruta, CancellationToken cancellationToken = default)
+    public static async Task SembrarAsync(
+        ComictecaDbContext db,
+        string ruta,
+        string? cuentaDemo = null,
+        CancellationToken cancellationToken = default)
     {
         if (!File.Exists(ruta))
         {
             throw new FileNotFoundException("No se encontró el CSV de la colección.", ruta);
         }
 
-        if (await db.Series.AsNoTracking().AnyAsync(cancellationToken))
+        if (await db.FichasBiblioteca.AsNoTracking().AnyAsync(cancellationToken)
+            || await db.Series.AsNoTracking().AnyAsync(cancellationToken)
+            || await db.Tomos.AsNoTracking().AnyAsync(cancellationToken))
         {
             return;
         }
@@ -49,7 +59,6 @@ public static class CsvSeeder
         var biblioteca = new Biblioteca();
         var coleccion = biblioteca.AgregarColeccion(Guid.NewGuid(), "Colección de demostración");
         var obras = new Dictionary<string, ObraBiblioteca>(StringComparer.Ordinal);
-        var series = new List<Serie>();
 
         foreach (var ((titulo, editorial), tomos) in grupos)
         {
@@ -59,20 +68,21 @@ public static class CsvSeeder
                 obras[obra.Titulo] = obra;
             }
 
-            var serie = new Serie(Guid.NewGuid(), titulo, editorial);
             foreach (var (numero, edicion) in tomos)
             {
-                var ficha = biblioteca.AgregarFicha(Guid.NewGuid(), obra.Id, editorial, numero, edicion);
-                serie.AgregarTomo(ficha.Id, ficha.CodigoEan);
+                biblioteca.AgregarFicha(Guid.NewGuid(), obra.Id, editorial, numero, edicion);
             }
-
-            series.Add(serie);
         }
 
         db.ColeccionesBiblioteca.Add(coleccion);
         db.ObrasBiblioteca.AddRange(obras.Values);
         db.FichasBiblioteca.AddRange(biblioteca.Fichas);
-        db.Series.AddRange(series);
+
+        if (!string.IsNullOrWhiteSpace(cuentaDemo))
+        {
+            db.AsociacionesCuenta.AddRange(biblioteca.Fichas.Select(ficha =>
+                new AsociacionCuenta(Guid.NewGuid(), cuentaDemo, ficha.Id, tengo: true, leido: false)));
+        }
 
         await db.SaveChangesAsync(cancellationToken);
     }

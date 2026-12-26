@@ -4,18 +4,17 @@
 
 Comicteca es mi lista de cómics. Funciona como el índice de una biblioteca: no guarda los tebeos, dice cuáles tengo, de qué editorial y en qué número. La empecé porque seguía las novedades en una web de pago y solo necesitaba una cosa de ella: saber cuándo sale el siguiente tomo de las series que leo.
 
-> **Estado:** Parcial (2026-11-30). La carga y el listado funcionan en local con el conjunto de demostración (20 series y 65 filas) y en la dirección publicada con la colección real del propietario, cuyo recuento no se publica. La web está publicada en Static Web Apps y medida (19 comprobaciones); la API responde sana y la base está migrada, con la copia automática restaurada y comprobada el 29 de noviembre de 2026. La sesión con Entra ID quedó probada contra el tenant real el 29 de noviembre de 2026: alta de serie y de tomo con 201, bajas con 204 desde la web publicada y la auditoría deja la cuenta; el gasto medido del mes fue de 0 € de aplicación más 0,06 € puntuales atribuidos a la verificación de la copia. Los avisos de novedades, en diseño. El cliente Android está en **Parcial**: Core y tests pasan en Linux; el APK firmado se instaló y abrió en el emulador (Android 15) el 28 de noviembre de 2026, pero faltan el login con la cuenta real y la prueba en un móvil físico; el binario no se distribuye desde el repositorio.
+> **Estado:** Parcial (2026-12-26). La carga y el listado funcionan en local con el conjunto de demostración y en la dirección publicada con la colección real del propietario, cuyo recuento no se publica. El modelo vigente es catálogo canónico mantenido desde administración más asociaciones de cuenta con «Tengo» y «Leído» independientes ([ADR 0020](docs/adr/0020-catalogo-canonico-y-estados-de-cuenta.md)); el primer lote está probado en local (382 pruebas .NET, 214 del núcleo Android, 175 comprobaciones e2e web y 25 de privacidad) y queda pendiente aplicarlo en Azure SQL, conciliar la colección real y probar clientes y cámara reales. La web está publicada en Static Web Apps y medida (19 comprobaciones); la API responde sana y la base está migrada, con la copia automática restaurada y comprobada el 29 de noviembre de 2026. La sesión con Entra ID quedó probada contra el tenant real el 29 de noviembre de 2026 en el flujo anterior (alta de serie y de tomo con 201 y bajas con 204 desde la web publicada); el gasto medido del mes fue de 0 € de aplicación más 0,06 € puntuales atribuidos a la verificación de la copia. Los avisos de novedades, en diseño. El cliente Android está en **Parcial**: Core y tests pasan en Linux; el APK nuevo no se ha compilado en este entorno y el último APK firmado se instaló y abrió en el emulador (Android 15) el 28 de noviembre de 2026, pero faltan el login con la cuenta real y la prueba en un móvil físico; el binario no se distribuye desde el repositorio.
 
 Es la aplicación principal del portfolio público: los paquetes compartidos `LL.*` llegan aquí después de estar en verde en el banco de pruebas, [`lab-api-local-azure`](https://github.com/lanuzalorenzo/lab-api-local-azure). Los controles propios, como la CSP y el perfil HTTPS, nacen aquí y suben a la plataforma cuando se generalizan.
 
 ## Qué hace hoy
 
-- Carga mi colección desde un archivo CSV.
-- Agrupa por serie y editorial y resume cuántos tomos tengo y con qué números.
-- Busca por título o editorial.
-- Da de alta y de baja series y tomos desde la pantalla o por API.
+- Mantiene el catálogo canónico de colecciones, obras y fichas: carga inicial desde un CSV de demostración y administración por pantalla o API con alta, edición, baja e importación.
+- «Mi colección» se deriva del catálogo y de las asociaciones de la cuenta, agrupada por obra y editorial, con «Tengo» y «Leído» independientes por ficha; se permite «Leído» sin «Tengo» y vaciar las dos marcas retira la ficha de la colección.
+- Busca por título o editorial y por EAN/ISBN, con lector local de códigos por cámara.
 - Está pensada para el móvil y crece hasta tres columnas en escritorio, con tema oscuro; prueba automática a 375 px y medición en Chromium a 1440 px.
-- Cliente Android propio en .NET MAUI, en **Parcial**: sesión con Entra ID y SecureStorage, listado paginado y filtrado en el servidor por editorial y texto, detalle con tomos y altas y bajas, cabecera y pie de identidad, diagnóstico y telemetría. Comparte el contrato con la web en `Comicteca.Client`. Se prueba en Linux; falta el login con la cuenta real y el móvil físico.
+- Cliente Android propio en .NET MAUI, en **Parcial**: sesión con Entra ID y SecureStorage, «Mi colección» paginada y filtrada en el servidor, detalle de obra con estados, catálogo de administración, cuarentena, cabecera y pie de identidad, diagnóstico y telemetría. Comparte el contrato con la web en `Comicteca.Client`. Se prueba en Linux; faltan el login con la cuenta real, la compilación del APK nuevo y el móvil físico.
 - CORS, cabeceras de seguridad, límite por IP, ProblemDetails y salud vienen de los paquetes compartidos `LL.Security` y `LL.Hosting`.
 - La CSP y `Permissions-Policy` son propias: dependen de Blazor, de MSAL y del origen de la API. La de la API se compone con `LL.Security` 0.3.0 y las de la web viven en `docker/cabeceras.conf` (ensayo), `docker/cabeceras.prod.conf` (perfil HTTPS) y `src/Comicteca.Web/wwwroot/staticwebapp.config.json` (Static Web Apps).
 
@@ -47,13 +46,13 @@ La web queda en `http://localhost:5077` y la API en `http://localhost:5094`, con
 
 | Carpeta | Qué hay dentro |
 |---|---|
-| `src/Comicteca.Domain` | Las reglas: qué es una serie y qué es un tomo |
-| `src/Comicteca.Application` | Lo que la interfaz necesita saber de las series |
-| `src/Comicteca.Infrastructure` | La base de datos y la carga del CSV |
+| `src/Comicteca.Domain` | Las reglas: catálogo canónico, asociaciones de cuenta, estados y auditoría |
+| `src/Comicteca.Application` | DTOs y puertos del catálogo, «Mi colección», estados de cuenta, conciliación y cuarentena |
+| `src/Comicteca.Infrastructure` | La base de datos y la carga inicial del CSV de demostración |
 | `src/Comicteca.Infrastructure.SqlServer` | Las migraciones de Azure SQL |
 | `src/Comicteca.Api` | La puerta por la que pregunta la web |
-| `src/Comicteca.Web` | La pantalla que uso |
-| `src/Comicteca.Client` | DTOs, rutas, formato, validación y presentación del listado paginado compartidos por la web y el Android; el filtrado y el corte los hace la API |
+| `src/Comicteca.Web` | «Mi colección», detalle de obra, catálogo, cuarentena e inicio de sesión |
+| `src/Comicteca.Client` | DTOs, rutas, formato, validación y presentación del catálogo y de «Mi colección» compartidos por la web y el Android; el filtrado y el corte los hace la API |
 | `infra/` | La infraestructura de la fase 2 en Bicep, desplegada en `rg-comicteca-dev` el 2026-11-28 |
 | `tests/` | Las pruebas |
 
@@ -72,7 +71,7 @@ La web queda en `http://localhost:5077` y la API en `http://localhost:5094`, con
 
 ## Datos
 
-`data/coleccion.csv` es un conjunto inventado de veinte series, con la misma forma que la exportación de mi colección. Está ahí como conjunto de demostración; la colección real se carga con `Datos__RutaCsv` y, desde el 2026-11-28, está en la instancia de Azure. No está en la copia actual ni en el historial alcanzable, y su recuento no se publica.
+`data/coleccion.csv` es un conjunto inventado de fichas de demostración, con la misma forma que la exportación de mi colección. Está ahí como conjunto de demostración; la colección real se carga con `Datos__RutaCsv` y, desde el 2026-11-28, está en la instancia de Azure. No está en la copia actual ni en el historial alcanzable, y su recuento no se publica.
 
 ## Comprobación
 

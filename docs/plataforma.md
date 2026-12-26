@@ -26,6 +26,6 @@ Esta lista no es un catálogo de la plataforma. Recoge lo que se evaluó al escr
 
 ## Cuándo se revisa
 
-Cada fila se revisa cuando cambia su premisa: si el listado crece hasta que la consulta se note, si la web pasa a SSR, si la fase 3 añade un proceso por lotes, si aparece una fecha en el dominio o si un contrato necesita validación en el borde. La versión, en cambio, solo se mueve en la ventana que fija el ADR 0008.
+Cada fila se revisa cuando cambia su premisa: si el listado crece hasta que la consulta se note, si la web pasa a SSR, si la fase 4 añade un proceso por lotes, si aparece una fecha en el dominio o si un contrato necesita validación en el borde. La versión, en cambio, solo se mueve en la ventana que fija el ADR 0008.
 
 El trabajo de dependencias del CI informa de los paquetes desactualizados. Ese informe es el recordatorio; la puerta sigue siendo el ADR.

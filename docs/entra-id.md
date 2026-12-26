@@ -131,20 +131,16 @@ cómo—; no se pega en servicios de terceros.
    src/Comicteca.Web`, con los valores de la API en el entorno y los de la web en
    `appsettings.Development.json`. Sin ellos la API no arranca y la web muestra qué falta.
 2. Sin sesión, la lista no debe cargar: la API responde 401.
-3. **Iniciar sesión**, entrar con la cuenta permitida y verificar que la lista
-   carga y que se da de alta una serie.
+3. **Iniciar sesión**, entrar con la cuenta permitida y verificar que «Mi colección» carga y que se puede marcar y desmarcar «Tengo» y «Leído» sobre una ficha del Catálogo.
 4. Con otra cuenta: 403.
-5. `cd tests/e2e && bash start.sh` y `npm test`: la prueba levanta su propio
-   emisor OIDC, entra por él y da de alta y de baja serie y tomo con sesión a
-   375 px. El emisor de prueba no es Entra ID: prueba el mismo camino —MSAL,
-   token, JWKS y la cuenta permitida— sin depender del tenant.
+5. `cd tests/e2e && bash start.sh` y `npm test`: la prueba levanta su propio emisor OIDC, entra por él y recorre «Mi colección», el detalle de obra con estados «Tengo» y «Leído», la búsqueda por código y el Catálogo con sesión a 375 px. El emisor de prueba no es Entra ID: prueba el mismo camino —MSAL, token, JWKS y la cuenta permitida— sin depender del tenant.
 6. Preflight de CORS con la cabecera `Authorization`, que el navegador manda
    antes de la primera llamada autenticada:
 
    ```bash
-   curl -i -X OPTIONS http://localhost:5094/api/series \
+   curl -i -X OPTIONS http://localhost:5094/api/cuenta/fichas/00000000-0000-0000-0000-000000000000/estado \
      -H "Origin: http://localhost:5077" \
-     -H "Access-Control-Request-Method: POST" \
+     -H "Access-Control-Request-Method: PUT" \
      -H "Access-Control-Request-Headers: authorization,content-type"
    ```
 
@@ -153,8 +149,7 @@ cómo—; no se pega en servicios de terceros.
    `Authorization`. Sin esa cabecera el navegador bloquea la escritura aunque
    el token sea válido.
 
-El paso 3 quedó cubierto contra el tenant real el 29 de noviembre de 2026:
-alta y baja desde la web publicada con la cuenta permitida.
+El paso 3 quedó cubierto contra el tenant real el 29 de noviembre de 2026 con el modelo anterior de series y tomos: alta y baja desde la web publicada con la cuenta permitida. El modelo de Catálogo y estados de cuenta del 26 de diciembre de 2026 está probado en local con SQLite y el emisor de prueba; falta repetir la prueba con la cuenta real y el despliegue nuevo.
 
 ## 6. Errores típicos
 
@@ -198,8 +193,8 @@ locales del propietario.
 | 3. Web registrada | Captura de *Authentication* con las dos URI de redirección y la plataforma *Single-page application* | MSAL puede volver del inicio de sesión |
 | 3. Permiso concedido | Captura de *API permissions* con el consentimiento de administrador en verde | El cliente puede pedir el scope |
 | 4. Valores locales | Salida de `env` filtrada por `Autenticacion__` (los valores, no el token) y el `appsettings.Development.json` de la web | La configuración está fuera del repositorio |
-| 5. Sin sesión | `curl -i http://localhost:5094/api/series` → 401 | La API exige token |
-| 5. Con la cuenta permitida | Captura de la lista cargada y del alta de una serie desde la interfaz | La sesión sirve para leer y escribir |
+| 5. Sin sesión | `curl -i http://localhost:5094/api/mi-coleccion` → 401 | La API exige token |
+| 5. Con la cuenta permitida | Captura de «Mi colección» cargada y del cambio de estado de una ficha | La sesión sirve para leer y escribir |
 | 5. Con otra cuenta | Captura del 403 | La lista de uno se aplica |
 | 5. Interfaz | e2e a 375 px en verde con el emisor de prueba y sesión; se toma la del CI (run 46196344191), porque en local falla el emisor de prueba | La interfaz sin token falla: la API devuelve 401 |
 | 5. Preflight | Salida del `curl -i -X OPTIONS` del apartado 5 | El navegador puede mandar `Authorization` |
@@ -210,7 +205,7 @@ verde el 401 sin token, el 403 con una cuenta no permitida, el preflight de CORS
 `Authorization` y la lista con sesión. El alta y la baja desde el botón y el cierre de
 sesión que vuelve al inicio se validaron con el emisor de prueba el 14 y el 22 de
 noviembre de 2026. El 29 de noviembre de 2026 se repitió contra el tenant real desde la
-web publicada: alta de serie y de tomo con **201**, las dos bajas con **204** y la
+web publicada con el modelo anterior: alta de serie y de tomo con **201**, las dos bajas con **204** y la
 auditoría con la cuenta, comprobada a mano. Las capturas de la lista, el alta y la red se
 conservan fuera del repositorio porque llevan la cuenta y el recuento de la colección.
 
@@ -257,7 +252,7 @@ cuenta. Si `ver` no es `2` o `scopes` está vacío, el inicio de sesión falla a
 portal parezca correcto.
 
 Comprobar el `aud`, que es la causa más común del 401: con la web abierta y la sesión
-iniciada, F12 → Network → la petición a `series` → *Request Headers* →
+iniciada, F12 → Network → la petición a `/api/mi-coleccion` → *Request Headers* →
 `authorization`. El valor, sin la palabra `Bearer`, es un JWT de tres segmentos; el
 segundo es el contenido y se decodifica en local, sin enviarlo a ningún servicio:
 

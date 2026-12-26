@@ -3,6 +3,8 @@
 **Fecha:** 21 de diciembre de 2026
 **Estado:** Aceptada
 
+> **Actualización (26 de diciembre de 2026):** el [ADR 0020](0020-catalogo-canonico-y-estados-de-cuenta.md) mantiene el catálogo como fuente de verdad, la ficha como edición canónica, el EAN-13 como clave de búsqueda y la prohibición de crear fichas desde la cuenta. Cambia el nombre de producto del plano canónico a **Catálogo** y sustituye el `Tomo` como posesión por una asociación de cuenta a la ficha con `Tengo` y `Leído` independientes. La sección de mantenimiento sigue siendo el procedimiento aparte para administrar el Catálogo, y el alta desde ficha deja de crear series o tomos de colección: solo asocia la ficha a la cuenta. Donde este ADR habla de «colección» como posesión única, se lee con el ADR 0020.
+
 ## De qué iba
 
 Hasta ahora Comicteca guarda a la vez dos cosas que no son lo mismo: lo que existe como publicación y lo que tengo en la estantería. Al dar de alta una serie o un tomo escribo título, editorial, número y edición, y esos datos pasan a ser la única verdad de la aplicación. Eso permite crear un tomo que no existe, repetir una serie con otro nombre, saltarse un número o inventar una edición; cuando lleguen los huecos y las novedades, se calcularán contra mis errores de tecleo y no contra lo publicado.

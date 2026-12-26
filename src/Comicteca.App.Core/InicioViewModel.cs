@@ -1,23 +1,26 @@
 using System.ComponentModel;
+using System.Net;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Microsoft.Extensions.Logging;
 
 namespace Comicteca.App.Core;
 
-/// <summary>Una serie preparada para una pantalla, con sus tomos y comandos.</summary>
-public sealed class SerieVista
+/// <summary>Una obra y editorial preparadas para el listado de «Mi colección».</summary>
+public sealed class GrupoMiColeccionVista
 {
-    public SerieVista(SerieDto serie, IReadOnlyList<TomoVista>? tomos = null)
+    public GrupoMiColeccionVista(GrupoMiColeccionDto grupo)
     {
-        Id = serie.Id;
-        Titulo = serie.Titulo;
-        Editorial = serie.Editorial;
-        Resumen = Formato.Texto(serie);
-        Tomos = tomos ?? [];
+        Dto = grupo;
+        ObraId = grupo.ObraId;
+        Titulo = grupo.Titulo;
+        Editorial = grupo.Editorial;
+        Resumen = MiColeccion.ResumenGrupo(grupo);
     }
 
-    public Guid Id { get; }
+    public GrupoMiColeccionDto Dto { get; }
+
+    public Guid ObraId { get; }
 
     public string Titulo { get; }
 
@@ -25,36 +28,15 @@ public sealed class SerieVista
 
     public string Resumen { get; }
 
-    public IReadOnlyList<TomoVista> Tomos { get; }
-
     public string Descripcion => $"{Titulo}, {Editorial}, {Resumen}";
 
-    public ICommand AbrirDetalleCommand { get; internal set; } = null!;
-
-    public ICommand BorrarCommand { get; internal set; } = null!;
-}
-
-/// <summary>Un tomo con la etiqueta y el comando de baja del detalle.</summary>
-public sealed class TomoVista(TomoDto tomo, string serieTitulo)
-{
-    public Guid Id { get; } = tomo.Id;
-
-    public int? Numero { get; } = tomo.Numero;
-
-    public string? Edicion { get; } = tomo.Edicion;
-
-    public string Etiqueta { get; } = Formato.EtiquetaTomo(tomo);
-
-    public string SerieTitulo { get; } = serieTitulo;
-
-    public string DescripcionBorrado => $"Borrar {Etiqueta} de {SerieTitulo}";
-
-    public ICommand BorrarCommand { get; internal set; } = null!;
+    public ICommand AbrirObraCommand { get; internal set; } = null!;
 }
 
 /// <summary>
-/// Listado general: solo series, con búsqueda por texto, filtro por editorial
-/// y páginas de 24. El detalle y las acciones viven en su propia pantalla.
+/// «Mi colección»: obras derivadas de las asociaciones de la cuenta, con
+/// búsqueda por EAN/ISBN y estados «Tengo» y «Leído» independientes por ficha.
+/// El catálogo se mantiene aparte y no hay alta libre de series ni tomos.
 /// </summary>
 [System.Diagnostics.CodeAnalysis.SuppressMessage(
     "Performance",
@@ -69,32 +51,30 @@ public sealed class InicioViewModel : INotifyPropertyChanged
     private readonly PropertyChangedEventHandler _alCambiarPropiedadSesion;
     private bool _suscritoASesion;
 
-    private PaginaDeSeriesDto _coleccion = PaginaDeSeriesDto.Vacia;
+    private PaginaDeMiColeccionDto _coleccion = PaginaDeMiColeccionDto.Vacia;
     private CancellationTokenSource? _cargaActual;
     private Task _ultimaCarga = Task.CompletedTask;
     private int _versionCarga;
     private bool _iniciado;
     private bool _cargando = true;
     private bool _actualizando;
-    private bool _operando;
-    private bool _guardandoSerie;
+    private bool _guardandoEstado;
     private string? _error;
-    private string? _errorAccion;
-    private string? _errorSerie;
-    private string? _aviso;
+    private string? _mensajeEstado;
+    private string? _errorEstado;
     private string? _avisoConexion;
     private string _filtro = string.Empty;
     private string _editorialFiltro = Listado.TodasLasEditoriales;
-    private string _tituloSerie = string.Empty;
-    private string _editorialSerie = string.Empty;
-    private string _textoVacio = "No hay series todavía.";
-    private string _resumen = "0 series · 0 tomos";
+    private string _textoVacio = MiColeccion.Vacio;
+    private string _resumen = $"{MiColeccion.Tengo}: 0 · {MiColeccion.Leido}: 0";
     private int _pagina = 1;
     private EstadoSalud? _estadoApi;
     private string _codigoBusqueda = string.Empty;
     private bool _buscandoCodigo;
     private string? _errorCodigo;
     private string? _codigoFaltante;
+    private FichaConEstadoDto? _fichaEncontrada;
+    private bool _operando;
 
     public InicioViewModel(
         ClienteApi api,
@@ -117,13 +97,19 @@ public sealed class InicioViewModel : INotifyPropertyChanged
             }
         };
 
-        CrearSerieCommand = new ComandoAsync(CrearSerieAsync, () => PuedeGuardarSerie);
         ReintentarCommand = new ComandoAsync(CargarAsync);
         PaginaAnteriorCommand = new ComandoAsync(() => CambiarPaginaAsync(-1), () => PuedeIrAnterior);
         PaginaSiguienteCommand = new ComandoAsync(() => CambiarPaginaAsync(1), () => PuedeIrSiguiente);
         BuscarCodigoCommand = new ComandoAsync(BuscarPorCodigoAsync, () => PuedeBuscarCodigo);
         EscanearCodigoCommand = new ComandoAsync(EscanearCodigoAsync, () => PuedeBuscarCodigo);
-        CrearFichaBibliotecaCommand = new ComandoAsync(AbrirBibliotecaNuevaAsync, () => HayFaltaEnBiblioteca);
+        CambiarTengoEncontradaCommand = new ComandoAsync(
+            () => CambiarEstadoEncontradaAsync(!TengoEncontrada, LeidoEncontrada),
+            () => PuedeCambiarEstado);
+        CambiarLeidoEncontradaCommand = new ComandoAsync(
+            () => CambiarEstadoEncontradaAsync(TengoEncontrada, !LeidoEncontrada),
+            () => PuedeCambiarEstado);
+        AbrirObraEncontradaCommand = new ComandoAsync(AbrirObraEncontradaAsync, () => HayFichaEncontrada);
+        AbrirCatalogoCodigoCommand = new ComandoAsync(AbrirCatalogoCodigoAsync, () => HayFaltaEnCatalogo);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -131,8 +117,6 @@ public sealed class InicioViewModel : INotifyPropertyChanged
     public IInteraccion? Interaccion { get; set; }
 
     public SesionPagina Sesion { get; }
-
-    public ICommand CrearSerieCommand { get; }
 
     public ICommand ReintentarCommand { get; }
 
@@ -144,9 +128,15 @@ public sealed class InicioViewModel : INotifyPropertyChanged
 
     public ICommand EscanearCodigoCommand { get; }
 
-    public ICommand CrearFichaBibliotecaCommand { get; }
+    public ICommand CambiarTengoEncontradaCommand { get; }
 
-    public System.Collections.ObjectModel.ObservableCollection<SerieVista> SeriesVisibles { get; } = [];
+    public ICommand CambiarLeidoEncontradaCommand { get; }
+
+    public ICommand AbrirObraEncontradaCommand { get; }
+
+    public ICommand AbrirCatalogoCodigoCommand { get; }
+
+    public System.Collections.ObjectModel.ObservableCollection<GrupoMiColeccionVista> GruposVisibles { get; } = [];
 
     public List<string> Editoriales { get; private set; } = [Listado.TodasLasEditoriales];
 
@@ -156,6 +146,8 @@ public sealed class InicioViewModel : INotifyPropertyChanged
 
     public string? NombreCuenta => Sesion.NombreCuenta;
 
+    public string Titulo => MiColeccion.Titulo;
+
     public bool Cargando
     {
         get => _cargando;
@@ -164,6 +156,7 @@ public sealed class InicioViewModel : INotifyPropertyChanged
             if (Set(ref _cargando, value))
             {
                 OnPropertyChanged(nameof(MostrarLista));
+                NotificarPermisosCodigo();
             }
         }
     }
@@ -188,21 +181,20 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         {
             if (Set(ref _operando, value))
             {
-                OnPropertyChanged(nameof(PuedeGuardarSerie));
                 OnPropertyChanged(nameof(PuedeIrAnterior));
                 OnPropertyChanged(nameof(PuedeIrSiguiente));
             }
         }
     }
 
-    public bool GuardandoSerie
+    public bool GuardandoEstado
     {
-        get => _guardandoSerie;
+        get => _guardandoEstado;
         private set
         {
-            if (Set(ref _guardandoSerie, value))
+            if (Set(ref _guardandoEstado, value))
             {
-                OnPropertyChanged(nameof(PuedeGuardarSerie));
+                NotificarPermisosEstado();
             }
         }
     }
@@ -220,38 +212,26 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         }
     }
 
-    public string? ErrorAccion
+    public string? MensajeEstado
     {
-        get => _errorAccion;
+        get => _mensajeEstado;
         private set
         {
-            if (Set(ref _errorAccion, value))
+            if (Set(ref _mensajeEstado, value))
             {
-                OnPropertyChanged(nameof(HayErrorAccion));
+                OnPropertyChanged(nameof(HayMensajeEstado));
             }
         }
     }
 
-    public string? ErrorSerie
+    public string? ErrorEstado
     {
-        get => _errorSerie;
+        get => _errorEstado;
         private set
         {
-            if (Set(ref _errorSerie, value))
+            if (Set(ref _errorEstado, value))
             {
-                OnPropertyChanged(nameof(HayErrorSerie));
-            }
-        }
-    }
-
-    public string? Aviso
-    {
-        get => _aviso;
-        private set
-        {
-            if (Set(ref _aviso, value))
-            {
-                OnPropertyChanged(nameof(HayAviso));
+                OnPropertyChanged(nameof(HayErrorEstado));
             }
         }
     }
@@ -292,18 +272,6 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         }
     }
 
-    public string TituloSerie
-    {
-        get => _tituloSerie;
-        set => Set(ref _tituloSerie, value);
-    }
-
-    public string EditorialSerie
-    {
-        get => _editorialSerie;
-        set => Set(ref _editorialSerie, value);
-    }
-
     public string CodigoBusqueda
     {
         get => _codigoBusqueda;
@@ -312,7 +280,7 @@ public sealed class InicioViewModel : INotifyPropertyChanged
             if (Set(ref _codigoBusqueda, value ?? string.Empty))
             {
                 ErrorCodigo = null;
-                EstablecerCodigoFaltante(null);
+                CodigoFaltante = null;
             }
         }
     }
@@ -324,7 +292,7 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         {
             if (Set(ref _buscandoCodigo, value))
             {
-                OnPropertyChanged(nameof(PuedeBuscarCodigo));
+                NotificarPermisosCodigo();
             }
         }
     }
@@ -348,24 +316,57 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         {
             if (Set(ref _codigoFaltante, value))
             {
-                OnPropertyChanged(nameof(HayFaltaEnBiblioteca));
-                OnPropertyChanged(nameof(MensajeFaltaBiblioteca));
+                OnPropertyChanged(nameof(HayFaltaEnCatalogo));
+            }
+        }
+    }
+
+    public FichaConEstadoDto? FichaEncontrada
+    {
+        get => _fichaEncontrada;
+        private set
+        {
+            if (!Equals(_fichaEncontrada, value))
+            {
+                _fichaEncontrada = value;
+                NotificarFichaEncontrada();
             }
         }
     }
 
     public bool HayErrorCodigo => !string.IsNullOrWhiteSpace(ErrorCodigo);
 
-    public bool HayFaltaEnBiblioteca => !string.IsNullOrWhiteSpace(CodigoFaltante);
+    public bool HayFaltaEnCatalogo => !string.IsNullOrWhiteSpace(CodigoFaltante);
 
-    public string MensajeFaltaBiblioteca =>
-        string.IsNullOrWhiteSpace(CodigoFaltante) ? string.Empty : Biblioteca.FaltaEnBiblioteca(CodigoFaltante);
+    public bool HayFichaEncontrada => FichaEncontrada is not null;
 
-    public bool PuedeBuscarCodigo => HaySesion && !BuscandoCodigo;
+    public string TituloEncontrada => FichaEncontrada?.Titulo ?? string.Empty;
 
-    public string TextoEscanear => Biblioteca.Escanear;
+    public string DetalleEncontrada => FichaEncontrada is null ? string.Empty : MiColeccion.Detalle(FichaEncontrada);
 
-    public string TextoCrearFicha => "Crear ficha en Biblioteca";
+    public string CodigoEncontrada => FichaEncontrada is null ? string.Empty : MiColeccion.Codigo(FichaEncontrada);
+
+    public bool TengoEncontrada => FichaEncontrada?.Tengo == true;
+
+    public bool LeidoEncontrada => FichaEncontrada?.Leido == true;
+
+    public bool HayMensajeEstado => !string.IsNullOrWhiteSpace(MensajeEstado);
+
+    public bool HayErrorEstado => !string.IsNullOrWhiteSpace(ErrorEstado);
+
+    public bool PuedeBuscarCodigo => HaySesion && !BuscandoCodigo && !GuardandoEstado;
+
+    public bool PuedeCambiarEstado => HaySesion && HayFichaEncontrada && !GuardandoEstado && !BuscandoCodigo;
+
+    public string TextoEscanear => MiColeccion.Escanear;
+
+    public string TextoTengo => MiColeccion.Tengo;
+
+    public string TextoLeido => MiColeccion.Leido;
+
+    public string TextoAbrirObra => MiColeccion.AbrirObra;
+
+    public string TextoAbrirCatalogo => MiColeccion.AbrirCatalogo;
 
     public string TextoVacio
     {
@@ -408,15 +409,7 @@ public sealed class InicioViewModel : INotifyPropertyChanged
 
     public bool HayPaginacion => _coleccion.Total > 0;
 
-    public bool PuedeGuardarSerie => !GuardandoSerie && !Operando;
-
     public bool HayError => !string.IsNullOrWhiteSpace(Error);
-
-    public bool HayErrorAccion => !string.IsNullOrWhiteSpace(ErrorAccion);
-
-    public bool HayErrorSerie => !string.IsNullOrWhiteSpace(ErrorSerie);
-
-    public bool HayAviso => !string.IsNullOrWhiteSpace(Aviso);
 
     public bool HayAvisoConexion => !string.IsNullOrWhiteSpace(AvisoConexion);
 
@@ -455,7 +448,8 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(SinSesion));
         OnPropertyChanged(nameof(NombreCuenta));
         OnPropertyChanged(nameof(MostrarLista));
-        OnPropertyChanged(nameof(PuedeBuscarCodigo));
+        NotificarPermisosCodigo();
+        NotificarPermisosEstado();
     }
 
     /// <summary>Deja de escuchar la sesión: la pantalla ya no se ve.</summary>
@@ -542,68 +536,35 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         }
     }
 
-    public async Task CrearSerieAsync(CancellationToken ct = default)
+    public async Task AbrirObraAsync(GrupoMiColeccionVista grupo, CancellationToken ct = default)
     {
-        ErrorSerie = Validacion.ValidarSerie(TituloSerie, EditorialSerie);
-        if (ErrorSerie is not null)
-        {
-            return;
-        }
-
-        GuardandoSerie = true;
-        Aviso = null;
-        ErrorAccion = null;
-        var titulo = TituloSerie.Trim();
-
-        try
-        {
-            await _api.CrearSerieAsync(titulo, EditorialSerie.Trim(), ct);
-            Aviso = $"Serie «{titulo}» añadida.";
-            TituloSerie = string.Empty;
-            EditorialSerie = string.Empty;
-            Cargando = true;
-            var carga = CargarInternoAsync(ct);
-            _ultimaCarga = carga;
-            await carga;
-        }
-        catch (SesionCaducadaException)
-        {
-            await Sesion.CaducarAsync(ct);
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (ErrorApiException ex)
-        {
-            ErrorSerie = ex.Estado == 409
-                ? ex.Message
-                : $"No se pudo añadir la serie: {ex.Message}";
-        }
-        catch (Exception ex)
-        {
-            RegistroEventos.AltaSerieFallida(_registro, ex.GetType().Name);
-            ErrorSerie = $"No se pudo añadir la serie: {ex.Message}";
-        }
-        finally
-        {
-            Cargando = false;
-            GuardandoSerie = false;
-        }
-    }
-
-    public async Task AbrirDetalleAsync(SerieVista serie, CancellationToken ct = default)
-    {
+        ct.ThrowIfCancellationRequested();
+        ArgumentNullException.ThrowIfNull(grupo);
         if (Interaccion is not null)
         {
-            await Interaccion.AbrirSerieAsync(serie.Id);
+            await Interaccion.AbrirObraAsync(grupo.ObraId, grupo.Editorial);
         }
     }
 
-    /// <summary>
-    /// Busca un código tecleado: primero en la colección; si no está, en la
-    /// Biblioteca; si tampoco existe, ofrece crearlo como ficha nueva.
-    /// </summary>
+    private async Task AbrirObraEncontradaAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (FichaEncontrada is { } ficha && Interaccion is not null)
+        {
+            await Interaccion.AbrirObraAsync(ficha.ObraId, ficha.Editorial);
+        }
+    }
+
+    private async Task AbrirCatalogoCodigoAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (!string.IsNullOrWhiteSpace(CodigoFaltante) && Interaccion is not null)
+        {
+            await Interaccion.AbrirBibliotecaAsync(codigo: CodigoFaltante);
+        }
+    }
+
+    /// <summary>Busca un código tecleado en el catálogo y muestra los estados de la cuenta.</summary>
     public Task BuscarPorCodigoAsync(CancellationToken ct = default) =>
         BuscarCodigoInternoAsync(CodigoBusqueda, ct);
 
@@ -616,7 +577,7 @@ public sealed class InicioViewModel : INotifyPropertyChanged
             return;
         }
 
-        if (BuscandoCodigo)
+        if (BuscandoCodigo || GuardandoEstado)
         {
             return;
         }
@@ -644,7 +605,7 @@ public sealed class InicioViewModel : INotifyPropertyChanged
 
         if (!resultado.HayCodigo)
         {
-            EstablecerCodigoFaltante(null);
+            CodigoFaltante = null;
             ErrorCodigo = string.IsNullOrWhiteSpace(resultado.Error)
                 ? "No se pudo leer el código. Escribe el código a mano."
                 : resultado.Error;
@@ -653,16 +614,6 @@ public sealed class InicioViewModel : INotifyPropertyChanged
 
         CodigoBusqueda = resultado.Codigo!;
         await BuscarCodigoInternoAsync(resultado.Codigo, ct);
-    }
-
-    public async Task AbrirBibliotecaNuevaAsync(CancellationToken ct = default)
-    {
-        if (!HayFaltaEnBiblioteca || Interaccion is null)
-        {
-            return;
-        }
-
-        await Interaccion.AbrirBibliotecaAsync(codigo: CodigoFaltante, nueva: true);
     }
 
     private async Task BuscarCodigoInternoAsync(string? entrada, CancellationToken ct)
@@ -674,7 +625,9 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         }
 
         ErrorCodigo = null;
-        EstablecerCodigoFaltante(null);
+        CodigoFaltante = null;
+        ErrorEstado = null;
+        MensajeEstado = null;
 
         var normalizado = Validacion.NormalizarCodigo(entrada);
         if (!normalizado.EsValido)
@@ -689,46 +642,16 @@ public sealed class InicioViewModel : INotifyPropertyChanged
 
         try
         {
-            var tomo = await _api.BuscarTomoPorCodigoAsync(codigo, ct);
-            if (tomo is not null)
-            {
-                if (Interaccion is not null)
-                {
-                    await Interaccion.AbrirSerieAsync(tomo.Serie.Id);
-                }
-
-                return;
-            }
-
-            PaginaDeFichasBibliotecaDto pagina;
-            try
-            {
-                pagina = await _api.ListarBibliotecaAsync(
-                    new ConsultaDeFichasBiblioteca(Codigo: codigo, Pagina: 1),
-                    ct);
-            }
-            catch (ErrorApiException ex) when (ex.Estado == 404)
-            {
-                EstablecerCodigoFaltante(codigo);
-                return;
-            }
-            catch (ErrorApiException ex) when (ex.Estado == 400)
-            {
-                ErrorCodigo = ex.Message;
-                return;
-            }
-
-            var ficha = pagina.Fichas.FirstOrDefault();
+            var ficha = await _api.BuscarFichaPorCodigoAsync(codigo, ct);
             if (ficha is null)
             {
-                EstablecerCodigoFaltante(codigo);
+                FichaEncontrada = null;
+                CodigoFaltante = codigo;
+                ErrorCodigo = MiColeccion.NoEncontrada;
                 return;
             }
 
-            if (Interaccion is not null)
-            {
-                await Interaccion.AbrirBibliotecaAsync(fichaId: ficha.Id);
-            }
+            FichaEncontrada = ficha;
         }
         catch (SesionCaducadaException)
         {
@@ -741,12 +664,14 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         catch (ErrorApiException ex)
         {
             RegistroEventos.BusquedaCodigoFallida(_registro, ex.GetType().Name);
-            ErrorCodigo = ex.Estado == 400 ? ex.Message : $"No se pudo buscar el código: {ex.Message}";
+            FichaEncontrada = null;
+            ErrorCodigo = ex.Estado == 400 ? ex.Message : MiColeccion.ErrorBusqueda;
         }
         catch (Exception ex)
         {
             RegistroEventos.BusquedaCodigoFallida(_registro, ex.GetType().Name);
-            ErrorCodigo = $"No se pudo buscar el código: {ex.Message}";
+            FichaEncontrada = null;
+            ErrorCodigo = MiColeccion.ErrorBusqueda;
         }
         finally
         {
@@ -754,9 +679,48 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         }
     }
 
-    private void EstablecerCodigoFaltante(string? codigo)
+    /// <summary>Cambia los estados de la ficha encontrada sin perder el otro estado.</summary>
+    public async Task CambiarEstadoEncontradaAsync(bool tengo, bool leido, CancellationToken ct = default)
     {
-        CodigoFaltante = codigo;
+        var ficha = FichaEncontrada;
+        if (ficha is null || GuardandoEstado || !HaySesion)
+        {
+            return;
+        }
+
+        GuardandoEstado = true;
+        ErrorEstado = null;
+        MensajeEstado = null;
+
+        try
+        {
+            var estado = await _api.GuardarEstadoCuentaAsync(ficha.Id, tengo, leido, ct);
+            FichaEncontrada = ficha with { Tengo = estado.Tengo, Leido = estado.Leido };
+            MensajeEstado = MiColeccion.Guardado;
+            await CargarInternoAsync(ct);
+        }
+        catch (SesionCaducadaException)
+        {
+            await Sesion.CaducarAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (ErrorApiException ex)
+        {
+            RegistroEventos.GuardarEstadoFallido(_registro, ex.GetType().Name);
+            ErrorEstado = MiColeccion.MensajeErrorEstado((HttpStatusCode)ex.Estado);
+        }
+        catch (Exception ex)
+        {
+            RegistroEventos.GuardarEstadoFallido(_registro, ex.GetType().Name);
+            ErrorEstado = MiColeccion.ErrorEstado;
+        }
+        finally
+        {
+            GuardandoEstado = false;
+        }
     }
 
     private async Task AlCambiarSesionAsync(bool haySesion)
@@ -786,20 +750,23 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         _versionCarga++;
         CancelarSeguro(_cargaActual);
         _cargaActual = null;
-        _coleccion = PaginaDeSeriesDto.Vacia;
+        _coleccion = PaginaDeMiColeccionDto.Vacia;
         OnPropertyChanged(nameof(HayVacio));
         Pagina = 1;
         Actualizando = false;
-        SeriesVisibles.Clear();
+        Operando = false;
+        GuardandoEstado = false;
+        GruposVisibles.Clear();
         Editoriales = [Listado.TodasLasEditoriales];
         OnPropertyChanged(nameof(Editoriales));
         Error = null;
-        ErrorAccion = null;
-        ErrorSerie = null;
-        Aviso = null;
+        ErrorEstado = null;
+        MensajeEstado = null;
         ErrorCodigo = null;
         CodigoFaltante = null;
         BuscandoCodigo = false;
+        CodigoBusqueda = string.Empty;
+        FichaEncontrada = null;
         ActualizarResumen();
         OnPropertyChanged(nameof(TotalPaginas));
         OnPropertyChanged(nameof(Mostrando));
@@ -842,7 +809,7 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         {
             while (true)
             {
-                var pagina = await _api.ListarAsync(
+                var pagina = await _api.ListarMiColeccionAsync(
                     paginaPedida ?? Pagina,
                     Filtro,
                     Listado.EditorialParaConsulta(EditorialFiltro),
@@ -881,7 +848,7 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         {
             if (version == _versionCarga)
             {
-                Error = $"No se pudo cargar la colección: {ex.Message}";
+                Error = $"{MiColeccion.Error} ({ex.Message})";
             }
         }
         catch (Exception ex)
@@ -889,7 +856,7 @@ public sealed class InicioViewModel : INotifyPropertyChanged
             if (version == _versionCarga)
             {
                 RegistroEventos.CargaFallida(_registro, ex.GetType().Name);
-                Error = $"No se pudo cargar la colección: {ex.Message}";
+                Error = MiColeccion.Error;
             }
         }
         finally
@@ -935,7 +902,7 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         }
     }
 
-    private bool Aplicar(PaginaDeSeriesDto pagina)
+    private bool Aplicar(PaginaDeMiColeccionDto pagina)
     {
         _coleccion = pagina;
         OnPropertyChanged(nameof(HayVacio));
@@ -949,9 +916,8 @@ public sealed class InicioViewModel : INotifyPropertyChanged
 
         if (!Editoriales.Contains(EditorialFiltro, StringComparer.OrdinalIgnoreCase))
         {
-            // La editorial filtrada desapareció (por ejemplo, al borrar su
-            // última serie): se limpia y se vuelve a pedir la primera página
-            // sin filtro, como hace la web, en vez de dejar una lista vacía.
+            // La editorial filtrada desapareció: se limpia y se vuelve a pedir
+            // la primera página sin filtro, como hace la web.
             _editorialFiltro = Listado.TodasLasEditoriales;
             OnPropertyChanged(nameof(EditorialFiltro));
             Pagina = 1;
@@ -963,34 +929,34 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         // Se sincroniza en sitio en vez de vaciar y volver a llenar: el
         // CollectionView conserva el encabezado (y el foco del buscador)
         // cuando cambia el filtro.
-        var nuevas = pagina.Series.Select(CrearVista).ToList();
-        var comunes = Math.Min(SeriesVisibles.Count, nuevas.Count);
+        var nuevas = pagina.Grupos.Select(CrearVista).ToList();
+        var comunes = Math.Min(GruposVisibles.Count, nuevas.Count);
         for (var i = 0; i < comunes; i++)
         {
-            var actual = SeriesVisibles[i];
+            var actual = GruposVisibles[i];
             var nueva = nuevas[i];
-            if (actual.Id != nueva.Id || actual.Titulo != nueva.Titulo
+            if (actual.ObraId != nueva.ObraId || actual.Titulo != nueva.Titulo
                 || actual.Editorial != nueva.Editorial || actual.Resumen != nueva.Resumen)
             {
-                SeriesVisibles[i] = nueva;
+                GruposVisibles[i] = nueva;
             }
         }
 
-        for (var i = SeriesVisibles.Count - 1; i >= nuevas.Count; i--)
+        for (var i = GruposVisibles.Count - 1; i >= nuevas.Count; i--)
         {
-            SeriesVisibles.RemoveAt(i);
+            GruposVisibles.RemoveAt(i);
         }
 
         for (var i = comunes; i < nuevas.Count; i++)
         {
-            SeriesVisibles.Add(nuevas[i]);
+            GruposVisibles.Add(nuevas[i]);
         }
 
-        TextoVacio = string.IsNullOrWhiteSpace(Filtro)
-            ? (string.IsNullOrWhiteSpace(Listado.EditorialParaConsulta(EditorialFiltro))
-                ? "No hay series todavía."
-                : $"Ninguna serie coincide con «{EditorialFiltro}».")
-            : $"Ninguna serie coincide con «{Filtro}».";
+        TextoVacio = !string.IsNullOrWhiteSpace(Filtro)
+            ? $"Ninguna obra coincide con «{Filtro}»."
+            : !string.IsNullOrWhiteSpace(Listado.EditorialParaConsulta(EditorialFiltro))
+                ? $"Ninguna obra coincide con «{EditorialFiltro}»."
+                : MiColeccion.Vacio;
 
         ActualizarResumen();
         OnPropertyChanged(nameof(TotalPaginas));
@@ -1002,17 +968,39 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         return false;
     }
 
-    private SerieVista CrearVista(SerieDto serie)
+    private GrupoMiColeccionVista CrearVista(GrupoMiColeccionDto grupo)
     {
-        // El listado no dibuja tomos: no se construyen sus vistas hasta el detalle.
-        var vista = new SerieVista(serie);
-        vista.AbrirDetalleCommand = new ComandoAsync(() => AbrirDetalleAsync(vista));
+        var vista = new GrupoMiColeccionVista(grupo);
+        vista.AbrirObraCommand = new ComandoAsync(() => AbrirObraAsync(vista));
         return vista;
     }
 
     private void ActualizarResumen()
     {
-        Resumen = $"{_coleccion.TotalSeries} series · {_coleccion.TotalTomos} tomos";
+        Resumen = $"{MiColeccion.Tengo}: {_coleccion.TotalTengo} · {MiColeccion.Leido}: {_coleccion.TotalLeido}";
+    }
+
+    private void NotificarFichaEncontrada()
+    {
+        OnPropertyChanged(nameof(HayFichaEncontrada));
+        OnPropertyChanged(nameof(TituloEncontrada));
+        OnPropertyChanged(nameof(DetalleEncontrada));
+        OnPropertyChanged(nameof(CodigoEncontrada));
+        OnPropertyChanged(nameof(TengoEncontrada));
+        OnPropertyChanged(nameof(LeidoEncontrada));
+        NotificarPermisosEstado();
+    }
+
+    private void NotificarPermisosCodigo()
+    {
+        OnPropertyChanged(nameof(PuedeBuscarCodigo));
+    }
+
+    private void NotificarPermisosEstado()
+    {
+        OnPropertyChanged(nameof(PuedeCambiarEstado));
+        (CambiarTengoEncontradaCommand as ComandoAsync)?.Elevar();
+        (CambiarLeidoEncontradaCommand as ComandoAsync)?.Elevar();
     }
 
     private bool Set<T>(ref T campo, T valor, [CallerMemberName] string? propiedad = null)
