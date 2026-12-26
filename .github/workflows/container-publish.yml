@@ -177,6 +177,9 @@ jobs:
       contents: read
       id-token: write
     steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v7
+
       - name: Descargar el digest firmado de la API
         uses: actions/download-artifact@v7
         with:
@@ -266,6 +269,7 @@ jobs:
             --name "$AZURE_CONTAINER_APP" \
             --resource-group "$AZURE_RESOURCE_GROUP" \
             --query properties.configuration.ingress.fqdn -o tsv)"
+          echo "API_FQDN=$fqdn" >> "$GITHUB_ENV"
           fallos=0
           for intento in $(seq 1 24); do
             if respuesta="$(curl -fsS --max-time 30 "https://$fqdn/health" 2>/dev/null)"; then
@@ -301,6 +305,12 @@ jobs:
           done
           echo "La API no respondió sana en https://$fqdn/health" >&2
           exit 1
+
+      # Un fallo aquí deja fallar el trabajo y dispara el paso de rollback, que
+      # comprueba también la revisión anterior. Application Insights sigue sin
+      # desplegar: la telemetría inmediata es el resumen del run.
+      - name: Humo posterior al despliegue
+        run: ./scripts/humo-api-publicada.sh "https://$API_FQDN" --umbral-ms 3000 --exigir-protegida
 
       # En modo Single, actualizar la imagen crea una revisión nueva y le pasa el
       # tráfico: si la verificación falla, se vuelve a la imagen anterior con

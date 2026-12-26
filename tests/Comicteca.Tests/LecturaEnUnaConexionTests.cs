@@ -10,7 +10,8 @@ namespace Comicteca.Tests;
 
 /// <summary>
 /// Con la agrupación desactivada (ADR 0003), una lectura que hace varias consultas
-/// debe abrir una sola conexión y cerrarla al terminar.
+/// debe abrir una sola conexión y cerrarla al terminar; las de una sola consulta
+/// también abren y cierran exactamente una.
 /// </summary>
 public sealed class LecturaEnUnaConexionTests : IDisposable
 {
@@ -24,82 +25,145 @@ public sealed class LecturaEnUnaConexionTests : IDisposable
     [Fact]
     public async Task Las_lecturas_de_varias_consultas_comparten_una_conexion_y_la_cierran()
     {
-        var contador = new ContadorDeConexiones();
-        await using var db = await CrearBaseAsync(contador);
+        var conexiones = new ContadorDeConexiones();
+        var comandos = new ContadorDeComandos();
+        await using var db = await CrearBaseAsync(conexiones, comandos);
 
         var series = new EfSerieReader(db);
         var biblioteca = new EfBibliotecaReader(db);
 
-        contador.Reiniciar();
+        void ExigirPresupuesto(string caso)
+        {
+            Assert.True(
+                conexiones.Abiertas == 1 && conexiones.Cerradas == 1,
+                $"{caso}: se esperaba una conexión abierta y cerrada y hubo {conexiones.Abiertas}/{conexiones.Cerradas}.");
+            Assert.True(
+                comandos.Comandos >= 2,
+                $"{caso}: se esperaban varias consultas sobre la conexión compartida y hubo {comandos.Comandos}.");
+        }
+
+        conexiones.Reiniciar();
+        comandos.Reiniciar();
         var listado = await series.ListarAsync(ConsultaDeSeries.Crear());
         Assert.Single(listado.Series);
-        Assert.Equal(1, contador.Abiertas);
-        Assert.Equal(1, contador.Cerradas);
+        ExigirPresupuesto("listado");
 
-        contador.Reiniciar();
+        conexiones.Reiniciar();
+        comandos.Reiniciar();
         var detalle = await series.ObtenerAsync(listado.Series[0].Id);
         Assert.NotNull(detalle);
-        Assert.Equal(1, contador.Abiertas);
-        Assert.Equal(1, contador.Cerradas);
+        ExigirPresupuesto("detalle");
 
-        contador.Reiniciar();
+        conexiones.Reiniciar();
+        comandos.Reiniciar();
         var porCodigo = await series.ObtenerPorCodigoAsync(Codigo);
         Assert.NotNull(porCodigo);
-        Assert.Equal(1, contador.Abiertas);
-        Assert.Equal(1, contador.Cerradas);
+        ExigirPresupuesto("búsqueda por código");
 
-        contador.Reiniciar();
+        conexiones.Reiniciar();
+        comandos.Reiniciar();
         var pagina = await biblioteca.BuscarAsync(ConsultaDeBiblioteca.Crear());
         Assert.Single(pagina.Fichas);
-        Assert.Equal(1, contador.Abiertas);
-        Assert.Equal(1, contador.Cerradas);
+        ExigirPresupuesto("búsqueda de Biblioteca");
 
-        contador.Reiniciar();
+        conexiones.Reiniciar();
+        comandos.Reiniciar();
         var codigoConFiltroVacio = await biblioteca.BuscarConExistenciaAsync(
             ConsultaDeBiblioteca.Crear(codigo: Codigo, titulo: "No coincide"));
         Assert.Empty(codigoConFiltroVacio.Pagina.Fichas);
         Assert.True(codigoConFiltroVacio.ExisteCodigo);
-        Assert.Equal(1, contador.Abiertas);
-        Assert.Equal(1, contador.Cerradas);
+        ExigirPresupuesto("código existente con filtro vacío");
 
-        contador.Reiniciar();
+        conexiones.Reiniciar();
+        comandos.Reiniciar();
         var codigoInexistente = await biblioteca.BuscarConExistenciaAsync(
             ConsultaDeBiblioteca.Crear(codigo: CodigoInexistente));
         Assert.Empty(codigoInexistente.Pagina.Fichas);
         Assert.False(codigoInexistente.ExisteCodigo);
-        Assert.Equal(1, contador.Abiertas);
-        Assert.Equal(1, contador.Cerradas);
+        ExigirPresupuesto("código inexistente");
+    }
+
+    [Fact]
+    public async Task Las_lecturas_de_una_sola_consulta_abren_y_cierran_una_conexion()
+    {
+        var conexiones = new ContadorDeConexiones();
+        var comandos = new ContadorDeComandos();
+        await using var db = await CrearBaseAsync(conexiones, comandos);
+        var fichaId = await db.FichasBiblioteca.AsNoTracking().Select(ficha => ficha.Id).SingleAsync();
+
+        void ExigirUna(string caso)
+        {
+            Assert.True(
+                conexiones.Abiertas == 1 && conexiones.Cerradas == 1,
+                $"{caso}: se esperaba una conexión abierta y cerrada y hubo {conexiones.Abiertas}/{conexiones.Cerradas}.");
+            Assert.True(
+                comandos.Comandos == 1,
+                $"{caso}: se esperaba una sola consulta y hubo {comandos.Comandos}.");
+        }
+
+        var biblioteca = new EfBibliotecaReader(db);
+
+        conexiones.Reiniciar();
+        comandos.Reiniciar();
+        var ficha = await biblioteca.ObtenerAsync(fichaId);
+        Assert.NotNull(ficha);
+        ExigirUna("ficha de Biblioteca");
+
+        conexiones.Reiniciar();
+        comandos.Reiniciar();
+        var inexistente = await biblioteca.ObtenerAsync(Guid.NewGuid());
+        Assert.Null(inexistente);
+        ExigirUna("ficha de Biblioteca inexistente");
+
+        var cuarentena = new EfCuarentenaReader(db);
+        conexiones.Reiniciar();
+        comandos.Reiniciar();
+        var filas = await cuarentena.ListarAsync();
+        Assert.Single(filas);
+        ExigirUna("cuarentena");
+
+        var auditoria = new EfAuditoriaReader(db);
+        conexiones.Reiniciar();
+        comandos.Reiniciar();
+        var registros = await auditoria.ListarAsync(10);
+        Assert.NotEmpty(registros);
+        ExigirUna("auditoría");
     }
 
     [Fact]
     public async Task La_conexion_se_cierra_si_la_lectura_falla()
     {
-        var contador = new ContadorDeConexiones();
-        await using var db = await CrearBaseAsync(contador, new InterceptorQueFalla());
+        var conexiones = new ContadorDeConexiones();
+        var comandos = new ContadorDeComandos();
+        await using var db = await CrearBaseAsync(conexiones, comandos, new InterceptorQueFalla());
         var series = new EfSerieReader(db);
 
-        contador.Reiniciar();
+        conexiones.Reiniciar();
+        comandos.Reiniciar();
         await Assert.ThrowsAsync<InvalidOperationException>(
             () => series.ListarAsync(ConsultaDeSeries.Crear()));
-        Assert.Equal(1, contador.Abiertas);
-        Assert.Equal(1, contador.Cerradas);
+        Assert.Equal(1, conexiones.Abiertas);
+        Assert.Equal(1, conexiones.Cerradas);
     }
 
     [Fact]
     public async Task La_conexion_se_cierra_si_la_lectura_se_cancela()
     {
-        var contador = new ContadorDeConexiones();
+        var conexiones = new ContadorDeConexiones();
+        var comandos = new ContadorDeComandos();
         using var cancelacion = new CancellationTokenSource();
         await using var db = await CrearBaseAsync(
-            contador,
+            conexiones,
+            comandos,
             new InterceptorQueCancela(cancelacion));
         var series = new EfSerieReader(db);
 
-        contador.Reiniciar();
+        conexiones.Reiniciar();
+        comandos.Reiniciar();
         await Assert.ThrowsAnyAsync<OperationCanceledException>(
             () => series.ListarAsync(ConsultaDeSeries.Crear(), cancelacion.Token));
-        Assert.Equal(1, contador.Abiertas);
-        Assert.Equal(1, contador.Cerradas);
+        Assert.Equal(1, conexiones.Abiertas);
+        Assert.Equal(1, conexiones.Cerradas);
     }
 
     public void Dispose()
@@ -112,7 +176,8 @@ public sealed class LecturaEnUnaConexionTests : IDisposable
     }
 
     private async Task<ComictecaDbContext> CrearBaseAsync(
-        ContadorDeConexiones contador,
+        ContadorDeConexiones conexiones,
+        ContadorDeComandos comandos,
         params DbCommandInterceptor[] interceptores)
     {
         var cadena = $"Data Source={_ruta};Pooling=False";
@@ -139,63 +204,26 @@ public sealed class LecturaEnUnaConexionTests : IDisposable
             preparar.ObrasBiblioteca.Add(obra);
             preparar.FichasBiblioteca.Add(ficha);
             preparar.Series.Add(serie);
+            preparar.Cuarentena.Add(new FilaEnCuarentena(
+                Guid.NewGuid(),
+                "Serie Cuarentena",
+                "Editorial Conexión",
+                2,
+                "Cartoné",
+                new CodigoEan(CodigoInexistente)));
+            preparar.RegistrosDeAuditoria.Add(Auditoria.AltaDeSerie(serie, "cuenta-conexion"));
             await preparar.SaveChangesAsync();
         }
 
         var constructor = new DbContextOptionsBuilder<ComictecaDbContext>()
             .UseSqlite(cadena)
-            .AddInterceptors(contador);
+            .AddInterceptors(conexiones, comandos);
         foreach (var interceptor in interceptores)
         {
             constructor.AddInterceptors(interceptor);
         }
 
         return new ComictecaDbContext(constructor.Options);
-    }
-
-    private sealed class ContadorDeConexiones : DbConnectionInterceptor
-    {
-        private int _abiertas;
-        private int _cerradas;
-
-        public int Abiertas => Volatile.Read(ref _abiertas);
-
-        public int Cerradas => Volatile.Read(ref _cerradas);
-
-        public void Reiniciar()
-        {
-            Interlocked.Exchange(ref _abiertas, 0);
-            Interlocked.Exchange(ref _cerradas, 0);
-        }
-
-        public override void ConnectionOpened(DbConnection connection, ConnectionEndEventData eventData)
-        {
-            Interlocked.Increment(ref _abiertas);
-            base.ConnectionOpened(connection, eventData);
-        }
-
-        public override Task ConnectionOpenedAsync(
-            DbConnection connection,
-            ConnectionEndEventData eventData,
-            CancellationToken cancellationToken = default)
-        {
-            Interlocked.Increment(ref _abiertas);
-            return base.ConnectionOpenedAsync(connection, eventData, cancellationToken);
-        }
-
-        public override void ConnectionClosed(DbConnection connection, ConnectionEndEventData eventData)
-        {
-            Interlocked.Increment(ref _cerradas);
-            base.ConnectionClosed(connection, eventData);
-        }
-
-        public override Task ConnectionClosedAsync(
-            DbConnection connection,
-            ConnectionEndEventData eventData)
-        {
-            Interlocked.Increment(ref _cerradas);
-            return base.ConnectionClosedAsync(connection, eventData);
-        }
     }
 
     private sealed class InterceptorQueFalla : DbCommandInterceptor
