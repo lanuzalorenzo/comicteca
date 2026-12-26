@@ -266,8 +266,16 @@ public sealed class ClienteApi(HttpClient http)
 
         var estado = (int)respuesta.StatusCode;
         var codigo = respuesta.StatusCode;
-        var problema = await Formato.LeerProblemaAsync(respuesta, ct);
-        respuesta.Dispose();
+        Formato.ProblemaApi problema;
+        try
+        {
+            problema = await Formato.LeerProblemaAsync(respuesta, ct);
+        }
+        finally
+        {
+            respuesta.Dispose();
+        }
+
         throw new ErrorApiException(
             estado,
             problema.Mensaje ?? MensajePorDefecto(codigo),

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using Microsoft.Extensions.Logging;
 
 namespace Comicteca.App.Core;
@@ -7,6 +8,7 @@ namespace Comicteca.App.Core;
 /// método, ruta, estado, duración y tipo de excepción: nunca token, cabeceras,
 /// cuerpo ni datos de la colección.
 /// </summary>
+[ExcludeFromCodeCoverage]
 internal static partial class RegistroEventos
 {
     [LoggerMessage(EventId = 100, Level = LogLevel.Warning, Message = "No se pudo arrancar la pantalla: {Tipo}")]

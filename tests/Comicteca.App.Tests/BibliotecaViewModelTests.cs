@@ -37,11 +37,11 @@ public sealed class BibliotecaViewModelTests
     private static string JsonFicha(FichaBibliotecaDto? ficha = null) =>
         JsonSerializer.Serialize(ficha ?? Ficha(), ContextoJson.Default.FichaBibliotecaDto);
 
-    private static string JsonPagina(int total = 0, FichaBibliotecaDto[]? fichas = null)
+    private static string JsonPagina(int total = 0, FichaBibliotecaDto[]? fichas = null, int pagina = 1)
     {
         var lista = fichas ?? [];
-        var pagina = new PaginaDeFichasBibliotecaDto(lista, 1, Listado.PorPagina, total);
-        return JsonSerializer.Serialize(pagina, ContextoJson.Default.PaginaDeFichasBibliotecaDto);
+        var paginaDto = new PaginaDeFichasBibliotecaDto(lista, pagina, Listado.PorPagina, total);
+        return JsonSerializer.Serialize(paginaDto, ContextoJson.Default.PaginaDeFichasBibliotecaDto);
     }
 
     private static ServidorFalso ApiDeBiblioteca(
@@ -568,5 +568,491 @@ public sealed class BibliotecaViewModelTests
 
         Assert.False(contexto.Pagina.HaySesion);
         Assert.True(contexto.Vm.SinSesion);
+    }
+
+    [Fact]
+    public async Task Configurar_con_ficha_abre_el_detalle_y_al_reiniciar_recarga_la_ficha()
+    {
+        var contexto = Crear();
+        contexto.Vm.Configurar(fichaId: FichaId);
+
+        await contexto.Vm.IniciarAsync();
+        Assert.True(contexto.Vm.MostrarDetalle);
+        Assert.Equal("Bleach", contexto.Vm.DetalleTitulo);
+        Assert.Equal("Bleach", contexto.Vm.DetalleColeccion);
+        Assert.Equal("Glénat", contexto.Vm.DetalleEditorial);
+        Assert.Equal("EAN/ISBN: 9780306406157", contexto.Vm.DetalleCodigo);
+        Assert.Single(
+            contexto.Api.Peticiones,
+            peticion => peticion.Ruta == $"/api/biblioteca/fichas/{FichaId}");
+
+        contexto.Api.Peticiones.Clear();
+        await contexto.Vm.IniciarAsync();
+
+        Assert.True(contexto.Vm.MostrarDetalle);
+        Assert.Single(
+            contexto.Api.Peticiones,
+            peticion => peticion.Ruta == $"/api/biblioteca/fichas/{FichaId}");
+    }
+
+    [Fact]
+    public async Task Configurar_con_codigo_invalido_muestra_error_y_carga_el_listado()
+    {
+        var contexto = Crear();
+        contexto.Vm.Configurar(codigo: "123");
+
+        await contexto.Vm.IniciarAsync();
+
+        Assert.Equal(Validacion.NormalizarCodigo("123").Error, contexto.Vm.ErrorFiltro);
+        Assert.True(contexto.Vm.MostrarLista);
+        Assert.Single(contexto.Vm.Fichas);
+        var peticion = Assert.Single(contexto.Api.Peticiones);
+        Assert.DoesNotContain("codigo=", peticion.Consulta, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Configurar_nueva_abre_el_formulario_con_el_codigo()
+    {
+        var contexto = Crear();
+        contexto.Vm.Configurar(codigo: " 9780306406157 ", nueva: true);
+        contexto.Api.Peticiones.Clear();
+
+        await contexto.Vm.IniciarAsync();
+
+        Assert.True(contexto.Vm.MostrarFormulario);
+        Assert.True(contexto.Vm.EsNuevaFicha);
+        Assert.Equal("9780306406157", contexto.Vm.FormularioCodigo);
+        Assert.Equal(Biblioteca.NuevaFicha, contexto.Vm.TextoTituloFormulario);
+        Assert.Empty(contexto.Api.Peticiones);
+    }
+
+    [Fact]
+    public async Task Editar_ficha_carga_el_formulario_y_cancelar_vuelve_al_detalle()
+    {
+        var contexto = Crear();
+        await contexto.Vm.IniciarAsync();
+        await contexto.Vm.VerFichaAsync(contexto.Vm.Fichas[0]);
+
+        await contexto.Vm.AbrirFormularioEdicionAsync();
+
+        Assert.True(contexto.Vm.MostrarFormulario);
+        Assert.False(contexto.Vm.EsNuevaFicha);
+        Assert.Equal("Bleach", contexto.Vm.FormularioTitulo);
+        Assert.Equal("Glénat", contexto.Vm.FormularioEditorial);
+        Assert.Equal("1", contexto.Vm.FormularioNumero);
+        Assert.Equal($"Editar {Biblioteca.Titulo}", contexto.Vm.TextoTituloFormulario);
+
+        await contexto.Vm.CancelarFormularioAsync();
+
+        Assert.True(contexto.Vm.MostrarDetalle);
+        Assert.False(contexto.Vm.FormularioVisible);
+    }
+
+    [Fact]
+    public async Task Editar_ficha_valida_envia_put_y_muestra_el_mensaje()
+    {
+        var contexto = Crear();
+        await contexto.Vm.IniciarAsync();
+        await contexto.Vm.VerFichaAsync(contexto.Vm.Fichas[0]);
+        await contexto.Vm.AbrirFormularioEdicionAsync();
+        contexto.Vm.FormularioTitulo = "Bleach 2";
+        contexto.Api.Peticiones.Clear();
+
+        await contexto.Vm.GuardarFichaAsync();
+
+        var actualizacion = Assert.Single(contexto.Api.Peticiones, peticion => peticion.Metodo == "PUT");
+        Assert.Equal($"/api/biblioteca/fichas/{FichaId}", actualizacion.Ruta);
+        Assert.True(contexto.Vm.MostrarDetalle);
+        Assert.Equal("Ficha guardada.", contexto.Vm.Mensaje);
+    }
+
+    [Fact]
+    public async Task Cancelar_formulario_nuevo_sin_lista_cargada_recarga_el_listado()
+    {
+        var contexto = Crear();
+        contexto.Vm.Configurar(fichaId: FichaId);
+        await contexto.Vm.IniciarAsync();
+        await contexto.Vm.AbrirFormularioNuevaAsync();
+        contexto.Api.Peticiones.Clear();
+
+        await contexto.Vm.CancelarFormularioAsync();
+
+        Assert.True(contexto.Vm.MostrarLista);
+        Assert.Single(
+            contexto.Api.Peticiones,
+            peticion => peticion.Ruta == "/api/biblioteca/fichas" && peticion.Metodo == "GET");
+    }
+
+    [Fact]
+    public async Task Cambiar_de_pagina_con_los_comandos_solicita_la_pagina_correspondiente()
+    {
+        var api = new ServidorFalso((peticion, _) =>
+        {
+            var ruta = peticion.RequestUri?.AbsolutePath ?? "/";
+            if (ruta != "/api/biblioteca/fichas")
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.NotFound, "{}"));
+            }
+
+            var consulta = peticion.RequestUri?.Query ?? string.Empty;
+            var pagina = consulta.Contains("pagina=2", StringComparison.Ordinal) ? 2 : 1;
+            return Task.FromResult(ServidorFalso.Respuesta(
+                HttpStatusCode.OK,
+                JsonPagina(total: 30, fichas: pagina == 1 ? [Ficha()] : [Ficha(titulo: "Bleach 2")], pagina: pagina)));
+        });
+        var contexto = Crear(api: api);
+        await contexto.Vm.IniciarAsync();
+
+        Assert.Equal(1, contexto.Vm.Pagina);
+        Assert.Equal(2, contexto.Vm.TotalPaginas);
+        Assert.True(contexto.Vm.PuedeIrSiguiente);
+        Assert.False(contexto.Vm.PuedeIrAnterior);
+        Assert.Contains("Página 1 de 2", contexto.Vm.PaginaTexto, StringComparison.Ordinal);
+
+        await ((ComandoAsync)contexto.Vm.PaginaSiguienteCommand).EjecutarAsync();
+
+        Assert.Equal(2, contexto.Vm.Pagina);
+        Assert.False(contexto.Vm.PuedeIrSiguiente);
+        Assert.True(contexto.Vm.PuedeIrAnterior);
+        Assert.Equal("Bleach 2", Assert.Single(contexto.Vm.Fichas).Titulo);
+        Assert.Contains("pagina=2", contexto.Api.Peticiones[^1].Consulta, StringComparison.Ordinal);
+
+        await ((ComandoAsync)contexto.Vm.PaginaAnteriorCommand).EjecutarAsync();
+
+        Assert.Equal(1, contexto.Vm.Pagina);
+        Assert.Equal("Bleach", Assert.Single(contexto.Vm.Fichas).Titulo);
+    }
+
+    [Fact]
+    public async Task Buscar_con_filtros_de_texto_y_numero_envia_la_consulta_completa()
+    {
+        var contexto = Crear();
+        await contexto.Vm.IniciarAsync();
+        contexto.Api.Peticiones.Clear();
+        contexto.Vm.FiltroTitulo = " Bleach ";
+        contexto.Vm.FiltroColeccion = "Shonen";
+        contexto.Vm.FiltroEditorial = "Glénat";
+        contexto.Vm.FiltroNumero = "1";
+
+        await ((ComandoAsync)contexto.Vm.BuscarCommand).EjecutarAsync();
+
+        var peticion = Assert.Single(contexto.Api.Peticiones);
+        Assert.Contains("titulo=Bleach", peticion.Consulta, StringComparison.Ordinal);
+        Assert.Contains("coleccion=Shonen", peticion.Consulta, StringComparison.Ordinal);
+        Assert.Contains("editorial=Gl%C3%A9nat", peticion.Consulta, StringComparison.Ordinal);
+        Assert.Contains("numero=1", peticion.Consulta, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Buscar_con_numero_invalido_muestra_error_y_no_llama_a_la_api()
+    {
+        var contexto = Crear();
+        await contexto.Vm.IniciarAsync();
+        contexto.Api.Peticiones.Clear();
+        contexto.Vm.FiltroNumero = "0";
+
+        await contexto.Vm.BuscarAsync();
+
+        Assert.Equal(
+            "El número debe ser un entero positivo o quedar vacío.",
+            contexto.Vm.ErrorFiltro);
+        Assert.Empty(contexto.Api.Peticiones);
+    }
+
+    [Fact]
+    public async Task Error_al_cargar_el_listado_se_reintenta_con_el_comando()
+    {
+        var intentos = 0;
+        var api = new ServidorFalso((peticion, _) =>
+        {
+            var ruta = peticion.RequestUri?.AbsolutePath ?? "/";
+            if (ruta != "/api/biblioteca/fichas")
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonPagina()));
+            }
+
+            intentos++;
+            return intentos == 1
+                ? Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.InternalServerError, "{}"))
+                : Task.FromResult(ServidorFalso.Respuesta(
+                    HttpStatusCode.OK,
+                    JsonPagina(total: 1, fichas: [Ficha()])));
+        });
+        var contexto = Crear(api: api);
+
+        await contexto.Vm.IniciarAsync();
+
+        Assert.True(contexto.Vm.HayError);
+        Assert.Equal(Biblioteca.Error, contexto.Vm.Error);
+        Assert.Equal(Biblioteca.Error, contexto.Vm.TextoError);
+        Assert.Equal(Biblioteca.Reintentar, contexto.Vm.TextoReintentar);
+
+        await ((ComandoAsync)contexto.Vm.ReintentarCommand).EjecutarAsync();
+
+        Assert.False(contexto.Vm.HayError);
+        Assert.Single(contexto.Vm.Fichas);
+        Assert.Equal(2, intentos);
+    }
+
+    [Fact]
+    public async Task Cancelar_el_borrado_no_llama_a_la_api()
+    {
+        var contexto = Crear();
+        await contexto.Vm.IniciarAsync();
+        await contexto.Vm.VerFichaAsync(contexto.Vm.Fichas[0]);
+        contexto.Interaccion.Confirmar = false;
+        contexto.Api.Peticiones.Clear();
+
+        await contexto.Vm.BorrarFichaAsync();
+
+        Assert.Empty(contexto.Api.Peticiones);
+        Assert.True(contexto.Vm.MostrarDetalle);
+        Assert.Single(contexto.Interaccion.Confirmaciones);
+    }
+
+    [Fact]
+    public async Task Borrar_ficha_inexistente_muestra_aviso_y_recarga_el_listado()
+    {
+        var api = new ServidorFalso((peticion, _) =>
+        {
+            var ruta = peticion.RequestUri?.AbsolutePath ?? "/";
+            var metodo = peticion.Method.Method;
+            if (metodo == "DELETE")
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.NotFound, "{}"));
+            }
+
+            if (metodo == "GET" && ruta.StartsWith("/api/biblioteca/fichas/", StringComparison.Ordinal))
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonFicha()));
+            }
+
+            return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonPagina(total: 1, fichas: [Ficha()])));
+        });
+        var contexto = Crear(api: api);
+        await contexto.Vm.IniciarAsync();
+        await contexto.Vm.VerFichaAsync(contexto.Vm.Fichas[0]);
+
+        await contexto.Vm.BorrarFichaAsync();
+
+        Assert.Equal("La ficha ya no existe en la Biblioteca.", contexto.Vm.ErrorAccion);
+        Assert.True(contexto.Vm.MostrarLista);
+        Assert.Null(contexto.Vm.FichaActual);
+    }
+
+    [Fact]
+    public async Task Borrar_ficha_enlazada_muestra_el_conflicto_sin_cerrar_el_detalle()
+    {
+        var api = new ServidorFalso((peticion, _) =>
+        {
+            var ruta = peticion.RequestUri?.AbsolutePath ?? "/";
+            var metodo = peticion.Method.Method;
+            if (metodo == "DELETE")
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(
+                    HttpStatusCode.Conflict,
+                    """{ "detail": "La ficha está enlazada a un tomo de la colección." }"""));
+            }
+
+            if (metodo == "GET" && ruta.StartsWith("/api/biblioteca/fichas/", StringComparison.Ordinal))
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonFicha()));
+            }
+
+            return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonPagina(total: 1, fichas: [Ficha()])));
+        });
+        var contexto = Crear(api: api);
+        await contexto.Vm.IniciarAsync();
+        await contexto.Vm.VerFichaAsync(contexto.Vm.Fichas[0]);
+
+        await contexto.Vm.BorrarFichaAsync();
+
+        Assert.Equal("La ficha está enlazada a un tomo de la colección.", contexto.Vm.ErrorAccion);
+        Assert.True(contexto.Vm.MostrarDetalle);
+        Assert.NotNull(contexto.Vm.FichaActual);
+    }
+
+    [Fact]
+    public async Task Lo_tengo_con_conflicto_muestra_el_motivo_de_la_api()
+    {
+        var api = new ServidorFalso((peticion, _) =>
+        {
+            var ruta = peticion.RequestUri?.AbsolutePath ?? "/";
+            var metodo = peticion.Method.Method;
+            if (metodo == "POST" && ruta.EndsWith("/coleccion", StringComparison.Ordinal))
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(
+                    HttpStatusCode.Conflict,
+                    """{ "detail": "La ficha ya está vinculada a otro tomo de la colección." }"""));
+            }
+
+            if (metodo == "GET" && ruta.StartsWith("/api/biblioteca/fichas/", StringComparison.Ordinal))
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonFicha()));
+            }
+
+            return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonPagina(total: 1, fichas: [Ficha()])));
+        });
+        var contexto = Crear(api: api);
+        await contexto.Vm.IniciarAsync();
+        await contexto.Vm.VerFichaAsync(contexto.Vm.Fichas[0]);
+
+        await contexto.Vm.LoTengoAsync();
+
+        Assert.Equal("La ficha ya está vinculada a otro tomo de la colección.", contexto.Vm.ErrorAccion);
+        Assert.Empty(contexto.Interaccion.SeriesAbiertas);
+    }
+
+    [Fact]
+    public async Task Lo_tengo_con_fallo_del_servidor_muestra_el_mensaje_generico()
+    {
+        var api = new ServidorFalso((peticion, _) =>
+        {
+            var ruta = peticion.RequestUri?.AbsolutePath ?? "/";
+            var metodo = peticion.Method.Method;
+            if (metodo == "POST" && ruta.EndsWith("/coleccion", StringComparison.Ordinal))
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.InternalServerError, "{}"));
+            }
+
+            if (metodo == "GET" && ruta.StartsWith("/api/biblioteca/fichas/", StringComparison.Ordinal))
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonFicha()));
+            }
+
+            return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonPagina(total: 1, fichas: [Ficha()])));
+        });
+        var contexto = Crear(api: api);
+        await contexto.Vm.IniciarAsync();
+        await contexto.Vm.VerFichaAsync(contexto.Vm.Fichas[0]);
+
+        await contexto.Vm.LoTengoAsync();
+
+        Assert.Equal(
+            AltaBiblioteca.MensajeErrorAlta(HttpStatusCode.InternalServerError),
+            contexto.Vm.ErrorAccion);
+    }
+
+    [Fact]
+    public async Task Importar_csv_vacio_muestra_error_y_no_llama_a_la_api()
+    {
+        var contexto = Crear();
+        await contexto.Vm.IniciarAsync();
+        await contexto.Vm.AbrirImportacionAsync();
+        contexto.Vm.CsvImportacion = "   ";
+        contexto.Api.Peticiones.Clear();
+
+        await contexto.Vm.ImportarCsvAsync();
+
+        Assert.Equal("Pega el contenido CSV de la Biblioteca.", contexto.Vm.ErrorImportacion);
+        Assert.False(contexto.Vm.Importando);
+        Assert.Empty(contexto.Api.Peticiones);
+    }
+
+    [Fact]
+    public async Task Importar_csv_con_fallo_de_red_muestra_error()
+    {
+        var api = new ServidorFalso((peticion, _) =>
+        {
+            var ruta = peticion.RequestUri?.AbsolutePath ?? "/";
+            if (ruta == "/api/biblioteca/importacion")
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.BadGateway, "{}"));
+            }
+
+            return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonPagina()));
+        });
+        var contexto = Crear(api: api);
+        await contexto.Vm.IniciarAsync();
+        await contexto.Vm.AbrirImportacionAsync();
+        contexto.Vm.CsvImportacion = "Coleccion,Titulo,Editorial\nBleach,Bleach,Glénat\n";
+
+        await contexto.Vm.ImportarCsvAsync();
+
+        Assert.True(contexto.Vm.HayErrorImportacion);
+        Assert.Contains("No se pudo importar:", contexto.Vm.ErrorImportacion!, StringComparison.Ordinal);
+        Assert.False(contexto.Vm.Importando);
+    }
+
+    [Fact]
+    public async Task Importar_csv_con_respuesta_invalida_muestra_error_sin_romper_la_pantalla()
+    {
+        var api = new ServidorFalso((peticion, _) =>
+        {
+            var ruta = peticion.RequestUri?.AbsolutePath ?? "/";
+            if (ruta == "/api/biblioteca/importacion")
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, "no-es-json"));
+            }
+
+            return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonPagina()));
+        });
+        var contexto = Crear(api: api);
+        await contexto.Vm.IniciarAsync();
+        await contexto.Vm.AbrirImportacionAsync();
+        contexto.Vm.CsvImportacion = "Coleccion,Titulo,Editorial\nBleach,Bleach,Glénat\n";
+
+        await contexto.Vm.ImportarCsvAsync();
+
+        Assert.True(contexto.Vm.HayErrorImportacion);
+        Assert.Contains("No se pudo importar:", contexto.Vm.ErrorImportacion!, StringComparison.Ordinal);
+        Assert.False(contexto.Vm.Importando);
+    }
+
+    [Fact]
+    public async Task Cargar_sin_sesion_no_llama_a_la_api()
+    {
+        var contexto = Crear(conSesion: false);
+
+        await contexto.Vm.CargarAsync();
+
+        Assert.Empty(contexto.Api.Peticiones);
+    }
+
+    [Fact]
+    public async Task Activar_y_desactivar_son_idempotentes()
+    {
+        var contexto = Crear();
+        await contexto.Vm.IniciarAsync();
+
+        contexto.Vm.Activar();
+        contexto.Vm.Desactivar();
+        contexto.Vm.Desactivar();
+
+        Assert.True(contexto.Vm.HaySesion);
+        Assert.True(contexto.Vm.MostrarLista);
+    }
+
+    [Fact]
+    public async Task Comandos_de_biblioteca_ejecutan_las_acciones_de_la_pantalla()
+    {
+        var contexto = Crear();
+        await contexto.Vm.IniciarAsync();
+        await contexto.Vm.EsperarCargaAsync();
+        contexto.Vm.FiltroCodigo = "9780306406157";
+        contexto.Api.Peticiones.Clear();
+
+        await ((ComandoAsync)contexto.Vm.BuscarCommand).EjecutarAsync();
+        Assert.Single(contexto.Api.Peticiones);
+
+        await ((ComandoAsync)contexto.Vm.NuevaFichaCommand).EjecutarAsync();
+        Assert.True(contexto.Vm.MostrarFormulario);
+
+        await ((ComandoAsync)contexto.Vm.CancelarFormularioCommand).EjecutarAsync();
+        Assert.True(contexto.Vm.MostrarLista);
+
+        await ((ComandoAsync)contexto.Vm.AbrirImportacionCommand).EjecutarAsync();
+        Assert.True(contexto.Vm.MostrarImportacion);
+
+        await ((ComandoAsync)contexto.Vm.CerrarImportacionCommand).EjecutarAsync();
+        Assert.False(contexto.Vm.MostrarImportacion);
+
+        await contexto.Vm.VerFichaAsync(contexto.Vm.Fichas[0]);
+        await ((ComandoAsync)contexto.Vm.EditarFichaCommand).EjecutarAsync();
+        Assert.True(contexto.Vm.MostrarFormulario);
+
+        await ((ComandoAsync)contexto.Vm.CancelarFormularioCommand).EjecutarAsync();
+        await ((ComandoAsync)contexto.Vm.VolverAlListadoCommand).EjecutarAsync();
+        Assert.True(contexto.Vm.MostrarLista);
     }
 }
