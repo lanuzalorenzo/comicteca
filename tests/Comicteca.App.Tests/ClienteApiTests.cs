@@ -258,4 +258,48 @@ public sealed class ClienteApiTests
 
         Assert.Equal("El título es obligatorio. Máximo 200.", excepcion.Message);
     }
+
+    [Fact]
+    public async Task La_respuesta_de_error_se_libera_si_se_cancela_su_lectura()
+    {
+        var contenido = new ContenidoCancelable();
+        var respuesta = new HttpResponseMessage(HttpStatusCode.BadRequest)
+        {
+            Content = contenido,
+        };
+        var servidor = new ServidorFalso((_, _) => Task.FromResult(respuesta));
+        using var cancelacion = new CancellationTokenSource();
+        await cancelacion.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => Api(servidor).ListarAsync(ct: cancelacion.Token));
+
+        Assert.True(contenido.Liberado);
+    }
+
+    private sealed class ContenidoCancelable : HttpContent
+    {
+        public bool Liberado { get; private set; }
+
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context) =>
+            Task.FromException(new InvalidOperationException("No debe leerse sin cancelación."));
+
+        protected override Task SerializeToStreamAsync(
+            Stream stream,
+            TransportContext? context,
+            CancellationToken cancellationToken) =>
+            Task.Delay(Timeout.Infinite, cancellationToken);
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = -1;
+            return false;
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            Liberado = true;
+            base.Dispose(disposing);
+        }
+    }
 }
