@@ -1,7 +1,7 @@
 # 0013 — Cliente Android con .NET MAUI y distribución privada
 
 **Fecha:** 28 de noviembre de 2026
-**Estado:** Aceptada (implementada; el APK se compila en el workflow de Android y se instaló en el emulador el 28 de noviembre de 2026; el cliente sigue en **Parcial** hasta el login real y el móvil físico)
+**Estado:** Aceptada (2026-11-28); sustituida en parte por el [ADR 0020](0020-catalogo-canonico-y-estados-de-cuenta.md)
 
 ## De qué iba
 
@@ -23,7 +23,7 @@ El riesgo no es solo técnico. Un APK en los artefactos de un repositorio públi
 
 ## Qué cambió la paridad
 
-La web pasó a un listado general con paginación y a una pantalla de detalle separada. El cliente Android se ajustó en el mismo lote: DTOs, rutas, formato, validación, filtro y paginación se movieron a `Comicteca.Client`; el listado dejó de anidar tomos y formularios de tomo; el detalle concentra las acciones destructivas; la cabecera y el pie son los mismos en todas las pantallas. La regla que queda es explícita: un cambio de modelo, endpoint, validación, mensaje o patrón de pantalla se aplica a los dos clientes o se declara pendiente, y entonces no se marca Validado.
+La web pasó a un listado general con paginación y a una pantalla de detalle separada. El cliente Android se ajustó en el mismo lote: DTOs, rutas, formato, validación, filtro y paginación se movieron a `Comicteca.Client`; el listado dejó de anidar tomos y formularios de tomo; el detalle concentra las acciones destructivas; la cabecera y el pie son los mismos en todas las pantallas. La regla que queda es explícita: un cambio de modelo, endpoint, validación, mensaje o patrón de pantalla se aplica a los dos clientes o se declara pendiente, y entonces no se marca Validado. La parte de modelo y pantallas de este ADR queda sustituida en parte por el [ADR 0020](0020-catalogo-canonico-y-estados-de-cuenta.md), que fija el Catálogo canónico, los estados de cuenta y las pantallas equivalentes en web y Android; la arquitectura de proyectos, la seguridad del cliente y la distribución del APK siguen vigentes.
 
 ## Qué otras opciones tenía
 
