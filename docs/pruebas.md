@@ -296,11 +296,12 @@ scripts/comicteca-restaura ~/copias/comicteca/comicteca-2026-11-18.db
 
 - **Qué comprueba.** `PRAGMA integrity_check` en `ok` y el recuento de series y tomos de la copia antes de restaurar; después, la pila vuelve a arrancar. Sin terminal hace falta `--si`, y el script se niega si el volumen no tiene ya una base que reemplazar.
 - **Qué no prueba.** Que la copia se haya tomado hoy ni que exista una copia programada: se lanza a mano y para la pila. En Azure la copia la pone la plataforma y se comprobó el 29 de noviembre de 2026 restaurándola a un punto en el tiempo y contando las mismas filas.
-- **En Azure.** Se restaura a un punto en el tiempo en una base nueva del mismo servidor, se cuenta lo mismo que en la base viva y se borran la base y la regla de cortafuegos que abrió la consulta:
+- **En Azure.** Se restaura a un punto en el tiempo en una base nueva del mismo servidor, se cuenta lo mismo que en la base viva y se borran la base y la regla de cortafuegos que abrió la consulta. Se usó el 27 de diciembre de 2026 para verificar las migraciones y la recuperación de la colección real con una restauración anterior al despliegue de #111; la base restaurada y la regla temporal se borraron al terminar y la limpieza se comprobó (ver [bitácora](../bitacora/2026-12-27-verificacion-azure-recuperacion.md)):
 
   ```bash
   # Guarda el bloque en un script y ejecútalo con `bash`: la limpieza cubre
-  # también una interrupción con Ctrl-C. Ajusta --time a la ventana de siete días.
+  # también una interrupción con Ctrl-C. --time apunta a diez minutos atrás,
+  # dentro de la ventana de siete días; ajústalo si necesitas otro punto.
   limpiar() {
     az sql server firewall-rule delete --resource-group rg-comicteca-dev \
       --server sql-comicteca-dev-cus-ynl2xg --name consulta-local >/dev/null 2>&1
@@ -320,13 +321,14 @@ scripts/comicteca-restaura ~/copias/comicteca/comicteca-2026-11-18.db
     --server sql-comicteca-dev-cus-ynl2xg \
     --name sqldb-comicteca-dev-cus-ynl2xg \
     --dest-name sqldb-comicteca-restaurada \
-    --time 2026-11-29T20:00:00Z
+    --time "$(date -u -d '10 minutes ago' +%Y-%m-%dT%H:%M:%SZ)"
   az sql server firewall-rule create --resource-group rg-comicteca-dev \
     --server sql-comicteca-dev-cus-ynl2xg --name consulta-local \
     --start-ip-address "$IP" --end-ip-address "$IP"
 
-  # 3. Contar series, tomos, fichas, asociaciones y auditoría
-  #    de Entra ID de `az account get-access-token`. Después, pulsa Intro.
+  # 3. Contar series, tomos, fichas, asociaciones y auditoría con un cliente
+  #    SQL autenticado por Entra ID usando el token de `az account get-access-token`.
+  #    Después, pulsa Intro.
   read -r -p 'Consulta hecha; pulsa Intro para limpiar: '
 
   # 4. La limpieza borra la regla y la base; se desarma y se comprueba el final.
@@ -423,7 +425,7 @@ La prueba automática usa Chromium. Antes de cerrar un cambio de interfaz, repá
 - La cobertura se mide en el contrato compartido y en el núcleo Android: umbral del 80 % de línea en `Comicteca.Client`, con 86,86 % medido en local el 25 de diciembre de 2026 sobre 69 pruebas, y umbral del 70 % en `Comicteca.App.Core`, con 85,43 % medido con 219 pruebas; en el núcleo queda excluido el código generado de los eventos de registro mediante `ExcludeFromCodeCoverage`. No se ha remedido la cobertura tras el lote del 27 de diciembre de 2026, que dejó 71 pruebas del contrato y 241 del núcleo. La interfaz de Blazor no tiene pruebas de componente y se cubre con la e2e.
 - La pasada local del 27 de diciembre de 2026 cerró con 450 pruebas .NET (379 de la API y el dominio y 71 del contrato compartido) y 241 del núcleo Android en verde, y `dotnet format` sin cambios; las 178 comprobaciones e2e web se ejecutaron en verde el 27 de diciembre de 2026 con la UI de fuentes y conflictos, y las 25 comprobaciones de privacidad se ejecutaron en verde el 27 de diciembre de 2026. La compilación XAML de `Comicteca.App` y la e2e Android actualizada no se han podido ejecutar en este entorno por falta de SDK/JDK de Android; la última compilación Release con AOT/trimming y la última e2e del emulador (54 comprobaciones del flujo anterior) son del 25 y 22 de diciembre de 2026. `prueba-cabeceras.js` no se ha podido validar contra el servidor de desarrollo (no aplica cabeceras nginx) y queda pendiente contra contenedor o perfil de producción.
 - Safari, lectores de pantalla, cámara real en navegador y dispositivos móviles reales siguen sin probarse. Las pruebas automáticas de lector usan cámara simulada, permiso denegado o un escáner falso y no acreditan enfoque, cámara trasera, `BarcodeDetector`, `@zxing/library` ni `ZXing.Net.Maui.Controls` en ejecución real; la compilación Release con AOT/trimming de Android sí se comprobó en local el 25 de diciembre de 2026 y el lote del 26 añade estados de cuenta y la e2e Android reescrita sin ejecutar en emulador.
-- Falta verificar en Azure SQL las migraciones de Biblioteca, Cuarentena, `AsociacionesCuenta` y `ProcedenciaExternas` y la recuperación de la colección real, que no está conciliada; el mantenimiento del Catálogo, la importación, las asociaciones, la migración/backfill, la sincronización y los conflictos solo se han probado en local con SQLite, datos de demostración y descargador falso en memoria. La reclamación de filas `cuenta-migrada` al arrancar está probada en SQLite. Las fuentes externas reales no se han probado: la configuración local (`FuentesExternas:Fuentes` en `appsettings.Local.json`, variables `FuentesExternas__...` o secretos) nunca se versiona ni se usa en el CI.
+- Las migraciones de Biblioteca, Cuarentena, `AsociacionesCuenta` y `ProcedenciaExternas` y la recuperación de la colección real se verificaron en Azure SQL el 27 de diciembre de 2026 con una restauración previa al despliegue de #111, comparada contra la base viva y borrada al terminar; la conciliación de la colección real sigue pendiente. El mantenimiento del Catálogo, la importación, las asociaciones, la sincronización y los conflictos se han probado en local con SQLite, datos de demostración y descargador falso en memoria, y la reclamación de filas `cuenta-migrada` se comprobó además en Azure SQL al arrancar sin marcadores pendientes. Las fuentes externas reales no se han probado: la configuración local (`FuentesExternas:Fuentes` en `appsettings.Local.json`, variables `FuentesExternas__...` o secretos) nunca se versiona ni se usa en el CI.
 - El ensayo con Compose no se ejecuta en el CI: el CI construye y escanea las dos imágenes y publica las dos con SBOM y firma, pero levantar la pila es local.
 - La API y la web exigen token en todos los entornos: en Development ya no se apaga y no hay forma de arrancarlas sin los valores del registro. La sesión del navegador se probó contra el tenant real el 12 de noviembre de 2026 y, desde el 13, la prueba de interfaz entra con el emisor de prueba; desde el 22 comprueba que el cierre de sesión vacía el almacenamiento y que la cuarentena web recorrió sus estados y su solo lectura. El 25 de diciembre de 2026 la e2e web cerró con 156 comprobaciones del flujo anterior y el 26 de diciembre de 2026 con 175 del modelo de Catálogo y estados de cuenta, incluida la sesión que sobrevive a recargar. El alta con el tenant real sigue pendiente. La pantalla Android de cuarentena se recorrió con sesión en el emulador el 22 de diciembre de 2026 contra el emisor de prueba (e2e de 54 comprobaciones del flujo anterior); faltan el login con la cuenta real, la prueba en un móvil físico y ejecutar la e2e Android reescrita el 26 de diciembre. La cámara real sigue sin probar en navegador y móvil.
 
