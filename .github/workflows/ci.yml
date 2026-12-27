@@ -175,9 +175,10 @@ jobs:
 
       # Trivy mira el sistema de archivos, no arranca nginx: un paquete subido
       # en la misma capa podría romper el módulo que enlaza. Esta prueba carga
-      # la configuración con el usuario final de la imagen.
+      # la configuración con el usuario final de la imagen; fuera de Compose
+      # `api` no resuelve, así que se declara para que `nginx -t` valide.
       - name: Comprobar que la configuración de nginx sigue válida
-        run: docker run --rm comicteca-web:ci nginx -t
+        run: docker run --rm --add-host api:127.0.0.1 comicteca-web:ci nginx -t
 
       - name: Escanear la imagen de la API
         uses: lanuzalorenzo/core/actions/scan@v1.12
