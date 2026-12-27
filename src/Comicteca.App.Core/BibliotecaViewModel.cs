@@ -112,6 +112,10 @@ public sealed class FuenteExternaVista(FuenteExternaDto dto) : VistaOperable
 
     public bool HayError => UltimoError is not null;
 
+    public bool MostrarEstado => Activa;
+
+    public bool MostrarSincronizar => Activa;
+
     public string TextoTipo => $"{Formato} · {(Activa ? Fuentes.Activa : Fuentes.Inactiva)}";
 
     public string TextoSincronizar { get; } = Fuentes.SincronizarFuente;
@@ -324,6 +328,9 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
         SincronizarFuentesCommand = new ComandoAsync(
             () => SincronizarFuentesAsync(null),
             () => PuedeSincronizar);
+        ReintentarFuentesCommand = new ComandoAsync(
+            CargarFuentesAsync,
+            () => PuedeReintentarFuentes);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -363,6 +370,8 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
     public ICommand EscanearFormularioCommand { get; }
 
     public ICommand SincronizarFuentesCommand { get; }
+
+    public ICommand ReintentarFuentesCommand { get; }
 
     public ObservableCollection<FichaBibliotecaVista> Fichas { get; } = [];
 
@@ -792,9 +801,15 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
 
     public string TextoFuentesTitulo => MensajesFuentes.Titulo;
 
+    public string TextoFuentesExplicacion => MensajesFuentes.Explicacion;
+
     public string TextoFuentesCargando => MensajesFuentes.Cargando;
 
+    public string TextoFuentesReintentar => MensajesFuentes.Reintentar;
+
     public string TextoFuentesSinFuentes => MensajesFuentes.SinFuentes;
+
+    public string TextoFuentesSinFuentesAyuda => MensajesFuentes.SinFuentesAyuda;
 
     public string TextoFuentesSincronizar => MensajesFuentes.Sincronizar;
 
@@ -811,6 +826,8 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
     public string TextoFuentesSinEjecuciones => MensajesFuentes.SinEjecuciones;
 
     public string TextoFuentesProcedencia => MensajesFuentes.Procedencia;
+
+    public string TextoFuentesCargandoProcedencia => MensajesFuentes.CargandoProcedencia;
 
     public string TextoFuentesMapeos => MensajesFuentes.Mapeos;
 
@@ -863,6 +880,7 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
             if (Set(ref _errorFuentes, value))
             {
                 OnPropertyChanged(nameof(HayErrorFuentes));
+                NotificarFuentes();
             }
         }
     }
@@ -959,15 +977,26 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
 
     public bool HayFuentes => Fuentes.Count > 0;
 
+    public bool HayFuentesActivas => Fuentes.Any(fuente => fuente.Activa);
+
     public bool MostrarSinFuentes => HaySesion && !CargandoFuentes && !HayErrorFuentes && !HayFuentes;
+
+    public bool MostrarSincronizarFuentes => HaySesion && !CargandoFuentes
+        && !HayErrorFuentes && HayFuentesActivas;
 
     public bool HayConflictos => Conflictos.Count > 0;
 
-    public bool MostrarSinConflictos => HaySesion && !CargandoFuentes && !HayErrorFuentes && !HayConflictos;
+    public bool MostrarConflictosFuentes => HaySesion && !CargandoFuentes
+        && !HayErrorFuentes && (HayFuentes || HayConflictos);
+
+    public bool MostrarSinConflictos => MostrarConflictosFuentes && !HayConflictos;
 
     public bool HayEjecuciones => Ejecuciones.Count > 0;
 
-    public bool MostrarSinEjecuciones => HaySesion && !CargandoFuentes && !HayErrorFuentes && !HayEjecuciones;
+    public bool MostrarEjecucionesFuentes => HaySesion && !CargandoFuentes
+        && !HayErrorFuentes && (HayFuentes || HayEjecuciones);
+
+    public bool MostrarSinEjecuciones => MostrarEjecucionesFuentes && !HayEjecuciones;
 
     public bool HayMapeos => Mapeos.Count > 0;
 
@@ -980,6 +1009,8 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
 
     public bool PuedeSincronizar => HaySesion && !Sincronizando && !Operando && !Guardando
         && !Importando && !CargandoFuentes;
+
+    public bool PuedeReintentarFuentes => HaySesion && !CargandoFuentes;
 
     public bool PuedeResolver => HaySesion && !Sincronizando && !Operando && !Guardando && !Importando;
 
@@ -1010,7 +1041,7 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
         {
             throw;
         }
-        catch (Exception ex) when (ex is ErrorApiException or HttpRequestException)
+        catch (Exception)
         {
             ErrorFuentes = MensajesFuentes.Error;
         }
@@ -1214,7 +1245,7 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
             {
                 SincronizarCommand = new ComandoAsync(
                     () => SincronizarFuentesAsync(fuente.Alias),
-                    () => PuedeSincronizar),
+                    () => fuente.Activa && PuedeSincronizar),
             };
             Fuentes.Add(vista);
         }
@@ -1330,11 +1361,16 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
     private void NotificarFuentes()
     {
         OnPropertyChanged(nameof(HayFuentes));
+        OnPropertyChanged(nameof(HayFuentesActivas));
         OnPropertyChanged(nameof(MostrarSinFuentes));
+        OnPropertyChanged(nameof(MostrarSincronizarFuentes));
         OnPropertyChanged(nameof(HayConflictos));
+        OnPropertyChanged(nameof(MostrarConflictosFuentes));
         OnPropertyChanged(nameof(MostrarSinConflictos));
         OnPropertyChanged(nameof(HayEjecuciones));
+        OnPropertyChanged(nameof(MostrarEjecucionesFuentes));
         OnPropertyChanged(nameof(MostrarSinEjecuciones));
+        OnPropertyChanged(nameof(PuedeReintentarFuentes));
     }
 
     private void ActualizarHabilitacionFuentes()
@@ -1343,7 +1379,7 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
         var puedeResolver = PuedeResolver;
         foreach (var fuente in Fuentes)
         {
-            fuente.Habilitado = puedeSincronizar;
+            fuente.Habilitado = puedeSincronizar && fuente.Activa;
         }
 
         foreach (var conflicto in Conflictos)
@@ -1405,7 +1441,7 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
         Sesion.PropertyChanged -= _alCambiarPropiedadSesion;
     }
 
-    public async Task IniciarAsync(CancellationToken ct = default)
+    public async Task IniciarAsync(bool conFuentes = false, CancellationToken ct = default)
     {
         if (_iniciado)
         {
@@ -1415,18 +1451,29 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
                 return;
             }
 
-            if (FormularioVisible)
+            Task? tareaFuentes = conFuentes ? CargarFuentesAsync(ct) : null;
+            try
             {
-                return;
-            }
+                if (FormularioVisible)
+                {
+                    return;
+                }
 
-            if (ViendoDetalle && FichaActual is not null)
-            {
-                await RecargarFichaActualAsync(ct);
+                if (ViendoDetalle && FichaActual is not null)
+                {
+                    await RecargarFichaActualAsync(ct);
+                }
+                else if (!_listaCargada)
+                {
+                    await CargarAsync(ct);
+                }
             }
-            else if (!_listaCargada)
+            finally
             {
-                await CargarAsync(ct);
+                if (tareaFuentes is not null)
+                {
+                    await tareaFuentes;
+                }
             }
 
             return;
@@ -1434,6 +1481,7 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
 
         _iniciado = true;
         Cargando = true;
+        Task? fuentesIniciales = null;
 
         try
         {
@@ -1441,6 +1489,11 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
             if (!HaySesion)
             {
                 return;
+            }
+
+            if (conFuentes)
+            {
+                fuentesIniciales = CargarFuentesAsync(ct);
             }
 
             if (_nuevaInicial)
@@ -1468,6 +1521,10 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
         finally
         {
             Cargando = false;
+            if (fuentesIniciales is not null)
+            {
+                await fuentesIniciales;
+            }
         }
     }
 
@@ -2319,6 +2376,7 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(HaySesion));
         OnPropertyChanged(nameof(SinSesion));
         NotificarVistas();
+        NotificarFuentes();
         NotificarPermisos();
     }
 

@@ -1159,6 +1159,7 @@ public sealed class BibliotecaViewModelTests
         Assert.True(vistaFuente.Configurada);
         Assert.False(vistaFuente.HayError);
         Assert.True(vistaFuente.Habilitado);
+        Assert.True(vistaFuente.MostrarSincronizar);
 
         var vistaConflicto = Assert.Single(contexto.Vm.Conflictos);
         Assert.Equal("Posible duplicado", vistaConflicto.TipoTexto);
@@ -1179,14 +1180,22 @@ public sealed class BibliotecaViewModelTests
         Assert.False(vistaEjecucion.HayError);
 
         Assert.True(contexto.Vm.HayFuentes);
+        Assert.True(contexto.Vm.HayFuentesActivas);
         Assert.False(contexto.Vm.MostrarSinFuentes);
+        Assert.True(contexto.Vm.MostrarSincronizarFuentes);
         Assert.True(contexto.Vm.HayConflictos);
+        Assert.True(contexto.Vm.MostrarConflictosFuentes);
         Assert.False(contexto.Vm.MostrarSinConflictos);
         Assert.True(contexto.Vm.HayEjecuciones);
+        Assert.True(contexto.Vm.MostrarEjecucionesFuentes);
         Assert.False(contexto.Vm.MostrarSinEjecuciones);
         Assert.True(contexto.Vm.PuedeSincronizar);
         Assert.True(contexto.Vm.PuedeResolver);
         Assert.False(contexto.Vm.CargandoFuentes);
+        Assert.Equal(Comicteca.Client.Fuentes.Explicacion, contexto.Vm.TextoFuentesExplicacion);
+        Assert.Equal(
+            Comicteca.Client.Fuentes.SinFuentesAyuda,
+            contexto.Vm.TextoFuentesSinFuentesAyuda);
     }
 
     [Fact]
@@ -1201,9 +1210,66 @@ public sealed class BibliotecaViewModelTests
         Assert.Empty(contexto.Vm.Conflictos);
         Assert.Empty(contexto.Vm.Ejecuciones);
         Assert.False(contexto.Vm.HayFuentes);
+        Assert.False(contexto.Vm.HayFuentesActivas);
         Assert.True(contexto.Vm.MostrarSinFuentes);
+        Assert.False(contexto.Vm.MostrarSincronizarFuentes);
+        Assert.False(contexto.Vm.MostrarConflictosFuentes);
+        Assert.False(contexto.Vm.MostrarSinConflictos);
+        Assert.False(contexto.Vm.MostrarEjecucionesFuentes);
+        Assert.False(contexto.Vm.MostrarSinEjecuciones);
+    }
+
+    [Fact]
+    public async Task Cargar_fuentes_solo_inactivas_oculta_sincronizar_todas()
+    {
+        var contexto = Crear(api: ApiDeBiblioteca(fuentes: [Fuente(activa: false)]));
+        await contexto.Vm.IniciarAsync();
+
+        await contexto.Vm.CargarFuentesAsync();
+
+        Assert.True(contexto.Vm.HayFuentes);
+        Assert.False(contexto.Vm.HayFuentesActivas);
+        Assert.False(contexto.Vm.MostrarSincronizarFuentes);
+        Assert.False(contexto.Vm.MostrarSinFuentes);
+        Assert.True(contexto.Vm.MostrarConflictosFuentes);
         Assert.True(contexto.Vm.MostrarSinConflictos);
+        Assert.True(contexto.Vm.MostrarEjecucionesFuentes);
         Assert.True(contexto.Vm.MostrarSinEjecuciones);
+
+        var vista = Assert.Single(contexto.Vm.Fuentes);
+        Assert.False(vista.MostrarEstado);
+        Assert.False(vista.MostrarSincronizar);
+        Assert.False(vista.Habilitado);
+        Assert.Equal("API JSON · Inactiva", vista.TextoTipo);
+        Assert.Equal(Comicteca.Client.Fuentes.Inactiva, vista.EstadoVisible);
+    }
+
+    [Fact]
+    public async Task Reintentar_fuentes_tras_error_recarga_y_limpia_el_error()
+    {
+        var fallo = true;
+        var contexto = Crear(api: ApiDeBiblioteca(
+            fuentes: [Fuente()],
+            especial: peticion => fallo
+                && peticion.Method == HttpMethod.Get
+                && peticion.RequestUri?.AbsolutePath == "/api/fuentes"
+                ? ServidorFalso.Respuesta(HttpStatusCode.InternalServerError, "{}")
+                : null));
+
+        await contexto.Vm.IniciarAsync(conFuentes: true);
+        Assert.Equal(Comicteca.Client.Fuentes.Error, contexto.Vm.ErrorFuentes);
+        Assert.True(contexto.Vm.HayErrorFuentes);
+        Assert.True(contexto.Vm.PuedeReintentarFuentes);
+        Assert.Equal(Comicteca.Client.Fuentes.Reintentar, contexto.Vm.TextoFuentesReintentar);
+
+        fallo = false;
+        await ((ComandoAsync)contexto.Vm.ReintentarFuentesCommand).EjecutarAsync();
+
+        Assert.Null(contexto.Vm.ErrorFuentes);
+        Assert.False(contexto.Vm.HayErrorFuentes);
+        var vista = Assert.Single(contexto.Vm.Fuentes);
+        Assert.Equal("fuente-uno", vista.Alias);
+        Assert.True(vista.MostrarEstado);
     }
 
     [Fact]
@@ -1233,6 +1299,37 @@ public sealed class BibliotecaViewModelTests
         Assert.Equal(Comicteca.Client.Fuentes.Error, contexto.Vm.ErrorFuentes);
         Assert.True(contexto.Vm.HayErrorFuentes);
         Assert.False(contexto.Vm.MostrarSinFuentes);
+        Assert.False(contexto.Vm.CargandoFuentes);
+        Assert.Single(contexto.Vm.Fichas);
+    }
+
+    [Fact]
+    public async Task Iniciar_con_fuentes_carga_catalogo_y_fuentes_en_el_mismo_arranque()
+    {
+        var contexto = Crear(api: ApiDeBiblioteca(fuentes: [Fuente()]));
+
+        await contexto.Vm.IniciarAsync(conFuentes: true);
+
+        Assert.Single(contexto.Vm.Fichas);
+        var vista = Assert.Single(contexto.Vm.Fuentes);
+        Assert.Equal("fuente-uno", vista.Alias);
+        Assert.False(contexto.Vm.CargandoFuentes);
+        Assert.False(contexto.Vm.HayErrorFuentes);
+    }
+
+    [Fact]
+    public async Task Respuesta_mal_formada_de_fuentes_deja_error_y_no_tumba_el_catalogo()
+    {
+        var contexto = Crear(api: ApiDeBiblioteca(
+            especial: peticion => peticion.Method == HttpMethod.Get
+                && peticion.RequestUri?.AbsolutePath == "/api/fuentes"
+                ? ServidorFalso.Respuesta(HttpStatusCode.OK, "no-es-json")
+                : null));
+
+        await contexto.Vm.IniciarAsync(conFuentes: true);
+
+        Assert.Equal(Comicteca.Client.Fuentes.Error, contexto.Vm.ErrorFuentes);
+        Assert.True(contexto.Vm.HayErrorFuentes);
         Assert.False(contexto.Vm.CargandoFuentes);
         Assert.Single(contexto.Vm.Fichas);
     }

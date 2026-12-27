@@ -668,6 +668,16 @@ async function leerAlmacenamiento(pagina) {
       'la cabecera del Catálogo declara su separación de los estados de cuenta');
     check((await pagina.locator('.biblioteca-resumen').innerText()).trim().toLowerCase() === '0 fichas',
       'el Catálogo se abre con la búsqueda del código ausente sin fichas');
+    await pagina.locator('.biblioteca-fuentes-vacio').waitFor({ timeout: 30000 });
+    const fuentesCatalogo = await pagina.locator('.biblioteca-fuentes').innerText();
+    check(fuentesCatalogo.includes('recuperan la colección personal')
+        && fuentesCatalogo.includes('No hay fuentes externas configuradas.'),
+    'el Catálogo explica las fuentes externas y muestra que no hay ninguna configurada');
+    check(await pagina.locator('.biblioteca-fuentes')
+      .getByRole('button', { name: 'Sincronizar fuentes', exact: true }).count() === 0,
+    'el Catálogo no ofrece sincronizar fuentes si no hay ninguna activa');
+    check(await pagina.locator('.biblioteca-fuentes .biblioteca-subseccion').count() === 0,
+      'sin fuentes ni datos no aparecen cabeceras vacías de conflictos ni ejecuciones');
 
     await pagina.getByRole('button', { name: 'Crear ficha con este código' }).click();
     await pagina.locator('#dialogo-ficha').waitFor({ state: 'visible', timeout: 30000 });

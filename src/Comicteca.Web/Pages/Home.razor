@@ -32,7 +32,10 @@
     <Authorized>
         <header class="detalle-cabecera">
             <h1>@MiColeccion.Titulo</h1>
-            <p class="editorial">@ResumenEstados</p>
+            @if (!Cargando && Error is null)
+            {
+                <p class="editorial">@ResumenEstados</p>
+            }
         </header>
 
         <form class="busqueda-codigo busqueda-destacada" @onsubmit="BuscarCodigoAsync" @onsubmit:preventDefault>
@@ -119,7 +122,6 @@
         else
         {
             <div class="barra-coleccion">
-                <p class="resumen">@MiColeccion.Tengo: @_coleccion.TotalTengo · @MiColeccion.Leido: @_coleccion.TotalLeido</p>
                 <div class="barra-acciones">
                     <a class="boton boton-secundario" href="biblioteca">Catálogo</a>
                     <button type="button" class="boton boton-secundario"

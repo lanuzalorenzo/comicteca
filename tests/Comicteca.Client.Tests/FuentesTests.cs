@@ -33,6 +33,17 @@ public sealed class FuentesTests
     [Fact]
     public void Los_textos_de_sincronizacion_y_estados_son_compartidos()
     {
+        Assert.Equal("Fuentes y sincronización", Fuentes.Titulo);
+        Assert.Equal(
+            "Las fuentes externas son conectores con catálogos editoriales que se configuran fuera de la aplicación para traer datos al Catálogo local. No recuperan la colección personal.",
+            Fuentes.Explicacion);
+        Assert.Equal("No hay fuentes externas configuradas.", Fuentes.SinFuentes);
+        Assert.Equal(
+            "El Catálogo se mantiene a mano o con la importación CSV. Configura una fuente solo si quieres sincronizar novedades editoriales.",
+            Fuentes.SinFuentesAyuda);
+        Assert.Equal("Cargando fuentes…", Fuentes.Cargando);
+        Assert.Equal("Reintentar fuentes", Fuentes.Reintentar);
+        Assert.Equal("Cargando procedencia…", Fuentes.CargandoProcedencia);
         Assert.Equal(Fuentes.SinFuentesActivas, Fuentes.SincronizacionCompletada(0));
         Assert.Equal("Sincronización completada: 1 ejecución.", Fuentes.SincronizacionCompletada(1));
         Assert.Equal("Sincronización completada: 3 ejecuciones.", Fuentes.SincronizacionCompletada(3));

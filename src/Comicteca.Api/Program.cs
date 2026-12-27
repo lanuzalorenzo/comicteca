@@ -564,6 +564,7 @@ using (var ambito = app.Services.CreateScope())
         ?? Path.Combine(AppContext.BaseDirectory, "data", "coleccion.csv");
     var cuentaPermitida = builder.Configuration["Autenticacion:CuentaPermitida"];
     await CsvSeeder.SembrarAsync(db, rutaCsv, cuentaPermitida);
+    await RecuperacionDeColeccionHeredada.RecuperarAsync(db);
     if (!string.IsNullOrWhiteSpace(cuentaPermitida))
     {
         await ReclamacionDeCuenta.ReclamarAsync(db, cuentaPermitida);

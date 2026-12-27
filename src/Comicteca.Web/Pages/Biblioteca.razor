@@ -210,8 +210,12 @@
                 }
             </section>
 
-            <section class="biblioteca-fuentes" aria-labelledby="titulo-biblioteca-fuentes">
-                <h2 id="titulo-biblioteca-fuentes" class="panel-titulo">@TextosFuentes.Titulo</h2>
+            <section class="biblioteca-fuentes" aria-labelledby="titulo-biblioteca-fuentes" aria-busy="@(CargandoFuentes ? "true" : "false")">
+                <header class="biblioteca-fuentes-cabecera">
+                    <h2 id="titulo-biblioteca-fuentes" class="biblioteca-seccion-titulo">@TextosFuentes.Titulo</h2>
+                    <p class="biblioteca-ayuda">@TextosFuentes.Explicacion</p>
+                </header>
+
                 @if (CargandoFuentes)
                 {
                     <p class="aviso estado-carga" role="status" aria-live="polite">
@@ -222,6 +226,11 @@
                 @if (ErrorFuentes is not null)
                 {
                     <p class="aviso error" role="alert">@ErrorFuentes</p>
+                    <div class="acciones">
+                        <button type="button" class="boton boton-secundario"
+                                disabled="@CargandoFuentes"
+                                @onclick="CargarFuentesAsync">@TextosFuentes.Reintentar</button>
+                    </div>
                 }
                 @if (MensajeFuentes is not null)
                 {
@@ -234,124 +243,148 @@
                         <span>@TextosFuentes.Sincronizando</span>
                     </p>
                 }
-                <div class="acciones">
-                    <button type="button" class="boton"
-                            disabled="@(SincronizandoFuentes || Operando || GuardandoFicha || Importando)"
-                            @onclick="() => SincronizarFuentesAsync(null)">@TextosFuentes.Sincronizar</button>
-                </div>
 
-                @if (_fuentesCargadas && !HayErrorFuentes && _fuentes.Length == 0)
+                @if (_fuentesCargadas && !HayErrorFuentes)
                 {
-                    <p class="aviso">@TextosFuentes.SinFuentes</p>
-                }
-                else if (_fuentes.Length > 0)
-                {
-                    <ul class="biblioteca-lista" aria-label="@TextosFuentes.Titulo">
-                        @foreach (var fuente in _fuentes)
+                    @if (_fuentes.Length == 0)
+                    {
+                        <div class="biblioteca-fuentes-vacio">
+                            <p class="aviso">@TextosFuentes.SinFuentes</p>
+                            <p class="biblioteca-detalle">@TextosFuentes.SinFuentesAyuda</p>
+                        </div>
+                    }
+                    else
+                    {
+                        @if (HayFuentesActivas)
                         {
-                            <li class="biblioteca-fuente" @key="fuente.Alias">
-                                <h3 class="biblioteca-titulo">@fuente.Alias</h3>
-                                <p class="biblioteca-detalle">
-                                    @TextosFuentes.FormatoFuente(fuente.Formato) · @(fuente.Activa ? TextosFuentes.Activa : TextosFuentes.Inactiva)
-                                </p>
-                                <p class="biblioteca-codigo">@TextosFuentes.EstadoVisible(fuente)</p>
-                                @if (!string.IsNullOrWhiteSpace(fuente.UltimoError))
-                                {
-                                    <p class="aviso error" role="alert">@fuente.UltimoError</p>
-                                }
-                                <div class="biblioteca-acciones-ficha">
-                                    <button type="button" class="boton boton-secundario"
-                                            disabled="@(SincronizandoFuentes || Operando || GuardandoFicha || Importando)"
-                                            @onclick="() => SincronizarFuentesAsync(fuente.Alias)">@TextosFuentes.SincronizarFuente</button>
-                                </div>
-                            </li>
+                            <div class="acciones">
+                                <button type="button" class="boton boton-secundario"
+                                        disabled="@(SincronizandoFuentes || Operando || GuardandoFicha || Importando)"
+                                        @onclick="() => SincronizarFuentesAsync(null)">@TextosFuentes.Sincronizar</button>
+                            </div>
                         }
-                    </ul>
-                }
+                        <ul class="biblioteca-lista biblioteca-fuentes-lista" aria-label="@TextosFuentes.Titulo">
+                            @foreach (var fuente in _fuentes)
+                            {
+                                <li class="biblioteca-fuente" @key="fuente.Alias">
+                                    <p class="biblioteca-etiqueta">@TextosFuentes.FormatoFuente(fuente.Formato)</p>
+                                    <h3 class="biblioteca-titulo">@fuente.Alias</h3>
+                                    <p class="biblioteca-detalle">
+                                        @(fuente.Activa
+                                            ? $"{TextosFuentes.Activa} · {TextosFuentes.EstadoVisible(fuente)}"
+                                            : TextosFuentes.Inactiva)
+                                    </p>
+                                    @if (!string.IsNullOrWhiteSpace(fuente.UltimoError))
+                                    {
+                                        <p class="aviso error" role="alert">@fuente.UltimoError</p>
+                                    }
+                                    @if (fuente.Activa)
+                                    {
+                                        <div class="biblioteca-acciones-ficha">
+                                            <button type="button" class="boton boton-secundario"
+                                                    disabled="@(SincronizandoFuentes || Operando || GuardandoFicha || Importando)"
+                                                    @onclick="() => SincronizarFuentesAsync(fuente.Alias)">@TextosFuentes.SincronizarFuente</button>
+                                        </div>
+                                    }
+                                </li>
+                            }
+                        </ul>
+                    }
 
-                <h3 class="panel-titulo">@TextosFuentes.Conflictos</h3>
-                @if (ErrorConflictos is not null)
-                {
-                    <p class="aviso error" role="alert">@ErrorConflictos</p>
-                }
-                @if (_fuentesCargadas && !HayErrorFuentes && _conflictos.Length == 0)
-                {
-                    <p class="aviso">@TextosFuentes.SinConflictos</p>
-                }
-                else if (_conflictos.Length > 0)
-                {
-                    <ul class="biblioteca-lista" aria-label="@TextosFuentes.Conflictos">
-                        @foreach (var conflicto in _conflictos)
-                        {
-                            <li class="biblioteca-conflicto" @key="conflicto.Id">
-                                <p class="biblioteca-etiqueta">@conflicto.AliasFuente</p>
-                                <h4 class="biblioteca-titulo">@TextosFuentes.TipoConflicto(conflicto.Tipo)</h4>
-                                <p class="biblioteca-detalle">@TextosFuentes.EstadoConflicto(conflicto.Estado)</p>
-                                <p class="biblioteca-detalle">@TextosFuentes.DetalleConflicto(conflicto)</p>
-                                @if (!string.IsNullOrWhiteSpace(conflicto.UrlOrigen))
-                                {
-                                    <p class="biblioteca-codigo">@conflicto.UrlOrigen</p>
-                                }
-                                <div class="biblioteca-acciones-ficha">
-                                    @if (EsConflictoPendiente(conflicto) && conflicto.FichaBibliotecaId is not null)
+                    @if (_fuentes.Length > 0 || _conflictos.Length > 0)
+                    {
+                        <div class="biblioteca-subseccion">
+                            <h3 class="biblioteca-subtitulo">@TextosFuentes.Conflictos</h3>
+                            @if (ErrorConflictos is not null)
+                            {
+                                <p class="aviso error" role="alert">@ErrorConflictos</p>
+                            }
+                            @if (_conflictos.Length == 0)
+                            {
+                                <p class="aviso">@TextosFuentes.SinConflictos</p>
+                            }
+                            else
+                            {
+                                <ul class="biblioteca-lista" aria-label="@TextosFuentes.Conflictos">
+                                    @foreach (var conflicto in _conflictos)
                                     {
-                                        <button type="button" class="boton"
-                                                disabled="@(SincronizandoFuentes || Operando || GuardandoFicha || Importando)"
-                                                @onclick="() => AplicarConflictoAsync(conflicto)">@TextosFuentes.Aplicar</button>
+                                        <li class="biblioteca-conflicto" @key="conflicto.Id">
+                                            <p class="biblioteca-etiqueta">@conflicto.AliasFuente</p>
+                                            <h4 class="biblioteca-titulo">@TextosFuentes.TipoConflicto(conflicto.Tipo)</h4>
+                                            <p class="biblioteca-detalle">@TextosFuentes.EstadoConflicto(conflicto.Estado)</p>
+                                            <p class="biblioteca-detalle">@TextosFuentes.DetalleConflicto(conflicto)</p>
+                                            @if (!string.IsNullOrWhiteSpace(conflicto.UrlOrigen))
+                                            {
+                                                <p class="biblioteca-codigo">@conflicto.UrlOrigen</p>
+                                            }
+                                            <div class="biblioteca-acciones-ficha">
+                                                @if (EsConflictoPendiente(conflicto) && conflicto.FichaBibliotecaId is not null)
+                                                {
+                                                    <button type="button" class="boton"
+                                                            disabled="@(SincronizandoFuentes || Operando || GuardandoFicha || Importando)"
+                                                            @onclick="() => AplicarConflictoAsync(conflicto)">@TextosFuentes.Aplicar</button>
+                                                }
+                                                @if (EsPosibleDuplicadoPendiente(conflicto))
+                                                {
+                                                    <button type="button" class="boton"
+                                                            disabled="@(SincronizandoFuentes || Operando || GuardandoFicha || Importando)"
+                                                            @onclick="() => CrearConflictoAsync(conflicto)">@TextosFuentes.Crear</button>
+                                                }
+                                                @if (EsConflictoPendiente(conflicto))
+                                                {
+                                                    <button type="button" class="boton boton-secundario"
+                                                            disabled="@(SincronizandoFuentes || Operando || GuardandoFicha || Importando)"
+                                                            @onclick="() => DescartarConflictoAsync(conflicto)">@TextosFuentes.Descartar</button>
+                                                }
+                                            </div>
+                                            @if (conflicto.CandidatosIds.Length > 0)
+                                            {
+                                                <ul class="biblioteca-candidatos" aria-label="Candidatos">
+                                                    @foreach (var candidatoId in conflicto.CandidatosIds)
+                                                    {
+                                                        <li @key="candidatoId">
+                                                            <span>Ficha @candidatoId.ToString("D")</span>
+                                                            <button type="button" class="boton boton-secundario"
+                                                                    disabled="@(SincronizandoFuentes || Operando || GuardandoFicha || Importando)"
+                                                                    @onclick="() => VincularCandidatoAsync(conflicto, candidatoId)">@TextosFuentes.Vincular</button>
+                                                        </li>
+                                                    }
+                                                </ul>
+                                            }
+                                        </li>
                                     }
-                                    @if (EsPosibleDuplicadoPendiente(conflicto))
-                                    {
-                                        <button type="button" class="boton"
-                                                disabled="@(SincronizandoFuentes || Operando || GuardandoFicha || Importando)"
-                                                @onclick="() => CrearConflictoAsync(conflicto)">@TextosFuentes.Crear</button>
-                                    }
-                                    @if (EsConflictoPendiente(conflicto))
-                                    {
-                                        <button type="button" class="boton boton-secundario"
-                                                disabled="@(SincronizandoFuentes || Operando || GuardandoFicha || Importando)"
-                                                @onclick="() => DescartarConflictoAsync(conflicto)">@TextosFuentes.Descartar</button>
-                                    }
-                                </div>
-                                @if (conflicto.CandidatosIds.Length > 0)
-                                {
-                                    <ul class="biblioteca-candidatos" aria-label="Candidatos">
-                                        @foreach (var candidatoId in conflicto.CandidatosIds)
-                                        {
-                                            <li @key="candidatoId">
-                                                <span>Ficha @candidatoId.ToString("D")</span>
-                                                <button type="button" class="boton boton-secundario"
-                                                        disabled="@(SincronizandoFuentes || Operando || GuardandoFicha || Importando)"
-                                                        @onclick="() => VincularCandidatoAsync(conflicto, candidatoId)">@TextosFuentes.Vincular</button>
-                                            </li>
-                                        }
-                                    </ul>
-                                }
-                            </li>
-                        }
-                    </ul>
-                }
+                                </ul>
+                            }
+                        </div>
+                    }
 
-                <h3 class="panel-titulo">@TextosFuentes.Ejecuciones</h3>
-                @if (_fuentesCargadas && !HayErrorFuentes && _ejecuciones.Length == 0)
-                {
-                    <p class="aviso">@TextosFuentes.SinEjecuciones</p>
-                }
-                else if (_ejecuciones.Length > 0)
-                {
-                    <ul class="biblioteca-lista" aria-label="@TextosFuentes.Ejecuciones">
-                        @foreach (var ejecucion in _ejecuciones)
-                        {
-                            <li class="biblioteca-ejecucion" @key="ejecucion.Id">
-                                <h4 class="biblioteca-titulo">@ejecucion.AliasFuente · @TextosFuentes.EstadoEjecucion(ejecucion.Estado)</h4>
-                                <p class="biblioteca-codigo">@TextosFuentes.Fecha(ejecucion.FechaInicioUtc)</p>
-                                <p class="biblioteca-detalle">@TextosFuentes.ResumenEjecucion(ejecucion)</p>
-                                @if (!string.IsNullOrWhiteSpace(ejecucion.MensajeError))
-                                {
-                                    <p class="aviso error" role="alert">@ejecucion.MensajeError</p>
-                                }
-                            </li>
-                        }
-                    </ul>
+                    @if (_fuentes.Length > 0 || _ejecuciones.Length > 0)
+                    {
+                        <div class="biblioteca-subseccion">
+                            <h3 class="biblioteca-subtitulo">@TextosFuentes.Ejecuciones</h3>
+                            @if (_ejecuciones.Length == 0)
+                            {
+                                <p class="aviso">@TextosFuentes.SinEjecuciones</p>
+                            }
+                            else
+                            {
+                                <ul class="biblioteca-lista" aria-label="@TextosFuentes.Ejecuciones">
+                                    @foreach (var ejecucion in _ejecuciones)
+                                    {
+                                        <li class="biblioteca-ejecucion" @key="ejecucion.Id">
+                                            <h4 class="biblioteca-titulo">@ejecucion.AliasFuente · @TextosFuentes.EstadoEjecucion(ejecucion.Estado)</h4>
+                                            <p class="biblioteca-codigo">@TextosFuentes.Fecha(ejecucion.FechaInicioUtc)</p>
+                                            <p class="biblioteca-detalle">@TextosFuentes.ResumenEjecucion(ejecucion)</p>
+                                            @if (!string.IsNullOrWhiteSpace(ejecucion.MensajeError))
+                                            {
+                                                <p class="aviso error" role="alert">@ejecucion.MensajeError</p>
+                                            }
+                                        </li>
+                                    }
+                                </ul>
+                            }
+                        </div>
+                    }
                 }
             </section>
 
@@ -413,7 +446,7 @@
                 {
                     <p class="aviso estado-carga" role="status" aria-live="polite">
                         <span class="cargador" aria-hidden="true"></span>
-                        <span>@TextosFuentes.Cargando</span>
+                        <span>@TextosFuentes.CargandoProcedencia</span>
                     </p>
                 }
                 @if (ErrorProcedencia is not null)
@@ -591,7 +624,10 @@
     private ConflictoSincronizacionDto[] _conflictos = [];
     private EjecucionSincronizacionDto[] _ejecuciones = [];
     private bool _fuentesCargadas;
+    private int _versionFuentes;
+    private bool _descartado;
     private bool CargandoFuentes { get; set; }
+    private bool HayFuentesActivas => _fuentes.Any(fuente => fuente.Activa);
     private bool SincronizandoFuentes { get; set; }
     private string? ErrorFuentes { get; set; }
     private string? MensajeFuentes { get; set; }
@@ -682,7 +718,9 @@
         CodigoFaltante = null;
         CodigoEncontrado = null;
 
-        await CargarFuentesAsync();
+        // Las fuentes se cargan en paralelo y no bloquean el catálogo: su
+        // sección es secundaria y se actualiza sola al terminar las consultas.
+        _ = CargarFuentesAsync();
 
         if (!string.IsNullOrWhiteSpace(codigo))
         {
@@ -719,8 +757,8 @@
     private async Task ReintentarAsync()
     {
         Cargando = true;
+        _ = CargarFuentesAsync();
         await CargarAsync(1, esInicial: true);
-        await CargarFuentesAsync();
     }
 
     private async Task BuscarDesdeFormularioAsync()
@@ -1286,20 +1324,40 @@
 
     private async Task CargarFuentesAsync()
     {
+        var version = ++_versionFuentes;
         CargandoFuentes = true;
         ErrorFuentes = null;
         ErrorConflictos = null;
         try
         {
-            await RecargarFuentesAsync();
+            var tareaFuentes = LeerFuentesAsync();
+            var tareaConflictos = LeerConflictosAsync();
+            var tareaEjecuciones = LeerEjecucionesAsync();
+            await Task.WhenAll(tareaFuentes, tareaConflictos, tareaEjecuciones);
+            if (version != _versionFuentes || _descartado)
+            {
+                return;
+            }
+
+            _fuentes = await tareaFuentes;
+            _conflictos = await tareaConflictos;
+            _ejecuciones = await tareaEjecuciones;
+            _fuentesCargadas = true;
         }
         catch (Exception)
         {
-            ErrorFuentes = TextosFuentes.Error;
+            if (version == _versionFuentes && !_descartado)
+            {
+                ErrorFuentes = TextosFuentes.Error;
+            }
         }
         finally
         {
-            CargandoFuentes = false;
+            if (version == _versionFuentes && !_descartado)
+            {
+                CargandoFuentes = false;
+                await InvokeAsync(StateHasChanged);
+            }
         }
     }
 
@@ -1556,6 +1614,8 @@
 
     public void Dispose()
     {
+        _descartado = true;
+        _versionFuentes++;
         _carga?.Cancel();
         _carga = null;
     }
