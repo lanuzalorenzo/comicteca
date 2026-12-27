@@ -84,6 +84,9 @@ La web y el cliente Android son dos clientes del mismo API. El contrato, el mode
 
 ## Interfaz
 
+- El diseño de la web y Android parte de la identidad de marca: paleta, tipografía, espacio, forma, estados, foco y copy. La web y Android son dos renderizados de una misma especificación; no se inventan tokens, colores, componentes ni patrones por plataforma.
+- Toda pantalla nueva o cambio de patrón se especifica por escrito antes de programar: estructura, jerarquía, estados —carga, vacío, error con reintento, éxito—, foco y comportamiento adaptable. La especificación concreta del repo vive aquí y en `docs/`.
+- La comprobación de interfaz se hace sobre capturas o medición real a 320, 375, 768, 1024 y 1440 px; la lectura del CSS, Razor o XAML no aprueba un layout. Sin medición el cambio queda **Parcial**.
 - La pantalla principal es «Mi colección»: grupos por obra y editorial derivados del Catálogo con los recuentos de «Tengo» y «Leído» de la cuenta. Cada obra abre `/obra/{ObraId}?editorial=` con todas las fichas del Catálogo de esa obra y editorial, cada una con botones independientes «Tengo» y «Leído». Se permite «Leído» sin «Tengo»; quitar las dos marcas elimina la asociación sin tocar el Catálogo. No hay alta libre de series ni tomos ni ruta `/serie/{id}`; `Serie.razor` y `SerieViewModel` se retiraron.
 - «Mi colección» pagina de 24 en 24 y filtra por editorial y texto en la API en un panel a la izquierda en escritorio, plegable con un botón; en móvil ocupa el ancho y se pliega. Cambiar el filtro reinicia la página. La búsqueda por EAN/ISBN y el botón «Escanear» quedan visibles de entrada, fuera del panel plegado.
 - Las acciones destructivas viven en el detalle y piden confirmación.
@@ -150,7 +153,7 @@ La documentación publicada —README, `docs/` y bitácora— no menciona asiste
 
 ## Identidad visual
 
-Un solo tema, oscuro. Valores en línea, sin depender de hojas externas:
+Un solo tema, oscuro, basado en la paleta de la marca. Hoy los valores viven en línea en el CSS web y en los recursos de Android, sin un tema compartido consumido de [`core/identidad`](https://github.com/lanuzalorenzo/core/tree/main/identidad) fijado a versión; el pie web copia `identidad-v1.3.0`. La tabla siguiente es la referencia vigente y no se añaden hex nuevos:
 
 | Rol | Valor |
 |---|---|
