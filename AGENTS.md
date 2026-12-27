@@ -82,6 +82,16 @@ La web y el cliente Android son dos clientes del mismo API. El contrato, el mode
 - Un control general que falte se resuelve en `shared-dotnet` o en las acciones de `core`, como el resto; no se copia. Los paquetes estándar —MSAL, resiliencia, Serilog, OpenTelemetry— se usan por versión fijada y pasan por el CI.
 - La documentación de estados distingue web y Android cuando no estén al mismo nivel.
 
+## Código
+
+Se aplica la guía pública [Convenciones de código](https://github.com/lanuzalorenzo/shared-dotnet/blob/main/docs/convenciones-de-codigo.md), que es el estándar del portfolio:
+
+- **DDD pragmático:** invariantes en `Domain` (agregados sin `set` públicos y objetos de valor cuando hay regla), casos de uso y puertos en `Application`, adaptadores en `Infrastructure` y composición solo en el host; sin MediatR, AutoMapper, CQRS genérico ni repositorio genérico sin ADR. Se detalla en el [ADR 0016](docs/adr/0016-capas-y-ddd.md).
+- **SOLID:** una responsabilidad por clase, dependencias por constructor, interfaces pequeñas del consumidor, composición frente a herencia, sin service locator ni estado estático mutable; opciones tipadas validadas al arrancar.
+- **TDD y pruebas:** todo cambio de comportamiento empieza con una prueba que falla por la razón esperada; rojo-verde-refactor. Dominio y aplicación con dobles, sin red, reloj real ni esperas; infraestructura con base de prueba y fixtures sintéticos; contrato y arquitectura con pruebas propias. Un control nuevo entra con su prueba y no se debilita una prueba para que pase el código.
+- **Código limpio y errores:** nombres que dicen intención; funciones pequeñas, retorno temprano, sin código muerto ni comentado; comentar el porqué; sin abstracción especulativa ni duplicación de reglas o validaciones; el borde valida y devuelve ProblemDetails; excepciones solo para invariantes rotas; no capturar `Exception` genérica ni tragar errores.
+- **Configuración centralizada:** `Directory.Build.props` fija la compilación común (`Nullable`, `ImplicitUsings`, `TreatWarningsAsErrors`, `AnalysisLevel` `latest-recommended`, `EnforceCodeStyleInBuild`, `NuGetAudit` con `NU1901`–`NU1904` como errores) y `Directory.Packages.props` la única versión de cada paquete. Los `.csproj` no repiten esas propiedades ni llevan `Version`; `.editorconfig` solo desactiva un analizador con motivo escrito. Los proyectos que compilan contra un workload que fija sus propios paquetes, como el Android de MAUI (`Comicteca.App`), quedan fuera de `Directory.Packages.props` con `ManagePackageVersionsCentrally` en `false` y el motivo escrito en el `.csproj`; el resto de proyectos usan la versión centralizada.
+
 ## Interfaz
 
 - El diseño de la web y Android parte de la identidad de marca: paleta, tipografía, espacio, forma, estados, foco y copy. La web y Android son dos renderizados de una misma especificación; no se inventan tokens, colores, componentes ni patrones por plataforma.
@@ -257,7 +267,7 @@ El repositorio es público y el CI se comporta como tal. `.github/workflows/ci.y
 - **Documentación:** la acción `check-links` de `lanuzalorenzo/core` valida los enlaces relativos y las anclas.
 - **Interfaz:** la acción `browser-e2e` de `lanuzalorenzo/core` instala Chromium, arranca el emisor OIDC de prueba, la API y la web con una base temporal y ejecuta `tests/e2e` a 375 px con sesión. También restaura los paquetes con `packages: read`.
 - **Secretos:** la acción `gitleaks` de `lanuzalorenzo/core` escanea el historial completo.
-- **Dependencias:** auditoría de paquetes NuGet directos y transitivos, que hoy solo informa, informe de paquetes desactualizados, que tampoco bloquea, y de las dependencias npm de la prueba de interfaz con `npm audit --audit-level=high`, que falla con altas y críticas. El trabajo que restaura declara `packages: read`.
+- **Dependencias:** auditoría de paquetes NuGet directos y transitivos con `NuGetAudit` en modo `all`, que falla la restauración con `NU1901`–`NU1904` como errores; informe de paquetes desactualizados, que no bloquea; y dependencias npm de la prueba de interfaz con `npm audit --audit-level=high`, que falla con altas y críticas. El trabajo que restaura declara `packages: read`.
 - **Análisis estático:** la acción `sast` de `lanuzalorenzo/core` ejecuta CodeQL con `security-extended` sobre C# y publica el SARIF; el mismo trabajo compila la IaC de `infra/` con Bicep, comprueba que sus nombres salen de la función `nombre` y escanea el ARM resultante con Trivy en modo `azure-arm`. Declara `security-events: write` para los dos SARIF.
 - **Imágenes:** la acción `check-sshd-baseline` revisa los Dockerfiles, se construyen la API y la web y la acción `scan` pasa Trivy sobre cada imagen publicando su SARIF. Un paso comprueba con `id -u` que la web no arranca como root.
 
