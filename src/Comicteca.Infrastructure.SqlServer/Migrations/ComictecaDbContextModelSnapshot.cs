@@ -22,6 +22,36 @@ namespace Comicteca.Infrastructure.SqlServer.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("Comicteca.Domain.AsociacionCuenta", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CuentaId")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("FichaBibliotecaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Leido")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("Tengo")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FichaBibliotecaId");
+
+                    b.HasIndex("CuentaId", "FichaBibliotecaId")
+                        .IsUnique();
+
+                    b.ToTable("AsociacionesCuenta", (string)null);
+                });
+
             modelBuilder.Entity("Comicteca.Domain.Auditoria", b =>
                 {
                     b.Property<Guid>("Id")
@@ -86,6 +116,196 @@ namespace Comicteca.Infrastructure.SqlServer.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("ColeccionesBiblioteca", (string)null);
+                });
+
+            modelBuilder.Entity("Comicteca.Domain.ConflictoSincronizacion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AccionResolucion")
+                        .HasMaxLength(40)
+                        .HasColumnType("nvarchar(40)");
+
+                    b.Property<string>("AliasFuente")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("CandidatosIds")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("CodigoEan")
+                        .HasMaxLength(13)
+                        .HasColumnType("nvarchar(13)");
+
+                    b.Property<string>("Coleccion")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Edicion")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Editorial")
+                        .IsRequired()
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("FechaDeteccionUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("FechaResolucionUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("FichaBibliotecaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Huella")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("IdentificadorExterno")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<int?>("Numero")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Tipo")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Titulo")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("UrlOrigen")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FichaBibliotecaId");
+
+                    b.HasIndex("AliasFuente", "IdentificadorExterno", "Estado");
+
+                    b.ToTable("ConflictosSincronizacion", (string)null);
+                });
+
+            modelBuilder.Entity("Comicteca.Domain.CorreccionLocal", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("CodigoEan")
+                        .HasMaxLength(13)
+                        .HasColumnType("nvarchar(13)");
+
+                    b.Property<bool>("CodigoMarcado")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Coleccion")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("ColeccionMarcada")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Edicion")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("EdicionMarcada")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Editorial")
+                        .HasMaxLength(120)
+                        .HasColumnType("nvarchar(120)");
+
+                    b.Property<bool>("EditorialMarcada")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid>("FichaBibliotecaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("Numero")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("NumeroMarcado")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Titulo")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<bool>("TituloMarcado")
+                        .HasColumnType("bit");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FichaBibliotecaId")
+                        .IsUnique();
+
+                    b.ToTable("CorreccionesLocales", (string)null);
+                });
+
+            modelBuilder.Entity("Comicteca.Domain.EjecucionSincronizacion", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Actualizadas")
+                        .HasColumnType("int");
+
+                    b.Property<string>("AliasFuente")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("ConflictosCreados")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Estado")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("FechaFinUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("FechaInicioUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Invalidos")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Leidos")
+                        .HasColumnType("int");
+
+                    b.Property<string>("MensajeError")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("Nuevas")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Obsoletos")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("AliasFuente", "FechaInicioUtc");
+
+                    b.ToTable("EjecucionesSincronizacion", (string)null);
                 });
 
             modelBuilder.Entity("Comicteca.Domain.FichaBiblioteca", b =>
@@ -168,6 +388,88 @@ namespace Comicteca.Infrastructure.SqlServer.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("Cuarentena", (string)null);
+                });
+
+            modelBuilder.Entity("Comicteca.Domain.FuenteCatalogo", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("Activa")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Alias")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int>("Formato")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UltimaSincronizacionCorrectaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("UltimaSincronizacionUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UltimoError")
+                        .HasMaxLength(500)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<int>("UltimoEstado")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Alias")
+                        .IsUnique();
+
+                    b.ToTable("FuentesCatalogo", (string)null);
+                });
+
+            modelBuilder.Entity("Comicteca.Domain.MapeoExterno", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("AliasFuente")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime>("FechaConsultaUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("FichaBibliotecaId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Huella")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.Property<string>("IdentificadorExterno")
+                        .IsRequired()
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<bool>("Obsoleta")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("UrlOrigen")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("FichaBibliotecaId");
+
+                    b.HasIndex("AliasFuente", "IdentificadorExterno")
+                        .IsUnique();
+
+                    b.ToTable("MapeosExternos", (string)null);
                 });
 
             modelBuilder.Entity("Comicteca.Domain.ObraBiblioteca", b =>
@@ -253,11 +555,46 @@ namespace Comicteca.Infrastructure.SqlServer.Migrations
                     b.ToTable("Tomos", (string)null);
                 });
 
+            modelBuilder.Entity("Comicteca.Domain.AsociacionCuenta", b =>
+                {
+                    b.HasOne("Comicteca.Domain.FichaBiblioteca", null)
+                        .WithMany()
+                        .HasForeignKey("FichaBibliotecaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Comicteca.Domain.ConflictoSincronizacion", b =>
+                {
+                    b.HasOne("Comicteca.Domain.FichaBiblioteca", null)
+                        .WithMany()
+                        .HasForeignKey("FichaBibliotecaId")
+                        .OnDelete(DeleteBehavior.SetNull);
+                });
+
+            modelBuilder.Entity("Comicteca.Domain.CorreccionLocal", b =>
+                {
+                    b.HasOne("Comicteca.Domain.FichaBiblioteca", null)
+                        .WithMany()
+                        .HasForeignKey("FichaBibliotecaId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("Comicteca.Domain.FichaBiblioteca", b =>
                 {
                     b.HasOne("Comicteca.Domain.ObraBiblioteca", null)
                         .WithMany()
                         .HasForeignKey("ObraId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Comicteca.Domain.MapeoExterno", b =>
+                {
+                    b.HasOne("Comicteca.Domain.FichaBiblioteca", null)
+                        .WithMany()
+                        .HasForeignKey("FichaBibliotecaId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

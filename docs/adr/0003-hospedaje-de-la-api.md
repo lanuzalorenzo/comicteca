@@ -10,7 +10,7 @@ La fase 2 pide una dirección propia con factura de 0 €. El plan nombraba Func
 ## Qué decidí
 
 - **API:** una imagen de contenedor que probaré en local antes de desplegar, en Azure Container Apps con plan de consumo y escala a cero.
-- **Aviso diario (fase 3):** Azure Functions con un timer trigger (disparador por tiempo), separado de la API.
+- **Aviso diario (fase 4):** Azure Functions con un timer trigger (disparador por tiempo), separado de la API.
 - **Pantalla:** Static Web Apps, como ya decidí en el ADR 0002.
 - **Base:** Azure SQL serverless en su oferta gratuita.
 - **Registro de imágenes:** GHCR con imagen pública. Dentro solo viajan el código y el CSV de demostración; la colección real no se mete en una imagen.

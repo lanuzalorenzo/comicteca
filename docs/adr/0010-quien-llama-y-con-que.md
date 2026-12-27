@@ -54,5 +54,5 @@ Pierdo, y lo dejo escrito:
 Estas quedan abiertas:
 
 - **Fijar la preautorización de clientes en Entra.** La API ya comprueba la lista opcional `Autenticacion:ClientesPermitidos` de `azp` (Web y Android) desde el 25 de diciembre de 2026, con prueba en local; queda fijar la lista en el despliegue y declarar «Authorized client applications» en el registro `Comicteca API` para cerrar también la concesión de consentimiento.
-- **App Roles en lugar de la lista de `oid`.** Da y quita acceso desde el directorio, sin desplegar configuración. Cambia el contrato del token y entra con «Varios usuarios» (fase 4), que es cuando la autorización deja de ser una lista de uno.
+- **App Roles en lugar de la lista de `oid`.** Da y quita acceso desde el directorio, sin desplegar configuración. Cambia el contrato del token y entra con «Varios usuarios» (fase 5), que es cuando la autorización deja de ser una lista de uno.
 - **BFF con credencial propia.** Es la única forma de que la web pruebe criptográficamente quién es. Añade un servidor delante de la SPA y cambia el registro de la aplicación; hoy no hay necesidad que lo justifique.

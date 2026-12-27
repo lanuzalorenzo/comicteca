@@ -71,6 +71,142 @@ public sealed class EsquemaBibliotecaTests : IDisposable
     }
 
     [Fact]
+    public async Task La_migracion_SQLite_crea_las_tablas_de_procedencia_con_indices_y_claves_ajenas()
+    {
+        await using var db = await CrearContextoMigradoAsync();
+
+        var tablas = await ConsultarNombresAsync(
+            db,
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'");
+        Assert.Contains("FuentesCatalogo", tablas);
+        Assert.Contains("MapeosExternos", tablas);
+        Assert.Contains("CorreccionesLocales", tablas);
+        Assert.Contains("EjecucionesSincronizacion", tablas);
+        Assert.Contains("ConflictosSincronizacion", tablas);
+
+        var indicesFuentes = await ConsultarIndicesAsync(db, "FuentesCatalogo");
+        Assert.True(indicesFuentes["IX_FuentesCatalogo_Alias"].Unico);
+        Assert.False(indicesFuentes["IX_FuentesCatalogo_Alias"].Parcial);
+
+        var indicesMapeos = await ConsultarIndicesAsync(db, "MapeosExternos");
+        Assert.True(indicesMapeos["IX_MapeosExternos_AliasFuente_IdentificadorExterno"].Unico);
+        Assert.False(indicesMapeos["IX_MapeosExternos_AliasFuente_IdentificadorExterno"].Parcial);
+        Assert.False(indicesMapeos["IX_MapeosExternos_FichaBibliotecaId"].Unico);
+        var clavesMapeos = await ConsultarClavesAjenasAsync(db, "MapeosExternos");
+        Assert.Contains(
+            clavesMapeos,
+            clave => clave.Tabla == "FichasBiblioteca" && clave.Desde == "FichaBibliotecaId");
+
+        var indicesCorrecciones = await ConsultarIndicesAsync(db, "CorreccionesLocales");
+        Assert.True(indicesCorrecciones["IX_CorreccionesLocales_FichaBibliotecaId"].Unico);
+        var clavesCorrecciones = await ConsultarClavesAjenasAsync(db, "CorreccionesLocales");
+        Assert.Contains(
+            clavesCorrecciones,
+            clave => clave.Tabla == "FichasBiblioteca" && clave.Desde == "FichaBibliotecaId");
+
+        var indicesEjecuciones = await ConsultarIndicesAsync(db, "EjecucionesSincronizacion");
+        Assert.False(indicesEjecuciones["IX_EjecucionesSincronizacion_AliasFuente_FechaInicioUtc"].Unico);
+        Assert.Empty(await ConsultarClavesAjenasAsync(db, "EjecucionesSincronizacion"));
+
+        var indicesConflictos = await ConsultarIndicesAsync(db, "ConflictosSincronizacion");
+        Assert.False(indicesConflictos[
+            "IX_ConflictosSincronizacion_AliasFuente_IdentificadorExterno_Estado"].Unico);
+        Assert.False(indicesConflictos["IX_ConflictosSincronizacion_FichaBibliotecaId"].Unico);
+        var clavesConflictos = await ConsultarClavesAjenasAsync(db, "ConflictosSincronizacion");
+        Assert.Contains(
+            clavesConflictos,
+            clave => clave.Tabla == "FichasBiblioteca" && clave.Desde == "FichaBibliotecaId");
+    }
+
+    [Fact]
+    public async Task La_migracion_SQLite_crea_AsociacionesCuenta_con_indices_y_clave_ajena()
+    {
+        await using var db = await CrearContextoMigradoAsync();
+
+        var tablas = await ConsultarNombresAsync(
+            db,
+            "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'");
+        Assert.Contains("AsociacionesCuenta", tablas);
+
+        var columnas = await ConsultarColumnasAsync(db, "AsociacionesCuenta");
+        Assert.True(columnas["CuentaId"].NoNulo);
+        Assert.True(columnas["FichaBibliotecaId"].NoNulo);
+        Assert.True(columnas["Tengo"].NoNulo);
+        Assert.True(columnas["Leido"].NoNulo);
+
+        var clavesAjenas = await ConsultarClavesAjenasAsync(db, "AsociacionesCuenta");
+        Assert.Contains(clavesAjenas, clave => clave.Tabla == "FichasBiblioteca" && clave.Desde == "FichaBibliotecaId");
+        Assert.Empty(await ConsultarClavesAjenasAsync(db, "Cuarentena"));
+
+        var indices = await ConsultarIndicesAsync(db, "AsociacionesCuenta");
+        Assert.True(indices["IX_AsociacionesCuenta_CuentaId_FichaBibliotecaId"].Unico);
+        Assert.False(indices["IX_AsociacionesCuenta_CuentaId_FichaBibliotecaId"].Parcial);
+        Assert.False(indices["IX_AsociacionesCuenta_FichaBibliotecaId"].Unico);
+    }
+
+    [Fact]
+    public async Task AsociacionesCuenta_exige_ficha_existente_y_no_duplica_cuenta_y_ficha()
+    {
+        await using var db = await CrearContextoMigradoAsync();
+        var (fichaUno, _) = await CrearFichasAsync(db, 1);
+
+        db.AsociacionesCuenta.Add(
+            new AsociacionCuenta(Guid.NewGuid(), "cuenta-real", fichaUno.Id, true, false));
+        await db.SaveChangesAsync();
+
+        db.AsociacionesCuenta.Add(
+            new AsociacionCuenta(Guid.NewGuid(), "cuenta-real", fichaUno.Id, false, true));
+        var duplicada = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        Assert.Contains(
+            "UNIQUE constraint failed: AsociacionesCuenta.CuentaId, AsociacionesCuenta.FichaBibliotecaId",
+            duplicada.InnerException!.Message,
+            StringComparison.Ordinal);
+
+        // La asociación no se pudo guardar: se descarta del contexto antes de seguir.
+        db.ChangeTracker.Clear();
+
+        db.AsociacionesCuenta.Add(
+            new AsociacionCuenta(Guid.NewGuid(), "cuenta-real", Guid.NewGuid(), true, false));
+        var inexistente = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        Assert.Contains("FOREIGN KEY constraint failed", inexistente.InnerException!.Message, StringComparison.Ordinal);
+
+        // Borrar la ficha con asociación queda restringido.
+        db.ChangeTracker.Clear();
+        db.FichasBiblioteca.Remove(await db.FichasBiblioteca.SingleAsync(ficha => ficha.Id == fichaUno.Id));
+        var restringida = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+        Assert.Contains("FOREIGN KEY constraint failed", restringida.InnerException!.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task La_migracion_pasa_los_tomos_enlazados_a_asociacion_con_tengo_y_sin_leido()
+    {
+        var ruta = RutaNueva();
+        await using var db = await CrearContextoMigradoAsync(ruta, hasta: "20261222104951_CodigoEnCuarentena");
+        var (fichaUno, fichaDos) = await CrearFichasAsync(db, 1, 2);
+
+        var serie = new Serie(Guid.NewGuid(), "Serie Previa", "Editorial Z");
+        serie.AgregarTomo(fichaUno.Id);
+        db.Series.Add(serie);
+        await db.SaveChangesAsync();
+
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "Tomos" ("Id", "SerieId", "FichaBibliotecaId", "NumeroHeredado", "EdicionHeredada", "Codigo")
+            VALUES ({Guid.NewGuid()}, {serie.Id}, NULL, 3, NULL, NULL);
+            """);
+
+        await db.Database.MigrateAsync();
+
+        var asociaciones = await db.AsociacionesCuenta.AsNoTracking().ToListAsync();
+        var asociacion = Assert.Single(asociaciones);
+        Assert.Equal(fichaUno.Id, asociacion.FichaBibliotecaId);
+        Assert.NotEqual(Guid.Empty, asociacion.Id);
+        Assert.Equal(AsociacionCuenta.CuentaDeMigracion, asociacion.CuentaId);
+        Assert.True(asociacion.Tengo);
+        Assert.False(asociacion.Leido);
+        Assert.DoesNotContain(asociaciones, otra => otra.FichaBibliotecaId == fichaDos.Id);
+    }
+
+    [Fact]
     public async Task Ficha_nullable_en_base_permite_heredados_pero_FK_y_dominio_exigen_ficha()
     {
         await using var db = await CrearContextoMigradoAsync();
@@ -379,6 +515,25 @@ public sealed class EsquemaBibliotecaTests : IDisposable
         Assert.Contains("CREATE TABLE [Cuarentena]", script, StringComparison.Ordinal);
         Assert.Contains("ALTER TABLE [Cuarentena] ADD [Codigo]", script, StringComparison.Ordinal);
         Assert.Contains("CREATE TABLE [FichasBiblioteca]", script, StringComparison.Ordinal);
+        Assert.Contains("CREATE TABLE [AsociacionesCuenta]", script, StringComparison.Ordinal);
+        Assert.Contains("CREATE TABLE [FuentesCatalogo]", script, StringComparison.Ordinal);
+        Assert.Contains("CREATE TABLE [MapeosExternos]", script, StringComparison.Ordinal);
+        Assert.Contains("CREATE TABLE [CorreccionesLocales]", script, StringComparison.Ordinal);
+        Assert.Contains("CREATE TABLE [EjecucionesSincronizacion]", script, StringComparison.Ordinal);
+        Assert.Contains("CREATE TABLE [ConflictosSincronizacion]", script, StringComparison.Ordinal);
+        Assert.Contains("FK_MapeosExternos_FichasBiblioteca_FichaBibliotecaId", script, StringComparison.Ordinal);
+        Assert.Contains("FK_CorreccionesLocales_FichasBiblioteca_FichaBibliotecaId", script, StringComparison.Ordinal);
+        Assert.Contains("FK_ConflictosSincronizacion_FichasBiblioteca_FichaBibliotecaId", script, StringComparison.Ordinal);
+        Assert.Contains("IX_FuentesCatalogo_Alias", script, StringComparison.Ordinal);
+        Assert.Contains("IX_MapeosExternos_AliasFuente_IdentificadorExterno", script, StringComparison.Ordinal);
+        Assert.Contains("IX_CorreccionesLocales_FichaBibliotecaId", script, StringComparison.Ordinal);
+        Assert.Contains("FK_AsociacionesCuenta_FichasBiblioteca_FichaBibliotecaId", script, StringComparison.Ordinal);
+        Assert.Contains("IX_AsociacionesCuenta_CuentaId_FichaBibliotecaId", script, StringComparison.Ordinal);
+        Assert.Contains("INSERT INTO [AsociacionesCuenta]", script, StringComparison.Ordinal);
+        Assert.Contains("'cuenta-migrada'", script, StringComparison.Ordinal);
+        Assert.Contains("FROM [Tomos]", script, StringComparison.Ordinal);
+        Assert.Contains("WHERE [FichaBibliotecaId] IS NOT NULL", script, StringComparison.Ordinal);
+        Assert.Contains("GROUP BY [FichaBibliotecaId]", script, StringComparison.Ordinal);
         Assert.Contains("FK_Tomos_FichasBiblioteca_FichaBibliotecaId", script, StringComparison.Ordinal);
         Assert.Contains("NumeroHeredado", script, StringComparison.Ordinal);
         Assert.Contains("EdicionHeredada", script, StringComparison.Ordinal);
@@ -396,10 +551,18 @@ public sealed class EsquemaBibliotecaTests : IDisposable
         Assert.DoesNotContain("DELETE FROM [Tomos]", script, StringComparison.Ordinal);
     }
 
-    private async Task<ComictecaDbContext> CrearContextoMigradoAsync(string? ruta = null)
+    private async Task<ComictecaDbContext> CrearContextoMigradoAsync(string? ruta = null, string? hasta = null)
     {
         var db = new ComictecaDbContext(Opciones(ruta ?? RutaNueva()));
-        await db.Database.MigrateAsync();
+        if (hasta is null)
+        {
+            await db.Database.MigrateAsync();
+        }
+        else
+        {
+            await db.GetService<IMigrator>().MigrateAsync(hasta);
+        }
+
         return db;
     }
 

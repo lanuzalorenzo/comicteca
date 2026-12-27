@@ -140,7 +140,7 @@ async function esperarServidor(url, intentos = 60) {
     if (TLS) comprobarHsts(framework, 'web (/_framework/)');
     comprobarCsp('web (/_framework/)', framework);
 
-    const api = await fetch(`${API}/api/series`);
+    const api = await fetch(`${API}/api/mi-coleccion`);
     check(api.status === 401, `la API responde ${api.status} sin sesión`);
     comprobarCabecerasComunes(api, 'API');
     if (TLS) comprobarHsts(api, 'API');

@@ -17,6 +17,7 @@ public sealed class LecturaEnUnaConexionTests : IDisposable
 {
     private const string Codigo = "9780306406157";
     private const string CodigoInexistente = "9783161484100";
+    private const string CuentaDeConexion = "cuenta-conexion";
 
     private readonly string _ruta = Path.Combine(
         Path.GetTempPath(),
@@ -31,6 +32,11 @@ public sealed class LecturaEnUnaConexionTests : IDisposable
 
         var series = new EfSerieReader(db);
         var biblioteca = new EfBibliotecaReader(db);
+        var miColeccion = new EfMiColeccionReader(db);
+        var fuentes = new EfFuentesAdminReader(db, new ConfiguracionFuentes([]));
+        var fichaId = await db.FichasBiblioteca.AsNoTracking()
+            .Select(ficha => ficha.Id)
+            .SingleAsync();
 
         void ExigirPresupuesto(string caso)
         {
@@ -81,6 +87,30 @@ public sealed class LecturaEnUnaConexionTests : IDisposable
         Assert.Empty(codigoInexistente.Pagina.Fichas);
         Assert.False(codigoInexistente.ExisteCodigo);
         ExigirPresupuesto("código inexistente");
+
+        conexiones.Reiniciar();
+        comandos.Reiniciar();
+        var coleccion = await miColeccion.ListarAsync(
+            CuentaDeConexion,
+            ConsultaMiColeccion.Crear());
+        Assert.Single(coleccion.Grupos);
+        ExigirPresupuesto("Mi colección");
+
+        conexiones.Reiniciar();
+        comandos.Reiniciar();
+        var obra = await miColeccion.ObtenerObraAsync(
+            CuentaDeConexion,
+            coleccion.Grupos[0].ObraId,
+            coleccion.Grupos[0].Editorial);
+        Assert.NotNull(obra);
+        Assert.Single(obra.Fichas);
+        ExigirPresupuesto("detalle de obra de Mi colección");
+
+        conexiones.Reiniciar();
+        comandos.Reiniciar();
+        var procedencia = await fuentes.ObtenerProcedenciaAsync(fichaId);
+        Assert.NotNull(procedencia);
+        ExigirPresupuesto("procedencia de ficha");
     }
 
     [Fact]
@@ -128,6 +158,22 @@ public sealed class LecturaEnUnaConexionTests : IDisposable
         var registros = await auditoria.ListarAsync(10);
         Assert.NotEmpty(registros);
         ExigirUna("auditoría");
+
+        var fuentes = new EfFuentesAdminReader(db, new ConfiguracionFuentes([]));
+        conexiones.Reiniciar();
+        comandos.Reiniciar();
+        Assert.Empty(await fuentes.ListarFuentesAsync());
+        ExigirUna("fuentes");
+
+        conexiones.Reiniciar();
+        comandos.Reiniciar();
+        Assert.Empty(await fuentes.ListarEjecucionesAsync(null, 20));
+        ExigirUna("ejecuciones de sincronización");
+
+        conexiones.Reiniciar();
+        comandos.Reiniciar();
+        Assert.Empty(await fuentes.ListarConflictosAsync(null));
+        ExigirUna("conflictos de sincronización");
     }
 
     [Fact]
@@ -203,6 +249,8 @@ public sealed class LecturaEnUnaConexionTests : IDisposable
             preparar.ColeccionesBiblioteca.Add(coleccion);
             preparar.ObrasBiblioteca.Add(obra);
             preparar.FichasBiblioteca.Add(ficha);
+            preparar.AsociacionesCuenta.Add(new AsociacionCuenta(
+                Guid.NewGuid(), CuentaDeConexion, ficha.Id, tengo: true, leido: false));
             preparar.Series.Add(serie);
             preparar.Cuarentena.Add(new FilaEnCuarentena(
                 Guid.NewGuid(),

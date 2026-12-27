@@ -1,5 +1,6 @@
 using Comicteca.Api;
 using Comicteca.Application;
+using Comicteca.Domain;
 using Comicteca.Infrastructure;
 using Cliente = Comicteca.Client;
 using Comicteca.Infrastructure.SqlServer;
@@ -57,13 +58,37 @@ builder.Services.AddDbContext<ComictecaDbContext>((proveedor, opciones) =>
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<IIdentidadDeLaEscritura, IdentidadDeLaPeticion>();
 builder.Services.AddScoped<AuditoriaInterceptor>();
-builder.Services.AddScoped<ISerieReader, EfSerieReader>();
+builder.Services.AddScoped<IMiColeccionReader, EfMiColeccionReader>();
+builder.Services.AddScoped<IEstadoCuentaWriter, EfEstadoCuentaWriter>();
 builder.Services.AddScoped<IBibliotecaReader, EfBibliotecaReader>();
 builder.Services.AddScoped<IMantenimientoBiblioteca, EfMantenimientoBiblioteca>();
-builder.Services.AddScoped<ISerieWriter, EfSerieWriter>();
 builder.Services.AddScoped<IAuditoriaReader, EfAuditoriaReader>();
 builder.Services.AddScoped<IConciliacionColeccion, EfConciliacionColeccion>();
 builder.Services.AddScoped<ICuarentenaReader, EfCuarentenaReader>();
+builder.Services.AddScoped<IFuentesAdminReader, EfFuentesAdminReader>();
+builder.Services.AddScoped<ISincronizacionCatalogo, EfCatalogoSincronizacion>();
+builder.Services.AddSingleton<INormalizadorCodigo, NormalizadorCodigoApi>();
+builder.Services.AddSingleton<IConfiguracionFuentes>(_ =>
+    ConfiguracionFuentesApi.Cargar(builder.Configuration));
+builder.Services.AddSingleton<IAdaptadorFuente, ApiJsonAdaptadorFuente>();
+builder.Services.AddSingleton<IAdaptadorFuente, FeedJsonAdaptadorFuente>();
+builder.Services.AddSingleton<IAdaptadorFuente, SitemapProductoAdaptadorFuente>();
+builder.Services.AddSingleton<IAdaptadorFuente, CalendarioHtmlAdaptadorFuente>();
+builder.Services.AddSingleton<IDescargadorFuente>(_ =>
+{
+    var manejador = new SocketsHttpHandler
+    {
+        AllowAutoRedirect = false,
+        AutomaticDecompression = System.Net.DecompressionMethods.All,
+        UseCookies = false,
+        ConnectTimeout = TimeSpan.FromSeconds(15),
+    };
+    var cliente = new HttpClient(manejador)
+    {
+        Timeout = TimeSpan.FromSeconds(30),
+    };
+    return new HttpDescargadorFuente(cliente);
+});
 builder.Services.AddScoped<RegistroDeEscrituras>();
 
 builder.Services.AddOpenApi();
@@ -110,29 +135,42 @@ app.UseAuthorization();
 
 app.MapApiHealthChecks().DisableRateLimiting().AllowAnonymous();
 
-app.MapGet("/api/series", async (
+app.MapGet("/api/mi-coleccion", async (
     int? pagina,
     int? porPagina,
     string? texto,
     string? editorial,
-    ISerieReader lector,
+    IMiColeccionReader lector,
+    IIdentidadDeLaEscritura identidad,
     CancellationToken cancellationToken) =>
     Results.Ok(await lector.ListarAsync(
-        ConsultaDeSeries.Crear(pagina, porPagina, texto, editorial),
+        identidad.Cuenta!,
+        ConsultaMiColeccion.Crear(pagina, porPagina, texto, editorial),
         cancellationToken)));
 
-app.MapGet("/api/series/{id:guid}", async Task<Results<Ok<SerieDto>, NotFound>> (
-    Guid id,
-    ISerieReader lector,
+app.MapGet("/api/mi-coleccion/{obraId:guid}", async Task<Results<Ok<ObraMiColeccionDto>, NotFound, ValidationProblem>> (
+    Guid obraId,
+    string? editorial,
+    IMiColeccionReader lector,
+    IIdentidadDeLaEscritura identidad,
     CancellationToken cancellationToken) =>
 {
-    var serie = await lector.ObtenerAsync(id, cancellationToken);
-    return serie is null ? TypedResults.NotFound() : TypedResults.Ok(serie);
-});
+    if (string.IsNullOrWhiteSpace(editorial))
+    {
+        return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+        {
+            ["editorial"] = ["La editorial es obligatoria para abrir la obra en «Mi colección»."],
+        });
+    }
 
-app.MapGet("/api/tomos/por-codigo/{codigo}", async Task<Results<Ok<TomoPorCodigoDto>, NotFound, ValidationProblem>> (
+    var obra = await lector.ObtenerObraAsync(identidad.Cuenta!, obraId, editorial, cancellationToken);
+    return obra is null ? TypedResults.NotFound() : TypedResults.Ok(obra);
+}).ProducesValidationProblem();
+
+app.MapGet("/api/catalogo/por-codigo/{codigo}", async Task<Results<Ok<FichaConEstadoDto>, NotFound, ValidationProblem>> (
     string codigo,
-    ISerieReader lector,
+    IMiColeccionReader lector,
+    IIdentidadDeLaEscritura identidad,
     CancellationToken cancellationToken) =>
 {
     var normalizado = Cliente.Validacion.NormalizarCodigo(codigo);
@@ -144,8 +182,59 @@ app.MapGet("/api/tomos/por-codigo/{codigo}", async Task<Results<Ok<TomoPorCodigo
         });
     }
 
-    var encontrado = await lector.ObtenerPorCodigoAsync(normalizado.Codigo!, cancellationToken);
-    return encontrado is null ? TypedResults.NotFound() : TypedResults.Ok(encontrado);
+    var ficha = await lector.BuscarPorCodigoAsync(
+        identidad.Cuenta!,
+        normalizado.Codigo!,
+        cancellationToken);
+    return ficha is null ? TypedResults.NotFound() : TypedResults.Ok(ficha);
+}).ProducesValidationProblem();
+
+app.MapPut("/api/cuenta/fichas/{id:guid}/estado", async Task<Results<Ok<EstadoCuentaDto>, NotFound, ValidationProblem>> (
+    Guid id,
+    PeticionEstadoCuenta peticion,
+    IEstadoCuentaWriter escritor,
+    IIdentidadDeLaEscritura identidad,
+    RegistroDeEscrituras registroEscrituras,
+    CancellationToken cancellationToken) =>
+{
+    var errores = new Dictionary<string, string[]>(StringComparer.Ordinal);
+    if (peticion.CamposExtra is { Count: > 0 })
+    {
+        var campos = string.Join(", ", peticion.CamposExtra.Keys.Order(StringComparer.Ordinal));
+        errores["campos"] =
+        [
+            $"El estado de la ficha solo admite tengo y leido; no se admiten: {campos}."
+        ];
+    }
+
+    if (peticion.Tengo is null)
+    {
+        errores["tengo"] = ["El estado «Tengo» es obligatorio."];
+    }
+
+    if (peticion.Leido is null)
+    {
+        errores["leido"] = ["El estado «Leído» es obligatorio."];
+    }
+
+    if (errores.Count > 0)
+    {
+        return TypedResults.ValidationProblem(errores);
+    }
+
+    var estado = await escritor.GuardarAsync(
+        identidad.Cuenta!,
+        id,
+        peticion.Tengo!.Value,
+        peticion.Leido!.Value,
+        cancellationToken);
+    if (estado is null)
+    {
+        return TypedResults.NotFound();
+    }
+
+    registroEscrituras.EstadoDeCuentaGuardado(id);
+    return TypedResults.Ok(estado);
 }).ProducesValidationProblem();
 
 app.MapGet("/api/biblioteca/fichas", async Task<Results<Ok<PaginaDeFichasBibliotecaDto>, NotFound, ValidationProblem>> (
@@ -246,41 +335,8 @@ app.MapDelete("/api/biblioteca/fichas/{id:guid}", async Task<Results<NoContent, 
         EstadoBorradoFicha.Borrada => TypedResults.NoContent(),
         EstadoBorradoFicha.NoEncontrada => TypedResults.NotFound(),
         _ => TypedResults.Conflict(
-            new RespuestaConflicto("La ficha está vinculada a un tomo de la colección y no se puede borrar.")),
+            new RespuestaConflicto("La ficha está vinculada a un tomo heredado y no se puede borrar.")),
     };
-});
-
-app.MapPost("/api/biblioteca/fichas/{id:guid}/coleccion", async Task<Results<Created<Cliente.ResultadoAltaBibliotecaDto>, NotFound, Conflict<RespuestaConflicto>>> (
-    Guid id,
-    ISerieWriter escritor,
-    RegistroDeEscrituras registroEscrituras,
-    CancellationToken cancellationToken) =>
-{
-    var resultado = await escritor.AgregarTomoDeFichaAsync(id, cancellationToken);
-    if (resultado.Estado == EstadoAltaTomo.NoEncontrado)
-    {
-        return TypedResults.NotFound();
-    }
-
-    if (resultado.Estado == EstadoAltaTomo.FichaDuplicada)
-    {
-        return TypedResults.Conflict(
-            new RespuestaConflicto("La ficha de Biblioteca ya está vinculada a otro tomo de la colección."));
-    }
-
-    if (resultado.Estado == EstadoAltaTomo.CodigoDuplicado)
-    {
-        return TypedResults.Conflict(
-            new RespuestaConflicto("El código EAN de la ficha ya está vinculado a otro tomo de la colección."));
-    }
-
-    var serieId = resultado.SerieId!.Value;
-    var tomoId = resultado.Id!.Value;
-    registroEscrituras.TomoCreado(serieId, tomoId);
-
-    return TypedResults.Created(
-        $"/api/series/{serieId}",
-        new Cliente.ResultadoAltaBibliotecaDto(serieId, tomoId));
 });
 
 app.MapPost("/api/biblioteca/importacion", async Task<Results<Ok<Cliente.ResultadoImportacionBibliotecaDto>, ValidationProblem>> (
@@ -341,119 +397,155 @@ app.MapPost("/api/conciliacion", async Task<Results<Ok<ResultadoConciliacion>, V
         : ConciliacionApi.AProblema(resultado.Errores);
 }).ProducesValidationProblem();
 
+app.MapGet("/api/fuentes", async (
+    IFuentesAdminReader lector,
+    CancellationToken cancellationToken) =>
+    Results.Ok(await lector.ListarFuentesAsync(cancellationToken)));
+
+app.MapPost("/api/fuentes/sincronizar", async Task<Results<Ok<ResultadoSincronizacionFuentes>, NotFound, ValidationProblem>> (
+    PeticionSincronizarFuente peticion,
+    ISincronizacionCatalogo sincronizacion,
+    CancellationToken cancellationToken) =>
+{
+    var errores = new Dictionary<string, string[]>(StringComparer.Ordinal);
+    if (peticion.CamposExtra is { Count: > 0 })
+    {
+        var campos = string.Join(", ", peticion.CamposExtra.Keys.Order(StringComparer.Ordinal));
+        errores["campos"] = [$"La sincronización solo admite alias; no se admiten: {campos}."];
+    }
+
+    if (errores.Count > 0)
+    {
+        return TypedResults.ValidationProblem(errores);
+    }
+
+    var resultado = await sincronizacion.SincronizarAsync(peticion.Alias, cancellationToken);
+    return resultado.Estado switch
+    {
+        EstadoSolicitudSincronizacion.Ejecutada =>
+            TypedResults.Ok(new ResultadoSincronizacionFuentes(resultado.Ejecuciones.ToArray())),
+        EstadoSolicitudSincronizacion.FuenteNoEncontrada => TypedResults.NotFound(),
+        _ => TypedResults.ValidationProblem(new Dictionary<string, string[]>
+        {
+            ["fuentes"] = ["No hay fuentes externas activas configuradas."],
+        }),
+    };
+})
+.AddEndpointFilter<ValidacionDeArgumentos>()
+.ProducesValidationProblem();
+
+app.MapGet("/api/fuentes/ejecuciones", async (
+    string? alias,
+    int? limite,
+    IFuentesAdminReader lector,
+    CancellationToken cancellationToken) =>
+    Results.Ok(await lector.ListarEjecucionesAsync(alias, limite ?? 20, cancellationToken)));
+
+app.MapGet("/api/fuentes/conflictos", async Task<Results<Ok<IReadOnlyList<ConflictoSincronizacionDto>>, ValidationProblem>> (
+    string? estado,
+    IFuentesAdminReader lector,
+    CancellationToken cancellationToken) =>
+{
+    var texto = estado?.Trim();
+    EstadoConflictoSincronizacion? filtro;
+    if (string.IsNullOrEmpty(texto) ||
+        string.Equals(texto, "pendiente", StringComparison.OrdinalIgnoreCase))
+    {
+        filtro = EstadoConflictoSincronizacion.Pendiente;
+    }
+    else if (string.Equals(texto, "todos", StringComparison.OrdinalIgnoreCase))
+    {
+        filtro = null;
+    }
+    else
+    {
+        filtro = ProcedenciaTextos.ParsearEstadoConflicto(texto);
+        if (filtro is null)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["estado"] = ["El estado debe ser pendiente, aplicado, descartado o todos."],
+            });
+        }
+    }
+
+    return TypedResults.Ok(await lector.ListarConflictosAsync(filtro, cancellationToken));
+}).ProducesValidationProblem();
+
+app.MapPost("/api/fuentes/conflictos/{id:guid}/resolver", async Task<Results<Ok<ConflictoSincronizacionDto>, NotFound, ValidationProblem, Conflict<RespuestaConflicto>>> (
+    Guid id,
+    PeticionResolverConflicto peticion,
+    ISincronizacionCatalogo sincronizacion,
+    CancellationToken cancellationToken) =>
+{
+    var errores = new Dictionary<string, string[]>(StringComparer.Ordinal);
+    if (peticion.CamposExtra is { Count: > 0 })
+    {
+        var campos = string.Join(", ", peticion.CamposExtra.Keys.Order(StringComparer.Ordinal));
+        errores["campos"] = [$"La resolución solo admite accion y fichaId; no se admiten: {campos}."];
+    }
+
+    AccionConflicto? accion = null;
+    if (string.IsNullOrWhiteSpace(peticion.Accion))
+    {
+        errores["accion"] = ["La acción es obligatoria."];
+    }
+    else
+    {
+        accion = ProcedenciaTextos.ParsearAccion(peticion.Accion);
+        if (accion is null)
+        {
+            errores["accion"] = ["La acción debe ser aplicar, descartar, vincular o crear."];
+        }
+    }
+
+    if (errores.Count > 0)
+    {
+        return TypedResults.ValidationProblem(errores);
+    }
+
+    var resultado = await sincronizacion.ResolverConflictoAsync(
+        id,
+        accion!.Value,
+        peticion.FichaId,
+        cancellationToken);
+    return resultado.Estado switch
+    {
+        EstadoResolucionConflicto.Resuelto => TypedResults.Ok(resultado.Conflicto!),
+        EstadoResolucionConflicto.NoEncontrado => TypedResults.NotFound(),
+        EstadoResolucionConflicto.Conflicto => TypedResults.Conflict(
+            new RespuestaConflicto(resultado.Mensaje ?? "El conflicto no se pudo resolver.")),
+        _ => TypedResults.ValidationProblem(new Dictionary<string, string[]>
+        {
+            ["conflicto"] = [resultado.Mensaje ?? "La resolución del conflicto no es válida."],
+        }),
+    };
+})
+.AddEndpointFilter<ValidacionDeArgumentos>()
+.ProducesValidationProblem();
+
+app.MapDelete("/api/fuentes/mapeos/{id:guid}", async Task<Results<NoContent, NotFound>> (
+    Guid id,
+    ISincronizacionCatalogo sincronizacion,
+    CancellationToken cancellationToken) =>
+{
+    var retirado = await sincronizacion.RetirarMapeoAsync(id, cancellationToken);
+    return retirado ? TypedResults.NoContent() : TypedResults.NotFound();
+});
+
+app.MapGet("/api/biblioteca/fichas/{id:guid}/procedencia", async Task<Results<Ok<ProcedenciaFichaDto>, NotFound>> (
+    Guid id,
+    IFuentesAdminReader lector,
+    CancellationToken cancellationToken) =>
+{
+    var procedencia = await lector.ObtenerProcedenciaAsync(id, cancellationToken);
+    return procedencia is null ? TypedResults.NotFound() : TypedResults.Ok(procedencia);
+});
+
 app.MapGet("/api/cuarentena", async (
     ICuarentenaReader lector,
     CancellationToken cancellationToken) =>
     Results.Ok(await lector.ListarAsync(cancellationToken)));
-
-app.MapPost("/api/series", async Task<Results<Created<RespuestaCreada>, Conflict<RespuestaConflicto>>> (
-    PeticionSerie peticion,
-    ISerieWriter escritor,
-    RegistroDeEscrituras registroEscrituras,
-    CancellationToken cancellationToken) =>
-{
-    var id = await escritor.CrearSerieAsync(
-        peticion.Titulo ?? string.Empty,
-        peticion.Editorial ?? string.Empty,
-        cancellationToken);
-
-    if (id is null)
-    {
-        return TypedResults.Conflict(new RespuestaConflicto("Ya existe una serie con ese título y editorial."));
-    }
-
-    registroEscrituras.SerieCreada(id.Value);
-
-    return TypedResults.Created($"/api/series/{id.Value}", new RespuestaCreada(id.Value));
-})
-.AddEndpointFilter<ValidacionDeArgumentos>()
-.ProducesValidationProblem();
-
-app.MapDelete("/api/series/{id:guid}", async Task<Results<NoContent, NotFound>> (
-    Guid id,
-    ISerieWriter escritor,
-    RegistroDeEscrituras registroEscrituras,
-    CancellationToken cancellationToken) =>
-{
-    if (!await escritor.BorrarSerieAsync(id, cancellationToken))
-    {
-        return TypedResults.NotFound();
-    }
-
-    registroEscrituras.SerieBorrada(id);
-
-    return TypedResults.NoContent();
-});
-
-app.MapPost("/api/series/{id:guid}/tomos", async Task<Results<Created<RespuestaCreada>, NotFound, Conflict<RespuestaConflicto>, ValidationProblem>> (
-    Guid id,
-    PeticionTomo peticion,
-    ISerieWriter escritor,
-    RegistroDeEscrituras registroEscrituras,
-    CancellationToken cancellationToken) =>
-{
-    if (peticion.CamposExtra is { Count: > 0 })
-    {
-        var campos = string.Join(", ", peticion.CamposExtra.Keys.Order(StringComparer.Ordinal));
-        return TypedResults.ValidationProblem(new Dictionary<string, string[]>
-        {
-            ["campos"] =
-            [
-                $"El alta de un tomo solo admite fichaBibliotecaId; no se admiten: {campos}."
-            ],
-        });
-    }
-
-    if (peticion.FichaBibliotecaId is null)
-    {
-        return TypedResults.ValidationProblem(new Dictionary<string, string[]>
-        {
-            ["fichaBibliotecaId"] = ["La ficha de Biblioteca es obligatoria."],
-        });
-    }
-
-    var resultado = await escritor.AgregarTomoAsync(id, peticion.FichaBibliotecaId.Value, cancellationToken);
-    if (resultado.Estado == EstadoAltaTomo.NoEncontrado)
-    {
-        return TypedResults.NotFound();
-    }
-
-    if (resultado.Estado == EstadoAltaTomo.FichaDuplicada)
-    {
-        return TypedResults.Conflict(
-            new RespuestaConflicto("La ficha de Biblioteca ya está vinculada a otro tomo de la colección."));
-    }
-
-    if (resultado.Estado == EstadoAltaTomo.CodigoDuplicado)
-    {
-        return TypedResults.Conflict(
-            new RespuestaConflicto("El código EAN de la ficha ya está vinculado a otro tomo de la colección."));
-    }
-
-    var tomoId = resultado.Id!.Value;
-    registroEscrituras.TomoCreado(id, tomoId);
-
-    return TypedResults.Created((string?)null, new RespuestaCreada(tomoId));
-})
-.AddEndpointFilter<ValidacionDeArgumentos>()
-.ProducesValidationProblem();
-
-app.MapDelete("/api/series/{id:guid}/tomos/{tomoId:guid}", async Task<Results<NoContent, NotFound>> (
-    Guid id,
-    Guid tomoId,
-    ISerieWriter escritor,
-    RegistroDeEscrituras registroEscrituras,
-    CancellationToken cancellationToken) =>
-{
-    if (!await escritor.BorrarTomoAsync(id, tomoId, cancellationToken))
-    {
-        return TypedResults.NotFound();
-    }
-
-    registroEscrituras.TomoBorrado(id, tomoId);
-
-    return TypedResults.NoContent();
-});
 
 // El rastro que escribe el interceptor: de la más reciente a la más antigua, con tope. Pedir de
 // más no es un error; se recorta.
@@ -470,7 +562,12 @@ using (var ambito = app.Services.CreateScope())
 
     var rutaCsv = builder.Configuration["Datos:RutaCsv"]
         ?? Path.Combine(AppContext.BaseDirectory, "data", "coleccion.csv");
-    await CsvSeeder.SembrarAsync(db, rutaCsv);
+    var cuentaPermitida = builder.Configuration["Autenticacion:CuentaPermitida"];
+    await CsvSeeder.SembrarAsync(db, rutaCsv, cuentaPermitida);
+    if (!string.IsNullOrWhiteSpace(cuentaPermitida))
+    {
+        await ReclamacionDeCuenta.ReclamarAsync(db, cuentaPermitida);
+    }
 }
 
 app.Run();

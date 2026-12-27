@@ -26,6 +26,7 @@ public partial class BibliotecaPage : ContentPage, IInteraccion
         base.OnAppearing();
         _vm.Activar();
         await _vm.IniciarAsync();
+        await _vm.CargarFuentesAsync();
     }
 
     protected override void OnDisappearing()
@@ -63,10 +64,10 @@ public partial class BibliotecaPage : ContentPage, IInteraccion
     Task<bool> IInteraccion.ConfirmarAsync(string titulo, string mensaje, string aceptar, string cancelar) =>
         DisplayAlertAsync(titulo, mensaje, aceptar, cancelar);
 
-    async Task IInteraccion.AbrirSerieAsync(Guid id)
+    async Task IInteraccion.AbrirObraAsync(Guid obraId, string editorial)
     {
-        var pagina = _servicios.GetRequiredService<SeriePage>();
-        pagina.Configurar(id);
+        var pagina = _servicios.GetRequiredService<ObraPage>();
+        pagina.Configurar(obraId, editorial);
         await Navigation.PushAsync(pagina);
     }
 

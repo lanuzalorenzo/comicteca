@@ -9,55 +9,79 @@ public sealed class ContratoDelListadoTests
     private static readonly JsonSerializerOptions OpcionesWeb = new(JsonSerializerDefaults.Web);
 
     [Fact]
-    public void La_pagina_del_servidor_se_lee_con_el_contrato_del_cliente()
+    public void La_pagina_de_mi_coleccion_del_servidor_se_lee_con_el_contrato_del_cliente()
     {
-        var idSerie = Guid.NewGuid();
-        var idTomo = Guid.NewGuid();
-        var idFicha = Guid.NewGuid();
-        var servidor = new Aplicacion.PaginaDeSeriesDto(
-            [
-                new Aplicacion.SerieDto(
-                    idSerie,
-                    "Óxido",
-                    "Cómic Nova",
-                    [1],
-                    [new Aplicacion.TomoDto(
-                        idTomo,
-                        1,
-                        "Rústica",
-                        idFicha,
-                        "Título de catálogo",
-                        "Cómic Nova",
-                        "9780306406157")]),
-            ],
+        var obra = Guid.NewGuid();
+        var servidor = new Aplicacion.PaginaDeMiColeccionDto(
+            [new Aplicacion.GrupoMiColeccionDto(obra, "Óxido", "Cómic Nova", 2, 1, 3)],
             1,
             24,
             1,
-            1,
+            2,
             1,
             ["Cómic Nova"]);
 
         var json = JsonSerializer.Serialize(servidor, OpcionesWeb);
-        var cliente = JsonSerializer.Deserialize(json, Cliente.ContextoJson.Default.PaginaDeSeriesDto);
+        var cliente = JsonSerializer.Deserialize(json, Cliente.ContextoJson.Default.PaginaDeMiColeccionDto);
 
         Assert.NotNull(cliente);
         Assert.Equal(1, cliente.Pagina);
         Assert.Equal(24, cliente.PorPagina);
         Assert.Equal(1, cliente.Total);
-        Assert.Equal(1, cliente.TotalSeries);
-        Assert.Equal(1, cliente.TotalTomos);
+        Assert.Equal(2, cliente.TotalTengo);
+        Assert.Equal(1, cliente.TotalLeido);
         Assert.Equal(["Cómic Nova"], cliente.Editoriales);
-        var serie = Assert.Single(cliente.Series);
-        Assert.Equal(idSerie, serie.Id);
-        Assert.Equal("Óxido", serie.Titulo);
-        Assert.Equal([1], serie.Numeros);
-        var tomo = Assert.Single(serie.Tomos);
-        Assert.Equal(idTomo, tomo.Id);
-        Assert.Equal(1, tomo.Numero);
-        Assert.Equal("Rústica", tomo.Edicion);
-        Assert.Equal(idFicha, tomo.FichaBibliotecaId);
-        Assert.Equal("Título de catálogo", tomo.Titulo);
-        Assert.Equal("Cómic Nova", tomo.Editorial);
-        Assert.Equal("9780306406157", tomo.CodigoEan);
+        var grupo = Assert.Single(cliente.Grupos);
+        Assert.Equal(obra, grupo.ObraId);
+        Assert.Equal("Óxido", grupo.Titulo);
+        Assert.Equal("Cómic Nova", grupo.Editorial);
+        Assert.Equal(2, grupo.Tengo);
+        Assert.Equal(1, grupo.Leido);
+        Assert.Equal(3, grupo.Total);
+    }
+
+    [Fact]
+    public void El_detalle_de_obra_del_servidor_se_lee_con_el_contrato_del_cliente()
+    {
+        var obra = Guid.NewGuid();
+        var coleccion = Guid.NewGuid();
+        var ficha = Guid.NewGuid();
+        var servidor = new Aplicacion.ObraMiColeccionDto(
+            obra,
+            "Óxido",
+            coleccion,
+            "Colección de prueba",
+            "Cómic Nova",
+            [
+                new Aplicacion.FichaConEstadoDto(
+                    ficha,
+                    obra,
+                    "Óxido",
+                    coleccion,
+                    "Colección de prueba",
+                    "Cómic Nova",
+                    2,
+                    "Rústica",
+                    "9780306406157",
+                    true,
+                    false),
+            ]);
+
+        var json = JsonSerializer.Serialize(servidor, OpcionesWeb);
+        var cliente = JsonSerializer.Deserialize(json, Cliente.ContextoJson.Default.ObraMiColeccionDto);
+
+        Assert.NotNull(cliente);
+        Assert.Equal(obra, cliente.ObraId);
+        Assert.Equal("Óxido", cliente.Titulo);
+        Assert.Equal(coleccion, cliente.ColeccionId);
+        Assert.Equal("Colección de prueba", cliente.Coleccion);
+        Assert.Equal("Cómic Nova", cliente.Editorial);
+        var leida = Assert.Single(cliente.Fichas);
+        Assert.Equal(ficha, leida.Id);
+        Assert.Equal(2, leida.Numero);
+        Assert.Equal("Rústica", leida.Edicion);
+        Assert.Equal("9780306406157", leida.CodigoEan);
+        Assert.True(leida.Tengo);
+        Assert.False(leida.Leido);
     }
 }

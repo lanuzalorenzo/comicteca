@@ -40,9 +40,10 @@ python3 - "$carpeta/$archivo" <<'PY'
 import sqlite3, sys
 with sqlite3.connect(f'file:{sys.argv[1]}?mode=ro', uri=True) as db:
     estado = db.execute('PRAGMA integrity_check').fetchone()[0]
-    series = db.execute('SELECT COUNT(*) FROM Series').fetchone()[0]
-    tomos = db.execute('SELECT COUNT(*) FROM Tomos').fetchone()[0]
-print(f'{sys.argv[1]}: integridad={estado}, series={series}, tomos={tomos}')
+    tablas = {fila[0] for fila in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+    fichas = db.execute('SELECT COUNT(*) FROM FichasBiblioteca').fetchone()[0] if 'FichasBiblioteca' in tablas else 0
+    asociaciones = db.execute('SELECT COUNT(*) FROM AsociacionesCuenta').fetchone()[0] if 'AsociacionesCuenta' in tablas else 0
+print(f'{sys.argv[1]}: integridad={estado}, fichas={fichas}, asociaciones={asociaciones}')
 if estado != 'ok':
     raise SystemExit(1)
 PY

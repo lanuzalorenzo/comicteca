@@ -17,7 +17,7 @@ public sealed class CopiaSqliteTests : IDisposable
     public CopiaSqliteTests() => Directory.CreateDirectory(_carpeta);
 
     [Fact]
-    public async Task Una_copia_restaurada_tiene_las_mismas_series_y_tomos()
+    public async Task Una_copia_restaurada_tiene_las_mismas_fichas_y_asociaciones()
     {
         var origen = Path.Combine(_carpeta, "origen.db");
         var copia = Path.Combine(_carpeta, "copia.db");
@@ -26,6 +26,7 @@ public sealed class CopiaSqliteTests : IDisposable
             .UseSqlite($"Data Source={origen}")
             .Options;
 
+        var fichaDosId = Guid.Empty;
         await using (var db = new ComictecaDbContext(opciones))
         {
             await db.Database.MigrateAsync();
@@ -34,15 +35,13 @@ public sealed class CopiaSqliteTests : IDisposable
             var obra = new ObraBiblioteca(Guid.NewGuid(), coleccion.Id, "Obra Copiada");
             var fichaUno = new FichaBiblioteca(Guid.NewGuid(), obra.Id, "Editorial Z", 1, "Rústica");
             var fichaDos = new FichaBiblioteca(Guid.NewGuid(), obra.Id, "Editorial Z", 2, null);
+            fichaDosId = fichaDos.Id;
             db.ColeccionesBiblioteca.Add(coleccion);
             db.ObrasBiblioteca.Add(obra);
             db.FichasBiblioteca.AddRange(fichaUno, fichaDos);
-
-            var serie = new Serie(Guid.NewGuid(), "Serie Copiada", "Editorial Z");
-            serie.AgregarTomo(fichaUno.Id);
-            serie.AgregarTomo(fichaDos.Id);
-            db.Series.Add(serie);
-            db.Series.Add(new Serie(Guid.NewGuid(), "Serie Suelta", "Editorial Y"));
+            db.AsociacionesCuenta.AddRange(
+                new AsociacionCuenta(Guid.NewGuid(), "cuenta-copia", fichaUno.Id, tengo: true, leido: false),
+                new AsociacionCuenta(Guid.NewGuid(), "cuenta-copia", fichaDos.Id, tengo: false, leido: true));
 
             await db.SaveChangesAsync();
         }
@@ -63,9 +62,13 @@ public sealed class CopiaSqliteTests : IDisposable
 
         await using var restaurada = new ComictecaDbContext(opcionesRestaurada);
 
-        Assert.Equal(2, await restaurada.Series.CountAsync());
-        Assert.Equal(2, await restaurada.Tomos.CountAsync());
-        Assert.True(await restaurada.Series.AnyAsync(serie => serie.Titulo == "Serie Copiada"));
+        Assert.Equal("Obra Copiada", (await restaurada.ObrasBiblioteca.SingleAsync()).Titulo);
+        Assert.Equal(2, await restaurada.FichasBiblioteca.CountAsync());
+        Assert.Equal(2, await restaurada.AsociacionesCuenta.CountAsync());
+        var asociacionLeida = await restaurada.AsociacionesCuenta.SingleAsync(
+            asociacion => asociacion.FichaBibliotecaId == fichaDosId);
+        Assert.False(asociacionLeida.Tengo);
+        Assert.True(asociacionLeida.Leido);
     }
 
     private static string Integridad(string ruta)

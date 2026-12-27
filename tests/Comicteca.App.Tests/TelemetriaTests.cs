@@ -25,11 +25,11 @@ public sealed class TelemetriaTests
         var manejador = new ManejadorDeTelemetria { InnerHandler = servidor };
         using var http = new HttpClient(manejador) { BaseAddress = new Uri("https://api.example.test/") };
 
-        await http.GetAsync("api/series");
+        await http.GetAsync("api/mi-coleccion");
 
         var actividad = Assert.Single(actividades);
         Assert.Contains("GET", actividad.DisplayName, StringComparison.Ordinal);
-        Assert.Contains("/api/series", actividad.DisplayName, StringComparison.Ordinal);
+        Assert.Contains("/api/mi-coleccion", actividad.DisplayName, StringComparison.Ordinal);
         Assert.Equal("GET", actividad.GetTagItem("http.request.method"));
         Assert.Equal(200, actividad.GetTagItem("http.response.status_code"));
         Assert.Null(actividad.GetTagItem("authorization"));
@@ -53,7 +53,7 @@ public sealed class TelemetriaTests
         };
         using var http = new HttpClient(manejador) { BaseAddress = new Uri("https://api.example.test/") };
 
-        await Assert.ThrowsAsync<HttpRequestException>(() => http.GetAsync("api/series"));
+        await Assert.ThrowsAsync<HttpRequestException>(() => http.GetAsync("api/mi-coleccion"));
 
         var actividad = Assert.Single(actividades);
         Assert.Equal("HttpRequestException", actividad.GetTagItem("error.type"));

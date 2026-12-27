@@ -71,14 +71,17 @@ public sealed class ConciliacionApiTests(ApiFactory factory) : IClassFixture<Api
         Assert.Equal(0, resultado.NuevasEnCuarentena);
         Assert.Empty(resultado.Errores);
 
-        var encontrado = await cliente.GetFromJsonAsync<TomoPorCodigoDto>(
-            "/api/tomos/por-codigo/978-0-8044-2957-3");
-        Assert.NotNull(encontrado);
-        Assert.Equal(serie, encontrado.Serie.Titulo);
-        Assert.Equal(editorialCsv, encontrado.Serie.Editorial);
-        Assert.Equal(7, encontrado.Tomo.Numero);
-        Assert.Equal("Rústica", encontrado.Tomo.Edicion);
-        Assert.Equal(EanIsbn, encontrado.Tomo.Codigo);
+        var encontrada = await cliente.GetFromJsonAsync<FichaConEstadoDto>(
+            "/api/catalogo/por-codigo/978-0-8044-2957-3");
+        Assert.NotNull(encontrada);
+        Assert.Equal(fichaId, encontrada.Id);
+        Assert.Equal(tituloFicha, encontrada.Titulo);
+        Assert.Equal(editorialFicha, encontrada.Editorial);
+        Assert.Equal(7, encontrada.Numero);
+        Assert.Equal("Rústica", encontrada.Edicion);
+        Assert.Equal(EanIsbn, encontrada.CodigoEan);
+        Assert.True(encontrada.Tengo);
+        Assert.False(encontrada.Leido);
 
         Assert.Equal(fichaAntes, await factory.LeerFichaBibliotecaAsync(fichaId));
     }
@@ -113,15 +116,16 @@ public sealed class ConciliacionApiTests(ApiFactory factory) : IClassFixture<Api
         Assert.Equal(1, primera.Enlazadas);
         Assert.Equal(0, primera.YaEnlazadas);
 
-        var pagina = await cliente.GetFromJsonAsync<PaginaDeSeriesDto>(
-            $"/api/series?texto={Uri.EscapeDataString(titulo)}");
-        Assert.NotNull(pagina);
-        var creada = Assert.Single(pagina.Series);
-        var tomo = Assert.Single(creada.Tomos);
-        Assert.Equal(fichaId, tomo.FichaBibliotecaId);
-        Assert.Equal(2, tomo.Numero);
-        Assert.Equal("Cartoné", tomo.Edicion);
-        Assert.Null(tomo.CodigoEan);
+        var obra = await cliente.GetFromJsonAsync<ObraMiColeccionDto>(
+            $"/api/mi-coleccion/{fichaAntes.ObraId}?editorial={Uri.EscapeDataString(editorial)}");
+        Assert.NotNull(obra);
+        var ficha = Assert.Single(obra.Fichas);
+        Assert.Equal(fichaId, ficha.Id);
+        Assert.Equal(2, ficha.Numero);
+        Assert.Equal("Cartoné", ficha.Edicion);
+        Assert.Null(ficha.CodigoEan);
+        Assert.True(ficha.Tengo);
+        Assert.False(ficha.Leido);
 
         var segundaRespuesta = await cliente.PostAsJsonAsync(
             "/api/conciliacion",
@@ -137,12 +141,12 @@ public sealed class ConciliacionApiTests(ApiFactory factory) : IClassFixture<Api
         Assert.Equal(0, segunda.SinConciliar);
         Assert.Equal(0, segunda.NuevasEnCuarentena);
 
-        var repetida = await cliente.GetFromJsonAsync<PaginaDeSeriesDto>(
-            $"/api/series?texto={Uri.EscapeDataString(titulo)}");
+        var repetida = await cliente.GetFromJsonAsync<ObraMiColeccionDto>(
+            $"/api/mi-coleccion/{fichaAntes.ObraId}?editorial={Uri.EscapeDataString(editorial)}");
         Assert.NotNull(repetida);
-        Assert.Equal(1, repetida.Total);
-        var mismoTomo = Assert.Single(Assert.Single(repetida.Series).Tomos);
-        Assert.Equal(tomo.Id, mismoTomo.Id);
+        var mismaFicha = Assert.Single(repetida.Fichas);
+        Assert.Equal(ficha.Id, mismaFicha.Id);
+        Assert.True(mismaFicha.Tengo);
         Assert.Equal(fichaAntes, await factory.LeerFichaBibliotecaAsync(fichaId));
     }
 
@@ -158,14 +162,10 @@ public sealed class ConciliacionApiTests(ApiFactory factory) : IClassFixture<Api
             titulo: $"Obra legado {id}",
             editorial: $"Editorial legado {id}");
 
-        var respuestaSerie = await cliente.PostAsJsonAsync(
-            "/api/series",
-            new { titulo = $"Serie legado {id}", editorial = $"Editorial legado {id}" });
-        Assert.Equal(HttpStatusCode.Created, respuestaSerie.StatusCode);
-        var serieId = (await respuestaSerie.Content.ReadFromJsonAsync<JsonElement>())
-            .GetProperty("id")
-            .GetGuid();
-        var tomoId = await factory.CrearTomoHeredadoConCodigoAsync(serieId, EanLegado);
+        var (_, tomoId) = await factory.CrearSerieHeredadaConTomoAsync(
+            $"Serie legado {id}",
+            $"Editorial legado {id}",
+            EanLegado);
 
         var respuesta = await cliente.PostAsync(
             "/api/conciliacion",
@@ -180,14 +180,22 @@ public sealed class ConciliacionApiTests(ApiFactory factory) : IClassFixture<Api
         Assert.Equal(1, resultado.Enlazadas);
         Assert.Equal(0, resultado.SinConciliar);
 
-        var serie = await cliente.GetFromJsonAsync<SerieDto>($"/api/series/{serieId}");
-        Assert.NotNull(serie);
-        var tomo = Assert.Single(serie.Tomos);
-        Assert.Equal(tomoId, tomo.Id);
+        var tomo = await factory.LeerTomoAsync(tomoId);
         Assert.Equal(fichaId, tomo.FichaBibliotecaId);
-        Assert.Equal(4, tomo.Numero);
-        Assert.Equal("Rústica", tomo.Edicion);
-        Assert.Equal(EanLegado, tomo.CodigoEan);
+        Assert.Null(tomo.NumeroHeredado);
+        Assert.Null(tomo.EdicionHeredada);
+        Assert.Equal(EanLegado, tomo.Codigo);
+
+        var fichaLeida = await factory.LeerFichaBibliotecaAsync(fichaId);
+        var obra = await cliente.GetFromJsonAsync<ObraMiColeccionDto>(
+            $"/api/mi-coleccion/{fichaLeida.ObraId}?editorial={Uri.EscapeDataString(fichaLeida.Editorial)}");
+        Assert.NotNull(obra);
+        var ficha = Assert.Single(obra.Fichas);
+        Assert.Equal(fichaId, ficha.Id);
+        Assert.Equal(4, ficha.Numero);
+        Assert.Equal("Rústica", ficha.Edicion);
+        Assert.Equal(EanLegado, ficha.CodigoEan);
+        Assert.True(ficha.Tengo);
     }
 
     [Fact]
@@ -245,11 +253,11 @@ public sealed class ConciliacionApiTests(ApiFactory factory) : IClassFixture<Api
         Assert.Equal(1, primera.CuarentenaYaExistente);
         Assert.Equal(cuarentenaAntes.Count + 1, primera.CuarentenaTotal);
 
-        var paginaSeries = await cliente.GetFromJsonAsync<PaginaDeSeriesDto>(
-            $"/api/series?texto={Uri.EscapeDataString(serie)}");
-        Assert.NotNull(paginaSeries);
-        Assert.Equal(0, paginaSeries.Total);
-        Assert.Empty(paginaSeries.Series);
+        var miColeccion = await cliente.GetFromJsonAsync<PaginaDeMiColeccionDto>(
+            $"/api/mi-coleccion?texto={Uri.EscapeDataString(serie)}");
+        Assert.NotNull(miColeccion);
+        Assert.Equal(0, miColeccion.Total);
+        Assert.Empty(miColeccion.Grupos);
 
         var paginaBiblioteca = await cliente.GetFromJsonAsync<PaginaDeFichasBibliotecaDto>(
             $"/api/biblioteca/fichas?titulo={Uri.EscapeDataString(serie)}");
@@ -361,11 +369,13 @@ public sealed class ConciliacionApiTests(ApiFactory factory) : IClassFixture<Api
         Assert.DoesNotContain(cuarentenaTercera, actual => actual.Serie == serie);
         Assert.Single(cuarentenaTercera, actual => actual.Serie == seriePendiente);
 
-        var pagina = await cliente.GetFromJsonAsync<PaginaDeSeriesDto>(
-            $"/api/series?texto={Uri.EscapeDataString(serie)}");
-        Assert.NotNull(pagina);
-        Assert.Equal(1, pagina.Total);
-        Assert.Single(Assert.Single(pagina.Series).Tomos);
+        var miColeccion = await cliente.GetFromJsonAsync<PaginaDeMiColeccionDto>(
+            $"/api/mi-coleccion?texto={Uri.EscapeDataString(serie)}");
+        Assert.NotNull(miColeccion);
+        Assert.Equal(1, miColeccion.Total);
+        var grupo = Assert.Single(miColeccion.Grupos);
+        Assert.Equal(1, grupo.Tengo);
+        Assert.Equal(0, grupo.Leido);
     }
 
     [Fact]

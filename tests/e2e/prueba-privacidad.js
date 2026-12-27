@@ -78,7 +78,7 @@ async function esperarServidor(url, intentos = 60) {
     });
 
     await pagina.goto(WEB, { waitUntil: 'domcontentloaded' });
-    await pagina.getByText('Inicia sesión para ver la colección.').waitFor({ timeout: 30000 });
+    await pagina.getByText('Inicia sesión para ver tu colección.').waitFor({ timeout: 30000 });
 
     const enlaceEntrada = pagina.getByRole('link', { name: 'Qué datos se guardan' });
     check(await enlaceEntrada.count() === 1,
@@ -126,7 +126,7 @@ async function esperarServidor(url, intentos = 60) {
 
     await volver.click();
     await pagina.getByRole('button', { name: 'Iniciar sesión' }).click();
-    await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor({ timeout: 60000 });
+    await pagina.getByRole('heading', { name: 'Mi colección', level: 1 }).waitFor({ timeout: 60000 });
 
     await pagina.locator('.cuenta summary').click();
     const enlaceCuenta = pagina.locator('.cuenta-menu').getByRole('link', { name: 'Privacidad' });

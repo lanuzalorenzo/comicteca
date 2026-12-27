@@ -1,6 +1,6 @@
-using Comicteca.Api;
 using System.Net;
 using System.Net.Http.Json;
+using Comicteca.Api;
 using Comicteca.Application;
 
 namespace Comicteca.Tests;
@@ -23,59 +23,50 @@ public sealed class AuditoriaApiTests(ApiFactory factory) : IClassFixture<ApiFac
         var siembra = filas!.Where(fila => fila.Origen == "sistema").ToList();
         Assert.NotEmpty(siembra);
         Assert.All(siembra, fila => Assert.Null(fila.Cuenta));
-        Assert.Contains(siembra, fila => fila.Operacion == "alta-serie" && fila.Detalle!.StartsWith("Serie B", StringComparison.Ordinal));
+        Assert.Contains(
+            siembra,
+            fila => fila.Operacion == "alta-asociacion" && fila.Entidad == "AsociacionCuenta");
     }
 
     [Fact]
-    public async Task El_alta_de_una_serie_deja_la_cuenta_de_la_sesion()
+    public async Task Alta_cambio_y_baja_de_asociacion_dejan_la_cuenta_de_la_sesion()
     {
         var cliente = factory.Cliente();
-        var alta = await cliente.PostAsJsonAsync(
-            "/api/series",
-            new { titulo = "Serie Auditada", editorial = "Editorial Z" });
-        var creada = await alta.Content.ReadFromJsonAsync<RespuestaCreada>();
+        var fichaId = await factory.CrearFichaBibliotecaAsync(1, "Rústica");
+
+        var alta = await cliente.PutAsJsonAsync(
+            $"/api/cuenta/fichas/{fichaId}/estado",
+            new { tengo = true, leido = false });
+        Assert.Equal(HttpStatusCode.OK, alta.StatusCode);
+
+        var cambio = await cliente.PutAsJsonAsync(
+            $"/api/cuenta/fichas/{fichaId}/estado",
+            new { tengo = false, leido = true });
+        Assert.Equal(HttpStatusCode.OK, cambio.StatusCode);
+
+        var baja = await cliente.PutAsJsonAsync(
+            $"/api/cuenta/fichas/{fichaId}/estado",
+            new { tengo = false, leido = false });
+        Assert.Equal(HttpStatusCode.OK, baja.StatusCode);
 
         var filas = await cliente.GetFromJsonAsync<List<AuditoriaDto>>("/api/auditoria?limite=200");
-        var fila = Assert.Single(filas!, otra => otra.EntidadId == creada!.Id);
+        var deLaFicha = filas!
+            .Where(fila => fila.Entidad == "AsociacionCuenta"
+                && fila.Detalle is not null
+                && fila.Detalle.Contains(fichaId.ToString(), StringComparison.Ordinal))
+            .ToList();
 
-        Assert.Equal("alta-serie", fila.Operacion);
-        Assert.Equal("Serie", fila.Entidad);
-        Assert.Equal(ApiFactory.CuentaPermitida, fila.Cuenta);
-        Assert.Equal("usuario", fila.Origen);
-        Assert.Equal(0, fila.TomosAfectados);
-        Assert.InRange(fila.FechaUtc, DateTime.UtcNow.AddMinutes(-2), DateTime.UtcNow.AddMinutes(1));
-    }
-
-    [Fact]
-    public async Task La_baja_de_una_serie_cuenta_los_tomos_que_se_lleva()
-    {
-        var cliente = factory.Cliente();
-        var alta = await cliente.PostAsJsonAsync(
-            "/api/series",
-            new { titulo = "Serie Con Tomos", editorial = "Editorial Z" });
-        var creada = await alta.Content.ReadFromJsonAsync<RespuestaCreada>();
-
-        var fichaUno = await factory.CrearFichaBibliotecaAsync(1, "Rústica");
-        var fichaDos = await factory.CrearFichaBibliotecaAsync(2, null);
-        await cliente.PostAsJsonAsync(
-            $"/api/series/{creada!.Id}/tomos",
-            new { fichaBibliotecaId = fichaUno });
-        await cliente.PostAsJsonAsync(
-            $"/api/series/{creada.Id}/tomos",
-            new { fichaBibliotecaId = fichaDos });
-
-        var baja = await cliente.DeleteAsync($"/api/series/{creada.Id}");
-        Assert.Equal(HttpStatusCode.NoContent, baja.StatusCode);
-
-        var filas = await cliente.GetFromJsonAsync<List<AuditoriaDto>>("/api/auditoria?limite=200");
-        var borrado = Assert.Single(filas!, otra => otra.Operacion == "baja-serie" && otra.EntidadId == creada.Id);
-
-        Assert.Equal(2, borrado.TomosAfectados);
-        Assert.Equal(ApiFactory.CuentaPermitida, borrado.Cuenta);
-        Assert.Equal("usuario", borrado.Origen);
-        Assert.Contains("2 tomos", borrado.Detalle!);
-        // Los tomos se fueron con la serie: no se anotan dos veces.
-        Assert.DoesNotContain(filas!, otra => otra.SerieId == creada.Id && otra.Operacion == "baja-tomo");
+        Assert.Equal(3, deLaFicha.Count);
+        Assert.Contains(deLaFicha, fila => fila.Operacion == "alta-asociacion" && fila.Detalle!.Contains("Tengo", StringComparison.Ordinal));
+        Assert.Contains(deLaFicha, fila => fila.Operacion == "cambio-asociacion" && fila.Detalle!.Contains("Leído", StringComparison.Ordinal));
+        Assert.Contains(deLaFicha, fila => fila.Operacion == "baja-asociacion");
+        Assert.All(deLaFicha, fila =>
+        {
+            Assert.Equal(ApiFactory.CuentaPermitida, fila.Cuenta);
+            Assert.Equal("usuario", fila.Origen);
+            Assert.Null(fila.SerieId);
+            Assert.Equal(0, fila.TomosAfectados);
+        });
     }
 
     [Fact]
@@ -83,14 +74,17 @@ public sealed class AuditoriaApiTests(ApiFactory factory) : IClassFixture<ApiFac
     {
         var cliente = factory.Cliente();
         var antes = await cliente.GetFromJsonAsync<List<AuditoriaDto>>("/api/auditoria?limite=200");
-        var peticion = new { titulo = "Serie Repetida", editorial = "Editorial Z" };
+        var fichaId = await factory.CrearFichaBibliotecaAsync(1, "Rústica");
+        var antesTrasFicha = await cliente.GetFromJsonAsync<List<AuditoriaDto>>("/api/auditoria?limite=200");
 
-        await cliente.PostAsJsonAsync("/api/series", peticion);
-        var rechazada = await cliente.PostAsJsonAsync("/api/series", peticion);
+        var rechazada = await cliente.PutAsJsonAsync(
+            $"/api/cuenta/fichas/{fichaId}/estado",
+            new { tengo = true });
         var despues = await cliente.GetFromJsonAsync<List<AuditoriaDto>>("/api/auditoria?limite=200");
 
-        Assert.Equal(HttpStatusCode.Conflict, rechazada.StatusCode);
-        Assert.Equal(antes!.Count + 1, despues!.Count);
+        Assert.Equal(HttpStatusCode.BadRequest, rechazada.StatusCode);
+        Assert.Equal(antes!.Count, antesTrasFicha!.Count);
+        Assert.Equal(antesTrasFicha.Count, despues!.Count);
     }
 
     [Theory]

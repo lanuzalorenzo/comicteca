@@ -1,0 +1,137 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:modelos="clr-namespace:Comicteca.App.Core;assembly=Comicteca.App.Core"
+             xmlns:vm="clr-namespace:Comicteca.App.Core;assembly=Comicteca.App.Core"
+             xmlns:views="clr-namespace:Comicteca.App.Views"
+             x:Class="Comicteca.App.Pages.ObraPage"
+             x:DataType="vm:ObraViewModel"
+             Title="Obra"
+             NavigationPage.HasNavigationBar="False">
+
+    <Grid RowDefinitions="Auto,*,Auto">
+
+        <views:CabeceraApp x:Name="Cabecera" Grid.Row="0" />
+
+        <Grid Grid.Row="1">
+
+            <VerticalStackLayout IsVisible="{Binding Cargando}"
+                                 VerticalOptions="Center"
+                                 HorizontalOptions="Center"
+                                 Spacing="12">
+                <ActivityIndicator IsRunning="{Binding Cargando}"
+                                   Color="{StaticResource Accent}" />
+                <Label Text="{Binding TextoCargando}"
+                       TextColor="{StaticResource Muted}" />
+            </VerticalStackLayout>
+
+            <VerticalStackLayout IsVisible="{Binding SinSesion}"
+                                 Padding="24"
+                                 Spacing="8">
+                <Label Text="Inicia sesión para ver los estados de esta obra."
+                       FontSize="16" />
+            </VerticalStackLayout>
+
+            <ScrollView IsVisible="{Binding HayError}">
+                <VerticalStackLayout Padding="24" Spacing="12">
+                    <Label Text="{Binding Error}"
+                           TextColor="{StaticResource Warning}" />
+                    <Button Text="Reintentar"
+                            Command="{Binding ReintentarCommand}"
+                            Style="{StaticResource BotonSecundario}" />
+                </VerticalStackLayout>
+            </ScrollView>
+
+            <ScrollView IsVisible="{Binding HayNoExiste}">
+                <VerticalStackLayout Padding="24" Spacing="12">
+                    <Label Text="{Binding TextoNoExiste}"
+                           TextColor="{StaticResource Muted}" />
+                    <Button Text="{Binding TextoVolver}"
+                            Clicked="AlVolver"
+                            Style="{StaticResource BotonSecundario}"
+                            HorizontalOptions="Start" />
+                </VerticalStackLayout>
+            </ScrollView>
+
+            <ScrollView IsVisible="{Binding MostrarDetalle}">
+                <VerticalStackLayout Padding="16,4,16,16" Spacing="12">
+
+                    <Button Text="{Binding TextoVolver}"
+                            Clicked="AlVolver"
+                            Style="{StaticResource BotonSecundario}"
+                            HorizontalOptions="Start" />
+
+                    <Label Text="{Binding Titulo}"
+                           FontSize="24"
+                           FontAttributes="Bold" />
+                    <Label Text="{Binding Resumen}"
+                           TextColor="{StaticResource Muted}"
+                           FontSize="13" />
+
+                    <Label Text="{Binding Mensaje}"
+                           IsVisible="{Binding HayMensaje}"
+                           TextColor="{StaticResource AccentHover}" />
+                    <Label Text="{Binding ErrorAccion}"
+                           IsVisible="{Binding HayErrorAccion}"
+                           TextColor="{StaticResource Warning}" />
+
+                    <Label Text="No hay fichas de esta obra en el catálogo."
+                           IsVisible="{Binding SinFichas}"
+                           TextColor="{StaticResource Muted}" />
+
+                    <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fichas}"
+                                         IsVisible="{Binding HayObra}"
+                                         Spacing="8">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="modelos:FichaObraVista">
+                                <Border Style="{StaticResource Tarjeta}">
+                                    <VerticalStackLayout Spacing="8">
+                                        <Label Text="{Binding Etiqueta}"
+                                               FontSize="16"
+                                               FontAttributes="Bold" />
+                                        <Label Text="{Binding Codigo}"
+                                               FontSize="12"
+                                               TextColor="{StaticResource Muted}" />
+
+                                        <HorizontalStackLayout Spacing="8">
+                                            <Button Text="{Binding TextoTengo}"
+                                                    Command="{Binding CambiarTengoCommand}"
+                                                    SemanticProperties.Description="{Binding DescripcionTengo}"
+                                                    Style="{StaticResource BotonSecundario}">
+                                                <Button.Triggers>
+                                                    <DataTrigger TargetType="Button"
+                                                                 Binding="{Binding Tengo}"
+                                                                 Value="True">
+                                                        <Setter Property="BackgroundColor" Value="{StaticResource Accent}" />
+                                                        <Setter Property="TextColor" Value="{StaticResource Paper}" />
+                                                        <Setter Property="BorderColor" Value="{StaticResource Accent}" />
+                                                    </DataTrigger>
+                                                </Button.Triggers>
+                                            </Button>
+                                            <Button Text="{Binding TextoLeido}"
+                                                    Command="{Binding CambiarLeidoCommand}"
+                                                    SemanticProperties.Description="{Binding DescripcionLeido}"
+                                                    Style="{StaticResource BotonSecundario}">
+                                                <Button.Triggers>
+                                                    <DataTrigger TargetType="Button"
+                                                                 Binding="{Binding Leido}"
+                                                                 Value="True">
+                                                        <Setter Property="BackgroundColor" Value="{StaticResource Accent}" />
+                                                        <Setter Property="TextColor" Value="{StaticResource Paper}" />
+                                                        <Setter Property="BorderColor" Value="{StaticResource Accent}" />
+                                                    </DataTrigger>
+                                                </Button.Triggers>
+                                            </Button>
+                                        </HorizontalStackLayout>
+                                    </VerticalStackLayout>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                </VerticalStackLayout>
+            </ScrollView>
+        </Grid>
+
+        <views:PieApp Grid.Row="2" />
+    </Grid>
+</ContentPage>

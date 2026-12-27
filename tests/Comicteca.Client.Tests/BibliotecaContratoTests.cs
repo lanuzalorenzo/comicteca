@@ -10,7 +10,6 @@ public sealed class BibliotecaContratoTests
 
         var id = Guid.NewGuid();
         Assert.Equal($"api/biblioteca/fichas/{id}", ApiRutas.BibliotecaFicha(id));
-        Assert.Equal($"api/biblioteca/fichas/{id}/coleccion", ApiRutas.BibliotecaFichaColeccion(id));
 
         var ruta = ApiRutas.BibliotecaFichas(
             0,
@@ -63,9 +62,9 @@ public sealed class BibliotecaContratoTests
         Assert.Equal("Tomo 3 · Rústica", Biblioteca.Etiqueta(ficha));
         Assert.Equal("Editorial · Tomo 3 · Rústica · Colección", Biblioteca.Detalle(ficha));
         Assert.Equal("EAN/ISBN: 9780306406157", Biblioteca.Codigo(ficha));
-        Assert.Contains("9780306406157", Biblioteca.FaltaEnBiblioteca("9780306406157"), StringComparison.Ordinal);
-        Assert.Equal(
-            "La ficha ya está vinculada a otro tomo de la colección.",
-            AltaBiblioteca.MensajeErrorAlta(System.Net.HttpStatusCode.Conflict));
+        Assert.Equal("Catálogo", Biblioteca.Titulo);
+        Assert.Equal("1 ficha", Biblioteca.Resumen(1));
+        Assert.Equal("3 fichas", Biblioteca.Resumen(3));
+        Assert.Equal("La ficha ya no existe en el catálogo.", Biblioteca.MensajeErrorEstado(System.Net.HttpStatusCode.NotFound));
     }
 }

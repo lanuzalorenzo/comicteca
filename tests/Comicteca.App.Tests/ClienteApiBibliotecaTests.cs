@@ -9,8 +9,6 @@ public sealed class ClienteApiBibliotecaTests
     private static readonly Guid FichaId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid ObraId = Guid.Parse("22222222-2222-2222-2222-222222222222");
     private static readonly Guid ColeccionId = Guid.Parse("33333333-3333-3333-3333-333333333333");
-    private static readonly Guid SerieId = Guid.Parse("44444444-4444-4444-4444-444444444444");
-    private static readonly Guid TomoId = Guid.Parse("55555555-5555-5555-5555-555555555555");
 
     private static ClienteApi Api(ServidorFalso servidor) =>
         new(new HttpClient(servidor) { BaseAddress = new Uri("https://api.example.test/") });
@@ -214,44 +212,13 @@ public sealed class ClienteApiBibliotecaTests
     {
         var servidor = ServidorFalso.ConRespuesta(
             HttpStatusCode.Conflict,
-            """{ "mensaje": "La ficha está enlazada a un tomo de la colección." }""");
+            """{ "mensaje": "La ficha está vinculada a un tomo heredado y no se puede borrar." }""");
 
         var excepcion = await Assert.ThrowsAsync<ErrorApiException>(() =>
             Api(servidor).BorrarFichaBibliotecaAsync(FichaId));
 
         Assert.Equal(409, excepcion.Estado);
-        Assert.Equal("La ficha está enlazada a un tomo de la colección.", excepcion.Message);
-    }
-
-    [Fact]
-    public async Task Agrega_la_ficha_a_la_coleccion()
-    {
-        var servidor = ServidorFalso.ConRespuesta(
-            HttpStatusCode.Created,
-            $$"""{ "serieId": "{{SerieId}}", "tomoId": "{{TomoId}}" }""");
-
-        var alta = await Api(servidor).AgregarFichaAColeccionAsync(FichaId);
-
-        Assert.Equal(SerieId, alta.SerieId);
-        Assert.Equal(TomoId, alta.TomoId);
-        var peticion = Assert.Single(servidor.Peticiones);
-        Assert.Equal("POST", peticion.Metodo);
-        Assert.Equal($"/api/biblioteca/fichas/{FichaId}/coleccion", peticion.Ruta);
-        Assert.Null(peticion.Cuerpo);
-    }
-
-    [Fact]
-    public async Task Un_409_al_agregar_a_coleccion_expone_el_conflicto()
-    {
-        var servidor = ServidorFalso.ConRespuesta(
-            HttpStatusCode.Conflict,
-            """{ "mensaje": "La ficha ya está vinculada a otro tomo." }""");
-
-        var excepcion = await Assert.ThrowsAsync<ErrorApiException>(() =>
-            Api(servidor).AgregarFichaAColeccionAsync(FichaId));
-
-        Assert.Equal(409, excepcion.Estado);
-        Assert.Equal("La ficha ya está vinculada a otro tomo.", excepcion.Message);
+        Assert.Equal("La ficha está vinculada a un tomo heredado y no se puede borrar.", excepcion.Message);
     }
 
     [Fact]
@@ -353,56 +320,240 @@ public sealed class ClienteApiBibliotecaTests
     }
 
     [Fact]
-    public async Task Busca_un_tomo_por_codigo()
-    {
-        var servidor = ServidorFalso.ConRespuesta(
-            HttpStatusCode.OK,
-            $$"""
-            {
-              "tomo": { "id": "{{TomoId}}", "numero": 1, "edicion": "Normal" },
-              "serie": { "id": "{{SerieId}}", "titulo": "Bleach", "editorial": "Glénat" }
-            }
-            """);
-
-        var encontrado = await Api(servidor).BuscarTomoPorCodigoAsync("9780306406157");
-
-        Assert.NotNull(encontrado);
-        Assert.Equal(TomoId, encontrado!.Tomo.Id);
-        Assert.Equal(SerieId, encontrado.Serie.Id);
-        var peticion = Assert.Single(servidor.Peticiones);
-        Assert.Equal("GET", peticion.Metodo);
-        Assert.Equal("/api/tomos/por-codigo/9780306406157", peticion.Ruta);
-    }
-
-    [Fact]
-    public async Task Un_404_por_codigo_devuelve_null()
-    {
-        var servidor = ServidorFalso.ConRespuesta(HttpStatusCode.NotFound, "{}");
-
-        var encontrado = await Api(servidor).BuscarTomoPorCodigoAsync("9780306406157");
-
-        Assert.Null(encontrado);
-    }
-
-    [Fact]
-    public async Task Un_400_por_codigo_se_propaga_como_error_de_api()
-    {
-        var servidor = ServidorFalso.ConRespuesta(
-            HttpStatusCode.BadRequest,
-            """{ "mensaje": "Código EAN inválido." }""");
-
-        var excepcion = await Assert.ThrowsAsync<ErrorApiException>(() =>
-            Api(servidor).BuscarTomoPorCodigoAsync("123"));
-
-        Assert.Equal(400, excepcion.Estado);
-    }
-
-    [Fact]
     public async Task Un_401_en_biblioteca_es_sesion_caducada()
     {
         var servidor = ServidorFalso.ConRespuesta(HttpStatusCode.Unauthorized, "{}");
 
         await Assert.ThrowsAsync<SesionCaducadaException>(() =>
             Api(servidor).ListarBibliotecaAsync(new ConsultaDeFichasBiblioteca()));
+    }
+
+    private static readonly DateTime FechaFuentes = new(2026, 12, 26, 10, 30, 0, DateTimeKind.Utc);
+
+    private static FuenteExternaDto Fuente(
+        string alias = "fuente-uno",
+        bool activa = true,
+        string estado = "correcta") =>
+        new(
+            alias,
+            "api-json",
+            activa,
+            true,
+            estado,
+            FechaFuentes,
+            FechaFuentes,
+            null);
+
+    private static EjecucionSincronizacionDto Ejecucion(
+        Guid? id = null,
+        string alias = "fuente-uno",
+        int leidos = 5) =>
+        new(
+            id ?? Guid.NewGuid(),
+            alias,
+            FechaFuentes,
+            FechaFuentes.AddSeconds(2),
+            "correcta",
+            leidos,
+            2,
+            1,
+            0,
+            0,
+            0,
+            null);
+
+    private static ConflictoSincronizacionDto Conflicto(
+        Guid? id = null,
+        string estado = "pendiente") =>
+        new(
+            id ?? Guid.NewGuid(),
+            "fuente-uno",
+            "ext-1",
+            "https://origen.example.test/producto/ext-1",
+            "posibleDuplicado",
+            estado,
+            FichaId,
+            [ObraId],
+            "Coleccion Uno",
+            "Obra Uno",
+            "Editorial Uno",
+            1,
+            "Cartone",
+            "9780306406157",
+            FechaFuentes,
+            null,
+            null);
+
+    private static MapeoExternoDto Mapeo(Guid? id = null) =>
+        new(
+            id ?? Guid.NewGuid(),
+            FichaId,
+            "fuente-uno",
+            "ext-1",
+            "https://origen.example.test/producto/ext-1",
+            FechaFuentes,
+            "abc123",
+            false);
+
+    [Fact]
+    public async Task Listar_fuentes_lee_el_contrato_y_propaga_el_401()
+    {
+        var fuente = Fuente();
+        var servidor = ServidorFalso.ConRespuesta(
+            HttpStatusCode.OK,
+            JsonSerializer.Serialize(new[] { fuente }, ContextoJson.Default.FuenteExternaDtoArray));
+
+        var fuentes = await Api(servidor).ListarFuentesAsync();
+
+        var leida = Assert.Single(fuentes);
+        Assert.Equal(fuente, leida);
+        var peticion = Assert.Single(servidor.Peticiones);
+        Assert.Equal("GET", peticion.Metodo);
+        Assert.Equal("/api/fuentes", peticion.Ruta);
+
+        var noAutorizado = ServidorFalso.ConRespuesta(HttpStatusCode.Unauthorized, "{}");
+        await Assert.ThrowsAsync<SesionCaducadaException>(() => Api(noAutorizado).ListarFuentesAsync());
+    }
+
+    [Fact]
+    public async Task Sincronizar_fuentes_envia_el_alias_y_lee_las_ejecuciones()
+    {
+        var ejecucion = Ejecucion();
+        var resultado = new ResultadoSincronizacionDto([ejecucion]);
+        var servidor = ServidorFalso.ConRespuesta(
+            HttpStatusCode.OK,
+            JsonSerializer.Serialize(resultado, ContextoJson.Default.ResultadoSincronizacionDto));
+
+        var leido = await Api(servidor).SincronizarFuentesAsync("fuente-uno");
+
+        var unica = Assert.Single(leido.Ejecuciones);
+        Assert.Equal(ejecucion.Id, unica.Id);
+        Assert.Equal(5, unica.Leidos);
+        var peticion = Assert.Single(servidor.Peticiones);
+        Assert.Equal("POST", peticion.Metodo);
+        Assert.Equal("/api/fuentes/sincronizar", peticion.Ruta);
+        Assert.Equal("""{"alias":"fuente-uno"}""", peticion.Cuerpo);
+    }
+
+    [Fact]
+    public async Task Sincronizar_sin_alias_envia_objeto_vacio_y_lee_cero_ejecuciones()
+    {
+        var servidor = ServidorFalso.ConRespuesta(
+            HttpStatusCode.OK,
+            """{ "ejecuciones": [] }""");
+
+        var resultado = await Api(servidor).SincronizarFuentesAsync();
+
+        Assert.Empty(resultado.Ejecuciones);
+        var peticion = Assert.Single(servidor.Peticiones);
+        Assert.Equal("{}", peticion.Cuerpo);
+    }
+
+    [Fact]
+    public async Task Listar_ejecuciones_y_conflictos_construye_la_consulta()
+    {
+        var servidor = new ServidorFalso((peticion, _) =>
+        {
+            var ruta = peticion.RequestUri?.AbsolutePath ?? "/";
+            if (ruta == "/api/fuentes/ejecuciones")
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(
+                    HttpStatusCode.OK,
+                    JsonSerializer.Serialize(
+                        new[] { Ejecucion(alias: "fuente-uno") },
+                        ContextoJson.Default.EjecucionSincronizacionDtoArray)));
+            }
+
+            if (ruta == "/api/fuentes/conflictos")
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(
+                    HttpStatusCode.OK,
+                    JsonSerializer.Serialize(
+                        new[] { Conflicto() },
+                        ContextoJson.Default.ConflictoSincronizacionDtoArray)));
+            }
+
+            return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.NotFound));
+        });
+
+        var ejecuciones = await Api(servidor).ListarEjecucionesFuentesAsync("fuente uno", 5);
+        var conflictos = await Api(servidor).ListarConflictosFuentesAsync("pendiente");
+
+        Assert.Equal("fuente-uno", Assert.Single(ejecuciones).AliasFuente);
+        Assert.Equal("ext-1", Assert.Single(conflictos).IdentificadorExterno);
+        Assert.Equal(2, servidor.Peticiones.Count);
+        Assert.Equal("/api/fuentes/ejecuciones", servidor.Peticiones[0].Ruta);
+        Assert.Contains("alias=fuente%20uno", servidor.Peticiones[0].Consulta, StringComparison.Ordinal);
+        Assert.Contains("limite=5", servidor.Peticiones[0].Consulta, StringComparison.Ordinal);
+        Assert.Equal("/api/fuentes/conflictos", servidor.Peticiones[1].Ruta);
+        Assert.Contains("estado=pendiente", servidor.Peticiones[1].Consulta, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Resolver_conflicto_envia_accion_y_ficha_y_expone_el_409()
+    {
+        var conflictoId = Guid.NewGuid();
+        var resuelto = Conflicto(conflictoId, "aplicado");
+        var servidor = ServidorFalso.ConRespuesta(
+            HttpStatusCode.OK,
+            JsonSerializer.Serialize(resuelto, ContextoJson.Default.ConflictoSincronizacionDto));
+
+        var leido = await Api(servidor).ResolverConflictoFuenteAsync(conflictoId, "vincular", FichaId);
+
+        Assert.Equal("aplicado", leido.Estado);
+        var peticion = Assert.Single(servidor.Peticiones);
+        Assert.Equal("POST", peticion.Metodo);
+        Assert.Equal($"/api/fuentes/conflictos/{conflictoId}/resolver", peticion.Ruta);
+        Assert.Equal($"{{\"accion\":\"vincular\",\"fichaId\":\"{FichaId}\"}}", peticion.Cuerpo);
+
+        var choque = ServidorFalso.ConRespuesta(
+            HttpStatusCode.Conflict,
+            """{ "mensaje": "El conflicto ya está resuelto." }""");
+        var excepcion = await Assert.ThrowsAsync<ErrorApiException>(() =>
+            Api(choque).ResolverConflictoFuenteAsync(conflictoId, "descartar"));
+        Assert.Equal(409, excepcion.Estado);
+        Assert.Equal("El conflicto ya está resuelto.", excepcion.Message);
+    }
+
+    [Fact]
+    public async Task Retirar_mapeo_y_obtener_procedencia_incluyen_el_404_como_null()
+    {
+        var mapeo = Mapeo();
+        var procedencia = new ProcedenciaFichaDto(FichaId, true, [mapeo], ["Titulo"]);
+        var servidor = new ServidorFalso((peticion, _) =>
+        {
+            var ruta = peticion.RequestUri?.AbsolutePath ?? "/";
+            if (peticion.Method == HttpMethod.Delete && ruta == $"/api/fuentes/mapeos/{mapeo.Id}")
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.NoContent));
+            }
+
+            if (ruta == $"/api/biblioteca/fichas/{FichaId}/procedencia")
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(
+                    HttpStatusCode.OK,
+                    JsonSerializer.Serialize(procedencia, ContextoJson.Default.ProcedenciaFichaDto)));
+            }
+
+            return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.NotFound));
+        });
+
+        await Api(servidor).RetirarMapeoFuenteAsync(mapeo.Id);
+        var leida = await Api(servidor).ObtenerProcedenciaAsync(FichaId);
+        var inexistente = await Api(servidor).ObtenerProcedenciaAsync(ObraId);
+
+        Assert.NotNull(leida);
+        Assert.True(leida!.TieneCodigoEan);
+        Assert.Equal(["Titulo"], leida.CamposCorregidos);
+        Assert.Equal(mapeo.Id, Assert.Single(leida.Mapeos).Id);
+        Assert.Null(inexistente);
+        Assert.Equal(3, servidor.Peticiones.Count);
+        Assert.Equal("DELETE", servidor.Peticiones[0].Metodo);
+        Assert.Equal($"/api/fuentes/mapeos/{mapeo.Id}", servidor.Peticiones[0].Ruta);
+        Assert.Equal("GET", servidor.Peticiones[1].Metodo);
+        Assert.Equal($"/api/biblioteca/fichas/{FichaId}/procedencia", servidor.Peticiones[1].Ruta);
+
+        var noAutorizado = ServidorFalso.ConRespuesta(HttpStatusCode.Unauthorized, "{}");
+        await Assert.ThrowsAsync<SesionCaducadaException>(() => Api(noAutorizado).RetirarMapeoFuenteAsync(mapeo.Id));
     }
 }

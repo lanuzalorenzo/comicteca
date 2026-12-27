@@ -5,6 +5,7 @@
 @using System.Text
 @using Comicteca.Client
 @using Mensajes = Comicteca.Client.Biblioteca
+@using TextosFuentes = Comicteca.Client.Fuentes
 @inject HttpClient Http
 @inject NavigationManager Navegacion
 @inject AuthenticationStateProvider EstadoDeAutenticacion
@@ -75,7 +76,7 @@
                 @if (Actualizando)
                 {
                     <span class="cargador" aria-hidden="true"></span>
-                    <span>Actualizando la Biblioteca…</span>
+                    <span>Actualizando el catálogo…</span>
                 }
             </p>
 
@@ -137,7 +138,7 @@
             @if (CodigoFaltante is not null)
             {
                 <div class="biblioteca-falta" role="status">
-                    <p>@Mensajes.FaltaEnBiblioteca(CodigoFaltante)</p>
+                    <p>El código @CodigoFaltante no está en el catálogo. Incorpóralo como ficha desde administración.</p>
                     <div class="acciones">
                         <button type="button" class="boton" disabled="@Actualizando"
                                 @onclick="() => AbrirNuevaFichaAsync(CodigoFaltante)">
@@ -171,10 +172,10 @@
                                 <p class="biblioteca-detalle">@Mensajes.Detalle(ficha)</p>
                                 <p class="biblioteca-codigo">@Mensajes.Codigo(ficha)</p>
                                 <div class="biblioteca-acciones-ficha">
-                                    <button type="button" class="boton"
+                                    <button type="button" class="boton boton-secundario"
                                             disabled="@Operando"
-                                            aria-label="@($"{Mensajes.LoTengo}: {ficha.Titulo}")"
-                                            @onclick="() => LoTengoAsync(ficha)">@Mensajes.LoTengo</button>
+                                            aria-label="@($"{TextosFuentes.Procedencia}: {ficha.Titulo}")"
+                                            @onclick="() => AbrirProcedenciaAsync(ficha)">@TextosFuentes.Procedencia</button>
                                     <button type="button" class="boton boton-secundario"
                                             disabled="@Operando"
                                             aria-label="@($"{Mensajes.Editar}: {ficha.Titulo}")"
@@ -190,7 +191,7 @@
 
                     @if (_pagina.Total > 0)
                     {
-                        <nav class="paginado" aria-label="Páginas de la Biblioteca" aria-busy="@(Actualizando ? "true" : "false")">
+                        <nav class="paginado" aria-label="Páginas del catálogo" aria-busy="@(Actualizando ? "true" : "false")">
                             <button type="button" class="boton boton-secundario"
                                     disabled="@(Actualizando || _pagina.Pagina <= 1)"
                                     @onclick="PaginaAnteriorAsync">Anterior</button>
@@ -206,6 +207,151 @@
                                     @onclick="PaginaSiguienteAsync">Siguiente</button>
                         </nav>
                     }
+                }
+            </section>
+
+            <section class="biblioteca-fuentes" aria-labelledby="titulo-biblioteca-fuentes">
+                <h2 id="titulo-biblioteca-fuentes" class="panel-titulo">@TextosFuentes.Titulo</h2>
+                @if (CargandoFuentes)
+                {
+                    <p class="aviso estado-carga" role="status" aria-live="polite">
+                        <span class="cargador" aria-hidden="true"></span>
+                        <span>@TextosFuentes.Cargando</span>
+                    </p>
+                }
+                @if (ErrorFuentes is not null)
+                {
+                    <p class="aviso error" role="alert">@ErrorFuentes</p>
+                }
+                @if (MensajeFuentes is not null)
+                {
+                    <p class="aviso exito" role="status">@MensajeFuentes</p>
+                }
+                @if (SincronizandoFuentes)
+                {
+                    <p class="aviso estado-carga" role="status" aria-live="polite">
+                        <span class="cargador" aria-hidden="true"></span>
+                        <span>@TextosFuentes.Sincronizando</span>
+                    </p>
+                }
+                <div class="acciones">
+                    <button type="button" class="boton"
+                            disabled="@(SincronizandoFuentes || Operando || GuardandoFicha || Importando)"
+                            @onclick="() => SincronizarFuentesAsync(null)">@TextosFuentes.Sincronizar</button>
+                </div>
+
+                @if (_fuentesCargadas && !HayErrorFuentes && _fuentes.Length == 0)
+                {
+                    <p class="aviso">@TextosFuentes.SinFuentes</p>
+                }
+                else if (_fuentes.Length > 0)
+                {
+                    <ul class="biblioteca-lista" aria-label="@TextosFuentes.Titulo">
+                        @foreach (var fuente in _fuentes)
+                        {
+                            <li class="biblioteca-fuente" @key="fuente.Alias">
+                                <h3 class="biblioteca-titulo">@fuente.Alias</h3>
+                                <p class="biblioteca-detalle">
+                                    @TextosFuentes.FormatoFuente(fuente.Formato) · @(fuente.Activa ? TextosFuentes.Activa : TextosFuentes.Inactiva)
+                                </p>
+                                <p class="biblioteca-codigo">@TextosFuentes.EstadoVisible(fuente)</p>
+                                @if (!string.IsNullOrWhiteSpace(fuente.UltimoError))
+                                {
+                                    <p class="aviso error" role="alert">@fuente.UltimoError</p>
+                                }
+                                <div class="biblioteca-acciones-ficha">
+                                    <button type="button" class="boton boton-secundario"
+                                            disabled="@(SincronizandoFuentes || Operando || GuardandoFicha || Importando)"
+                                            @onclick="() => SincronizarFuentesAsync(fuente.Alias)">@TextosFuentes.SincronizarFuente</button>
+                                </div>
+                            </li>
+                        }
+                    </ul>
+                }
+
+                <h3 class="panel-titulo">@TextosFuentes.Conflictos</h3>
+                @if (ErrorConflictos is not null)
+                {
+                    <p class="aviso error" role="alert">@ErrorConflictos</p>
+                }
+                @if (_fuentesCargadas && !HayErrorFuentes && _conflictos.Length == 0)
+                {
+                    <p class="aviso">@TextosFuentes.SinConflictos</p>
+                }
+                else if (_conflictos.Length > 0)
+                {
+                    <ul class="biblioteca-lista" aria-label="@TextosFuentes.Conflictos">
+                        @foreach (var conflicto in _conflictos)
+                        {
+                            <li class="biblioteca-conflicto" @key="conflicto.Id">
+                                <p class="biblioteca-etiqueta">@conflicto.AliasFuente</p>
+                                <h4 class="biblioteca-titulo">@TextosFuentes.TipoConflicto(conflicto.Tipo)</h4>
+                                <p class="biblioteca-detalle">@TextosFuentes.EstadoConflicto(conflicto.Estado)</p>
+                                <p class="biblioteca-detalle">@TextosFuentes.DetalleConflicto(conflicto)</p>
+                                @if (!string.IsNullOrWhiteSpace(conflicto.UrlOrigen))
+                                {
+                                    <p class="biblioteca-codigo">@conflicto.UrlOrigen</p>
+                                }
+                                <div class="biblioteca-acciones-ficha">
+                                    @if (EsConflictoPendiente(conflicto) && conflicto.FichaBibliotecaId is not null)
+                                    {
+                                        <button type="button" class="boton"
+                                                disabled="@(SincronizandoFuentes || Operando || GuardandoFicha || Importando)"
+                                                @onclick="() => AplicarConflictoAsync(conflicto)">@TextosFuentes.Aplicar</button>
+                                    }
+                                    @if (EsPosibleDuplicadoPendiente(conflicto))
+                                    {
+                                        <button type="button" class="boton"
+                                                disabled="@(SincronizandoFuentes || Operando || GuardandoFicha || Importando)"
+                                                @onclick="() => CrearConflictoAsync(conflicto)">@TextosFuentes.Crear</button>
+                                    }
+                                    @if (EsConflictoPendiente(conflicto))
+                                    {
+                                        <button type="button" class="boton boton-secundario"
+                                                disabled="@(SincronizandoFuentes || Operando || GuardandoFicha || Importando)"
+                                                @onclick="() => DescartarConflictoAsync(conflicto)">@TextosFuentes.Descartar</button>
+                                    }
+                                </div>
+                                @if (conflicto.CandidatosIds.Length > 0)
+                                {
+                                    <ul class="biblioteca-candidatos" aria-label="Candidatos">
+                                        @foreach (var candidatoId in conflicto.CandidatosIds)
+                                        {
+                                            <li @key="candidatoId">
+                                                <span>Ficha @candidatoId.ToString("D")</span>
+                                                <button type="button" class="boton boton-secundario"
+                                                        disabled="@(SincronizandoFuentes || Operando || GuardandoFicha || Importando)"
+                                                        @onclick="() => VincularCandidatoAsync(conflicto, candidatoId)">@TextosFuentes.Vincular</button>
+                                            </li>
+                                        }
+                                    </ul>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+
+                <h3 class="panel-titulo">@TextosFuentes.Ejecuciones</h3>
+                @if (_fuentesCargadas && !HayErrorFuentes && _ejecuciones.Length == 0)
+                {
+                    <p class="aviso">@TextosFuentes.SinEjecuciones</p>
+                }
+                else if (_ejecuciones.Length > 0)
+                {
+                    <ul class="biblioteca-lista" aria-label="@TextosFuentes.Ejecuciones">
+                        @foreach (var ejecucion in _ejecuciones)
+                        {
+                            <li class="biblioteca-ejecucion" @key="ejecucion.Id">
+                                <h4 class="biblioteca-titulo">@ejecucion.AliasFuente · @TextosFuentes.EstadoEjecucion(ejecucion.Estado)</h4>
+                                <p class="biblioteca-codigo">@TextosFuentes.Fecha(ejecucion.FechaInicioUtc)</p>
+                                <p class="biblioteca-detalle">@TextosFuentes.ResumenEjecucion(ejecucion)</p>
+                                @if (!string.IsNullOrWhiteSpace(ejecucion.MensajeError))
+                                {
+                                    <p class="aviso error" role="alert">@ejecucion.MensajeError</p>
+                                }
+                            </li>
+                        }
+                    </ul>
                 }
             </section>
 
@@ -257,10 +403,80 @@
                 </form>
             </dialog>
 
+            <dialog id="dialogo-procedencia" class="dialogo dialogo-ancho" aria-labelledby="titulo-dialogo-procedencia">
+                <h2 id="titulo-dialogo-procedencia">@TextosFuentes.Procedencia</h2>
+                @if (FichaProcedencia is not null)
+                {
+                    <p class="dialogo-texto">@FichaProcedencia.Titulo</p>
+                }
+                @if (CargandoProcedencia)
+                {
+                    <p class="aviso estado-carga" role="status" aria-live="polite">
+                        <span class="cargador" aria-hidden="true"></span>
+                        <span>@TextosFuentes.Cargando</span>
+                    </p>
+                }
+                @if (ErrorProcedencia is not null)
+                {
+                    <p class="aviso error" role="alert">@ErrorProcedencia</p>
+                }
+                @if (MensajeProcedencia is not null)
+                {
+                    <p class="aviso exito" role="status">@MensajeProcedencia</p>
+                }
+                @if (_procedencia is not null)
+                {
+                    <h3 class="panel-titulo">@TextosFuentes.Mapeos</h3>
+                    @if (_procedencia.Mapeos.Length == 0)
+                    {
+                        <p class="aviso">@TextosFuentes.SinMapeos</p>
+                    }
+                    else
+                    {
+                        <ul class="biblioteca-mapeos" aria-label="@TextosFuentes.Mapeos">
+                            @foreach (var mapeo in _procedencia.Mapeos)
+                            {
+                                <li @key="mapeo.Id">
+                                    <span>@TextosFuentes.DetalleMapeo(mapeo)</span>
+                                    <button type="button" class="boton boton-secundario"
+                                            disabled="@Operando"
+                                            @onclick="() => AbrirRetirarMapeoAsync(mapeo)">@TextosFuentes.RetirarMapeo</button>
+                                </li>
+                            }
+                        </ul>
+                    }
+                    <h3 class="panel-titulo">@TextosFuentes.Corregidos</h3>
+                    @if (_procedencia.CamposCorregidos.Length == 0)
+                    {
+                        <p class="aviso">@TextosFuentes.SinCorrecciones</p>
+                    }
+                    else
+                    {
+                        <p>@string.Join(", ", _procedencia.CamposCorregidos)</p>
+                    }
+                }
+                <div class="acciones">
+                    <button type="button" class="boton boton-secundario" @onclick="CerrarProcedencia">Cerrar</button>
+                </div>
+            </dialog>
+
+            <dialog id="dialogo-retirar-mapeo" class="dialogo" aria-labelledby="titulo-dialogo-retirar-mapeo">
+                <h2 id="titulo-dialogo-retirar-mapeo">@TextosFuentes.RetirarMapeo</h2>
+                <p class="dialogo-texto">
+                    ¿Retirar el mapeo externo @(MapeoParaRetirar is null ? "seleccionado" : MapeoParaRetirar.IdentificadorExterno)?
+                    El mapeo dejará de relacionar esta ficha con su identificador de origen.
+                </p>
+                <div class="acciones">
+                    <button type="button" class="boton boton-secundario" @onclick="CerrarRetirarMapeo">@Mensajes.Cancelar</button>
+                    <button type="button" class="boton boton-peligro" disabled="@Operando"
+                            @onclick="RetirarMapeoAsync">Retirar</button>
+                </div>
+            </dialog>
+
             <dialog id="dialogo-borrar-ficha" class="dialogo" aria-labelledby="titulo-dialogo-borrar-ficha">
                 <h2 id="titulo-dialogo-borrar-ficha">Borrar ficha</h2>
                 <p class="dialogo-texto">
-                    ¿Borrar «@(FichaParaBorrar is null ? "esta ficha" : FichaParaBorrar.Titulo)» de la Biblioteca?
+                    ¿Borrar «@(FichaParaBorrar is null ? "esta ficha" : FichaParaBorrar.Titulo)» del catálogo?
                     No se puede deshacer.
                 </p>
                 <div class="acciones">
@@ -371,6 +587,24 @@
     private ErrorImportacionBibliotecaDto[] ErroresImportacion =>
         ResultadoImportacion is not null ? ResultadoImportacion.Errores : _erroresImportacion;
 
+    private FuenteExternaDto[] _fuentes = [];
+    private ConflictoSincronizacionDto[] _conflictos = [];
+    private EjecucionSincronizacionDto[] _ejecuciones = [];
+    private bool _fuentesCargadas;
+    private bool CargandoFuentes { get; set; }
+    private bool SincronizandoFuentes { get; set; }
+    private string? ErrorFuentes { get; set; }
+    private string? MensajeFuentes { get; set; }
+    private string? ErrorConflictos { get; set; }
+    private bool HayErrorFuentes => ErrorFuentes is not null;
+
+    private ProcedenciaFichaDto? _procedencia;
+    private FichaBibliotecaDto? FichaProcedencia { get; set; }
+    private MapeoExternoDto? MapeoParaRetirar { get; set; }
+    private bool CargandoProcedencia { get; set; }
+    private string? ErrorProcedencia { get; set; }
+    private string? MensajeProcedencia { get; set; }
+
     [SupplyParameterFromQuery(Name = "codigo")]
     public string? CodigoQuery { get; set; }
 
@@ -448,6 +682,8 @@
         CodigoFaltante = null;
         CodigoEncontrado = null;
 
+        await CargarFuentesAsync();
+
         if (!string.IsNullOrWhiteSpace(codigo))
         {
             var normalizado = Validacion.NormalizarCodigo(codigo);
@@ -484,6 +720,7 @@
     {
         Cargando = true;
         await CargarAsync(1, esInicial: true);
+        await CargarFuentesAsync();
     }
 
     private async Task BuscarDesdeFormularioAsync()
@@ -676,59 +913,6 @@
                 Cargando = false;
                 Actualizando = false;
             }
-        }
-    }
-
-    private async Task LoTengoAsync(FichaBibliotecaDto ficha)
-    {
-        if (Operando)
-        {
-            return;
-        }
-
-        Operando = true;
-        ErrorAccion = null;
-        Mensaje = null;
-
-        try
-        {
-            using var respuesta = await Http.PostAsync(ApiRutas.BibliotecaFichaColeccion(ficha.Id), null);
-            if (!respuesta.IsSuccessStatusCode)
-            {
-                var texto = await Formato.LeerErrorAsync(respuesta);
-                if (respuesta.StatusCode is HttpStatusCode.Conflict or HttpStatusCode.NotFound &&
-                    texto.StartsWith("Error ", StringComparison.Ordinal))
-                {
-                    texto = AltaBiblioteca.MensajeErrorAlta(respuesta.StatusCode);
-                }
-
-                ErrorAccion = texto;
-                if (respuesta.StatusCode == HttpStatusCode.NotFound)
-                {
-                    await CargarAsync(_pagina.Pagina);
-                }
-
-                return;
-            }
-
-            var alta = await respuesta.Content.ReadFromJsonAsync(Formato.AltaBiblioteca);
-            if (alta is null)
-            {
-                ErrorAccion = "No se pudo leer el alta de la ficha.";
-                return;
-            }
-
-            var mensaje = $"«{ficha.Titulo}» añadido a tu colección.";
-            Mensaje = mensaje;
-            Navegacion.NavigateTo($"/serie/{alta.SerieId}?mensaje={Uri.EscapeDataString(mensaje)}");
-        }
-        catch (Exception)
-        {
-            ErrorAccion = "No se pudo añadir la ficha a la colección. Inténtalo de nuevo.";
-        }
-        finally
-        {
-            Operando = false;
         }
     }
 
@@ -966,7 +1150,7 @@
             using var respuesta = await Http.DeleteAsync(ApiRutas.BibliotecaFicha(ficha.Id));
             if (respuesta.StatusCode == HttpStatusCode.NotFound)
             {
-                ErrorAccion = "La ficha ya no existe en la Biblioteca.";
+                ErrorAccion = "La ficha ya no existe en el catálogo.";
                 await CargarAsync(_pagina.Pagina);
                 return;
             }
@@ -1092,6 +1276,274 @@
         error.Fila > 0
             ? $"Fila {error.Fila} · {error.Campo}: {error.Motivo}"
             : $"{error.Campo}: {error.Motivo}";
+
+    private static bool EsConflictoPendiente(ConflictoSincronizacionDto conflicto) =>
+        string.Equals(conflicto.Estado, "pendiente", StringComparison.OrdinalIgnoreCase);
+
+    private static bool EsPosibleDuplicadoPendiente(ConflictoSincronizacionDto conflicto) =>
+        EsConflictoPendiente(conflicto)
+        && string.Equals(conflicto.Tipo, "posibleDuplicado", StringComparison.OrdinalIgnoreCase);
+
+    private async Task CargarFuentesAsync()
+    {
+        CargandoFuentes = true;
+        ErrorFuentes = null;
+        ErrorConflictos = null;
+        try
+        {
+            await RecargarFuentesAsync();
+        }
+        catch (Exception)
+        {
+            ErrorFuentes = TextosFuentes.Error;
+        }
+        finally
+        {
+            CargandoFuentes = false;
+        }
+    }
+
+    private async Task RecargarFuentesAsync()
+    {
+        var tareaFuentes = LeerFuentesAsync();
+        var tareaConflictos = LeerConflictosAsync();
+        var tareaEjecuciones = LeerEjecucionesAsync();
+        await Task.WhenAll(tareaFuentes, tareaConflictos, tareaEjecuciones);
+        _fuentes = await tareaFuentes;
+        _conflictos = await tareaConflictos;
+        _ejecuciones = await tareaEjecuciones;
+        _fuentesCargadas = true;
+    }
+
+    private async Task<FuenteExternaDto[]> LeerFuentesAsync()
+    {
+        using var respuesta = await Http.GetAsync(ApiRutas.Fuentes);
+        respuesta.EnsureSuccessStatusCode();
+        return await respuesta.Content.ReadFromJsonAsync(Formato.FuentesAdministracion) ?? [];
+    }
+
+    private async Task<ConflictoSincronizacionDto[]> LeerConflictosAsync()
+    {
+        using var respuesta = await Http.GetAsync(ApiRutas.FuentesConflictos());
+        respuesta.EnsureSuccessStatusCode();
+        return await respuesta.Content.ReadFromJsonAsync(Formato.ConflictosSincronizacion) ?? [];
+    }
+
+    private async Task<EjecucionSincronizacionDto[]> LeerEjecucionesAsync()
+    {
+        using var respuesta = await Http.GetAsync(ApiRutas.FuentesEjecuciones(limite: 20));
+        respuesta.EnsureSuccessStatusCode();
+        return await respuesta.Content.ReadFromJsonAsync(Formato.EjecucionesSincronizacion) ?? [];
+    }
+
+    private async Task SincronizarFuentesAsync(string? alias)
+    {
+        if (SincronizandoFuentes || Operando || GuardandoFicha || Importando)
+        {
+            return;
+        }
+
+        SincronizandoFuentes = true;
+        ErrorFuentes = null;
+        MensajeFuentes = null;
+        ErrorConflictos = null;
+        StateHasChanged();
+        try
+        {
+            using var contenido = JsonContent.Create(
+                new PeticionSincronizarFuente(alias),
+                Formato.PeticionSincronizar);
+            using var respuesta = await Http.PostAsync(ApiRutas.FuentesSincronizar, contenido);
+            if (!respuesta.IsSuccessStatusCode)
+            {
+                ErrorFuentes = respuesta.StatusCode == HttpStatusCode.NotFound
+                    ? TextosFuentes.FuenteNoEncontrada
+                    : await Formato.LeerErrorAsync(respuesta);
+                return;
+            }
+
+            var resultado = await respuesta.Content.ReadFromJsonAsync(Formato.ResultadoSincronizacion);
+            MensajeFuentes = TextosFuentes.SincronizacionCompletada(resultado?.Ejecuciones.Length ?? 0);
+            await RecargarFuentesAsync();
+            await CargarAsync(_pagina.Pagina);
+        }
+        catch (Exception)
+        {
+            ErrorFuentes = TextosFuentes.ErrorSincronizar;
+        }
+        finally
+        {
+            SincronizandoFuentes = false;
+        }
+    }
+
+    private Task AplicarConflictoAsync(ConflictoSincronizacionDto conflicto) =>
+        ResolverConflictoAsync(conflicto.Id, "aplicar", conflicto.FichaBibliotecaId);
+
+    private Task CrearConflictoAsync(ConflictoSincronizacionDto conflicto) =>
+        ResolverConflictoAsync(conflicto.Id, "crear", null);
+
+    private Task DescartarConflictoAsync(ConflictoSincronizacionDto conflicto) =>
+        ResolverConflictoAsync(conflicto.Id, "descartar", null);
+
+    private Task VincularCandidatoAsync(ConflictoSincronizacionDto conflicto, Guid fichaId) =>
+        ResolverConflictoAsync(conflicto.Id, "vincular", fichaId);
+
+    private async Task ResolverConflictoAsync(Guid id, string accion, Guid? fichaId)
+    {
+        if (SincronizandoFuentes || Operando || GuardandoFicha || Importando)
+        {
+            return;
+        }
+
+        Operando = true;
+        ErrorConflictos = null;
+        MensajeFuentes = null;
+        StateHasChanged();
+        try
+        {
+            using var contenido = JsonContent.Create(
+                new PeticionResolverConflicto(accion, fichaId),
+                Formato.PeticionResolverConflicto);
+            using var respuesta = await Http.PostAsync(ApiRutas.FuentesResolverConflicto(id), contenido);
+            if (!respuesta.IsSuccessStatusCode)
+            {
+                ErrorConflictos = await Formato.LeerErrorAsync(respuesta);
+                if (string.IsNullOrWhiteSpace(ErrorConflictos))
+                {
+                    ErrorConflictos = TextosFuentes.ErrorResolver;
+                }
+
+                return;
+            }
+
+            MensajeFuentes = TextosFuentes.ConflictoResuelto;
+            await RecargarFuentesAsync();
+            await CargarAsync(_pagina.Pagina);
+        }
+        catch (Exception)
+        {
+            ErrorConflictos = TextosFuentes.ErrorResolver;
+        }
+        finally
+        {
+            Operando = false;
+        }
+    }
+
+    private async Task AbrirProcedenciaAsync(FichaBibliotecaDto ficha)
+    {
+        FichaProcedencia = ficha;
+        _procedencia = null;
+        ErrorProcedencia = null;
+        MensajeProcedencia = null;
+        StateHasChanged();
+        await Task.Yield();
+        await AbrirDialogo("dialogo-procedencia");
+        await CargarProcedenciaAsync(ficha.Id);
+        StateHasChanged();
+    }
+
+    private async Task<bool> CargarProcedenciaAsync(Guid fichaId)
+    {
+        CargandoProcedencia = true;
+        ErrorProcedencia = null;
+        _procedencia = null;
+        StateHasChanged();
+        try
+        {
+            using var respuesta = await Http.GetAsync(ApiRutas.BibliotecaProcedencia(fichaId));
+            if (!respuesta.IsSuccessStatusCode)
+            {
+                ErrorProcedencia = TextosFuentes.ErrorProcedencia;
+                return false;
+            }
+
+            _procedencia = await respuesta.Content.ReadFromJsonAsync(Formato.ProcedenciaFicha);
+            if (_procedencia is null)
+            {
+                ErrorProcedencia = TextosFuentes.ErrorProcedencia;
+                return false;
+            }
+
+            return true;
+        }
+        catch (Exception)
+        {
+            ErrorProcedencia = TextosFuentes.ErrorProcedencia;
+            return false;
+        }
+        finally
+        {
+            CargandoProcedencia = false;
+        }
+    }
+
+    private async Task CerrarProcedencia()
+    {
+        FichaProcedencia = null;
+        _procedencia = null;
+        ErrorProcedencia = null;
+        MensajeProcedencia = null;
+        await CerrarDialogo("dialogo-procedencia");
+    }
+
+    private async Task AbrirRetirarMapeoAsync(MapeoExternoDto mapeo)
+    {
+        MapeoParaRetirar = mapeo;
+        StateHasChanged();
+        await Task.Yield();
+        await AbrirDialogo("dialogo-retirar-mapeo");
+    }
+
+    private Task CerrarRetirarMapeo()
+    {
+        MapeoParaRetirar = null;
+        return CerrarDialogo("dialogo-retirar-mapeo");
+    }
+
+    private async Task RetirarMapeoAsync()
+    {
+        if (MapeoParaRetirar is null || Operando)
+        {
+            return;
+        }
+
+        var mapeo = MapeoParaRetirar;
+        MapeoParaRetirar = null;
+        await CerrarDialogo("dialogo-retirar-mapeo");
+        Operando = true;
+        ErrorProcedencia = null;
+        MensajeProcedencia = null;
+        StateHasChanged();
+        try
+        {
+            using var respuesta = await Http.DeleteAsync(ApiRutas.FuentesMapeo(mapeo.Id));
+            if (!respuesta.IsSuccessStatusCode)
+            {
+                ErrorProcedencia = await Formato.LeerErrorAsync(respuesta);
+                if (string.IsNullOrWhiteSpace(ErrorProcedencia))
+                {
+                    ErrorProcedencia = TextosFuentes.ErrorRetirarMapeo;
+                }
+
+                return;
+            }
+
+            if (FichaProcedencia is not null && await CargarProcedenciaAsync(FichaProcedencia.Id))
+            {
+                MensajeProcedencia = TextosFuentes.MapeoRetirado;
+            }
+        }
+        catch (Exception)
+        {
+            ErrorProcedencia = TextosFuentes.ErrorRetirarMapeo;
+        }
+        finally
+        {
+            Operando = false;
+        }
+    }
 
     private Task AbrirDialogo(string id) =>
         JS.InvokeVoidAsync("comicteca.abrirDialogo", id).AsTask();

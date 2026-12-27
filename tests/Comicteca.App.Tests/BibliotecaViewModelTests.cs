@@ -10,8 +10,6 @@ public sealed class BibliotecaViewModelTests
     private static readonly Guid FichaId = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid ObraId = Guid.Parse("22222222-2222-2222-2222-222222222222");
     private static readonly Guid ColeccionId = Guid.Parse("33333333-3333-3333-3333-333333333333");
-    private static readonly Guid SerieId = Guid.Parse("44444444-4444-4444-4444-444444444444");
-    private static readonly Guid TomoId = Guid.Parse("55555555-5555-5555-5555-555555555555");
 
     private sealed record Contexto(
         BibliotecaViewModel Vm,
@@ -44,12 +42,120 @@ public sealed class BibliotecaViewModelTests
         return JsonSerializer.Serialize(paginaDto, ContextoJson.Default.PaginaDeFichasBibliotecaDto);
     }
 
+    private static readonly DateTime FechaFuentes = new(2026, 12, 26, 10, 30, 0, DateTimeKind.Utc);
+    private static readonly Guid ConflictoId = Guid.Parse("44444444-4444-4444-4444-444444444444");
+    private static readonly Guid MapeoId = Guid.Parse("55555555-5555-5555-5555-555555555555");
+    private static readonly Guid EjecucionId = Guid.Parse("66666666-6666-6666-6666-666666666666");
+
+    private static FuenteExternaDto Fuente(
+        string alias = "fuente-uno",
+        bool activa = true,
+        string estado = "correcta",
+        string? ultimoError = null) =>
+        new(
+            alias,
+            "api-json",
+            activa,
+            true,
+            estado,
+            FechaFuentes,
+            estado == "correcta" ? FechaFuentes : null,
+            ultimoError);
+
+    private static EjecucionSincronizacionDto Ejecucion(
+        string alias = "fuente-uno",
+        int leidos = 5,
+        string estado = "correcta") =>
+        new(
+            EjecucionId,
+            alias,
+            FechaFuentes,
+            FechaFuentes.AddSeconds(2),
+            estado,
+            leidos,
+            2,
+            1,
+            0,
+            0,
+            0,
+            null);
+
+    private static ConflictoSincronizacionDto Conflicto(
+        string estado = "pendiente",
+        Guid? fichaId = null,
+        Guid[]? candidatos = null) =>
+        new(
+            ConflictoId,
+            "fuente-uno",
+            "ext-1",
+            "https://origen.example.test/producto/ext-1",
+            "posibleDuplicado",
+            estado,
+            fichaId ?? FichaId,
+            candidatos ?? [ObraId],
+            "Coleccion Uno",
+            "Obra Uno",
+            "Editorial Uno",
+            1,
+            "Cartone",
+            "9780306406157",
+            FechaFuentes,
+            estado == "pendiente" ? null : FechaFuentes.AddMinutes(1),
+            estado == "pendiente" ? null : "aplicar");
+
+    private static MapeoExternoDto Mapeo(bool obsoleta = false) =>
+        new(
+            MapeoId,
+            FichaId,
+            "fuente-uno",
+            "ext-1",
+            "https://origen.example.test/producto/ext-1",
+            FechaFuentes,
+            "abc123",
+            obsoleta);
+
+    private static ProcedenciaFichaDto Procedencia(
+        MapeoExternoDto[]? mapeos = null,
+        string[]? campos = null) =>
+        new(FichaId, true, mapeos ?? [], campos ?? []);
+
+    private static string JsonFuentes(params FuenteExternaDto[] fuentes) =>
+        JsonSerializer.Serialize(fuentes, ContextoJson.Default.FuenteExternaDtoArray);
+
+    private static string JsonEjecuciones(params EjecucionSincronizacionDto[] ejecuciones) =>
+        JsonSerializer.Serialize(ejecuciones, ContextoJson.Default.EjecucionSincronizacionDtoArray);
+
+    private static string JsonConflictos(params ConflictoSincronizacionDto[] conflictos) =>
+        JsonSerializer.Serialize(conflictos, ContextoJson.Default.ConflictoSincronizacionDtoArray);
+
+    private static string JsonResultadoSincronizacion(params EjecucionSincronizacionDto[] ejecuciones) =>
+        JsonSerializer.Serialize(
+            new ResultadoSincronizacionDto(ejecuciones),
+            ContextoJson.Default.ResultadoSincronizacionDto);
+
+    private static string JsonProcedencia(ProcedenciaFichaDto procedencia) =>
+        JsonSerializer.Serialize(procedencia, ContextoJson.Default.ProcedenciaFichaDto);
+
+    private static string JsonConflicto(ConflictoSincronizacionDto conflicto) =>
+        JsonSerializer.Serialize(conflicto, ContextoJson.Default.ConflictoSincronizacionDto);
+
     private static ServidorFalso ApiDeBiblioteca(
         FichaBibliotecaDto? ficha = null,
-        int totalLista = 1) => new((peticion, _) =>
+        int totalLista = 1,
+        FuenteExternaDto[]? fuentes = null,
+        ConflictoSincronizacionDto[]? conflictos = null,
+        EjecucionSincronizacionDto[]? ejecuciones = null,
+        ProcedenciaFichaDto? procedencia = null,
+        Func<HttpRequestMessage, HttpResponseMessage?>? especial = null) => new((peticion, _) =>
     {
         var ruta = peticion.RequestUri?.AbsolutePath ?? "/";
         var metodo = peticion.Method.Method;
+
+        var respuestaEspecial = especial?.Invoke(peticion);
+        if (respuestaEspecial is not null)
+        {
+            return Task.FromResult(respuestaEspecial);
+        }
 
         if (metodo == "GET" && ruta == "/api/biblioteca/fichas")
         {
@@ -61,6 +167,19 @@ public sealed class BibliotecaViewModelTests
             return Task.FromResult(ServidorFalso.Respuesta(
                 HttpStatusCode.OK,
                 JsonPagina(total, lista)));
+        }
+
+        if (metodo == "GET"
+            && ruta.StartsWith("/api/biblioteca/fichas/", StringComparison.Ordinal)
+            && ruta.EndsWith("/procedencia", StringComparison.Ordinal))
+        {
+            var id = Guid.TryParse(
+                ruta["/api/biblioteca/fichas/".Length..^"/procedencia".Length],
+                out var fichaId)
+                ? fichaId
+                : FichaId;
+            var datos = procedencia ?? new ProcedenciaFichaDto(id, true, [], []);
+            return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonProcedencia(datos)));
         }
 
         if (metodo == "GET" && ruta.StartsWith("/api/biblioteca/fichas/", StringComparison.Ordinal))
@@ -83,18 +202,54 @@ public sealed class BibliotecaViewModelTests
             return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.NoContent));
         }
 
-        if (metodo == "POST" && ruta.EndsWith("/coleccion", StringComparison.Ordinal))
-        {
-            return Task.FromResult(ServidorFalso.Respuesta(
-                HttpStatusCode.Created,
-                $$"""{ "serieId": "{{SerieId}}", "tomoId": "{{TomoId}}" }"""));
-        }
-
         if (metodo == "POST" && ruta == "/api/biblioteca/importacion")
         {
             return Task.FromResult(ServidorFalso.Respuesta(
                 HttpStatusCode.OK,
                 """{ "importada": true, "creadas": 1, "corregidas": 0, "errores": [] }"""));
+        }
+
+        if (metodo == "GET" && ruta == "/api/fuentes")
+        {
+            return Task.FromResult(ServidorFalso.Respuesta(
+                HttpStatusCode.OK,
+                JsonFuentes(fuentes ?? [])));
+        }
+
+        if (metodo == "GET" && ruta == "/api/fuentes/conflictos")
+        {
+            return Task.FromResult(ServidorFalso.Respuesta(
+                HttpStatusCode.OK,
+                JsonConflictos(conflictos ?? [])));
+        }
+
+        if (metodo == "GET" && ruta == "/api/fuentes/ejecuciones")
+        {
+            return Task.FromResult(ServidorFalso.Respuesta(
+                HttpStatusCode.OK,
+                JsonEjecuciones(ejecuciones ?? [])));
+        }
+
+        if (metodo == "POST" && ruta == "/api/fuentes/sincronizar")
+        {
+            return Task.FromResult(ServidorFalso.Respuesta(
+                HttpStatusCode.OK,
+                JsonResultadoSincronizacion(ejecuciones ?? [])));
+        }
+
+        if (metodo == "POST"
+            && ruta.StartsWith("/api/fuentes/conflictos/", StringComparison.Ordinal)
+            && ruta.EndsWith("/resolver", StringComparison.Ordinal))
+        {
+            var resuelto = (conflictos ?? []).FirstOrDefault() is { } conflicto
+                ? conflicto with { Estado = "aplicado", AccionResolucion = "aplicar" }
+                : Conflicto("aplicado");
+            return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonConflicto(resuelto)));
+        }
+
+        if (metodo == "DELETE" && ruta.StartsWith("/api/fuentes/mapeos/", StringComparison.Ordinal))
+        {
+            return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.NoContent));
         }
 
         return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.NotFound));
@@ -305,7 +460,7 @@ public sealed class BibliotecaViewModelTests
         await contexto.Vm.BuscarAsync();
 
         Assert.Null(contexto.Vm.Error);
-        Assert.Equal(Biblioteca.FaltaEnBiblioteca("9780306406157"), contexto.Vm.ErrorFiltro);
+        Assert.Equal("El código 9780306406157 no está en el catálogo.", contexto.Vm.ErrorFiltro);
         Assert.True(contexto.Vm.MostrarLista);
         Assert.Empty(contexto.Vm.Fichas);
     }
@@ -357,21 +512,6 @@ public sealed class BibliotecaViewModelTests
 
         Assert.True(contexto.Vm.HayErrorFormulario);
         Assert.Empty(contexto.Api.Peticiones);
-    }
-
-    [Fact]
-    public async Task Lo_tengo_agrega_a_coleccion_y_abre_la_serie()
-    {
-        var contexto = Crear();
-        await contexto.Vm.IniciarAsync();
-        await contexto.Vm.VerFichaAsync(contexto.Vm.Fichas[0]);
-
-        await contexto.Vm.LoTengoAsync();
-
-        var alta = Assert.Single(contexto.Api.Peticiones, p => p.Ruta.EndsWith("/coleccion", StringComparison.Ordinal));
-        Assert.Equal("POST", alta.Metodo);
-        Assert.Equal($"/api/biblioteca/fichas/{FichaId}/coleccion", alta.Ruta);
-        Assert.Equal(SerieId, Assert.Single(contexto.Interaccion.SeriesAbiertas));
     }
 
     [Fact]
@@ -640,7 +780,7 @@ public sealed class BibliotecaViewModelTests
         Assert.Equal("Bleach", contexto.Vm.FormularioTitulo);
         Assert.Equal("Glénat", contexto.Vm.FormularioEditorial);
         Assert.Equal("1", contexto.Vm.FormularioNumero);
-        Assert.Equal($"Editar {Biblioteca.Titulo}", contexto.Vm.TextoTituloFormulario);
+        Assert.Equal("Editar", contexto.Vm.TextoTituloFormulario);
 
         await contexto.Vm.CancelarFormularioAsync();
 
@@ -835,7 +975,7 @@ public sealed class BibliotecaViewModelTests
 
         await contexto.Vm.BorrarFichaAsync();
 
-        Assert.Equal("La ficha ya no existe en la Biblioteca.", contexto.Vm.ErrorAccion);
+        Assert.Equal("La ficha ya no existe en el catálogo.", contexto.Vm.ErrorAccion);
         Assert.True(contexto.Vm.MostrarLista);
         Assert.Null(contexto.Vm.FichaActual);
     }
@@ -851,7 +991,7 @@ public sealed class BibliotecaViewModelTests
             {
                 return Task.FromResult(ServidorFalso.Respuesta(
                     HttpStatusCode.Conflict,
-                    """{ "detail": "La ficha está enlazada a un tomo de la colección." }"""));
+                    """{ "detail": "La ficha está vinculada a un tomo heredado y no se puede borrar." }"""));
             }
 
             if (metodo == "GET" && ruta.StartsWith("/api/biblioteca/fichas/", StringComparison.Ordinal))
@@ -867,70 +1007,11 @@ public sealed class BibliotecaViewModelTests
 
         await contexto.Vm.BorrarFichaAsync();
 
-        Assert.Equal("La ficha está enlazada a un tomo de la colección.", contexto.Vm.ErrorAccion);
+        Assert.Equal(
+            "La ficha está vinculada a un tomo heredado y no se puede borrar.",
+            contexto.Vm.ErrorAccion);
         Assert.True(contexto.Vm.MostrarDetalle);
         Assert.NotNull(contexto.Vm.FichaActual);
-    }
-
-    [Fact]
-    public async Task Lo_tengo_con_conflicto_muestra_el_motivo_de_la_api()
-    {
-        var api = new ServidorFalso((peticion, _) =>
-        {
-            var ruta = peticion.RequestUri?.AbsolutePath ?? "/";
-            var metodo = peticion.Method.Method;
-            if (metodo == "POST" && ruta.EndsWith("/coleccion", StringComparison.Ordinal))
-            {
-                return Task.FromResult(ServidorFalso.Respuesta(
-                    HttpStatusCode.Conflict,
-                    """{ "detail": "La ficha ya está vinculada a otro tomo de la colección." }"""));
-            }
-
-            if (metodo == "GET" && ruta.StartsWith("/api/biblioteca/fichas/", StringComparison.Ordinal))
-            {
-                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonFicha()));
-            }
-
-            return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonPagina(total: 1, fichas: [Ficha()])));
-        });
-        var contexto = Crear(api: api);
-        await contexto.Vm.IniciarAsync();
-        await contexto.Vm.VerFichaAsync(contexto.Vm.Fichas[0]);
-
-        await contexto.Vm.LoTengoAsync();
-
-        Assert.Equal("La ficha ya está vinculada a otro tomo de la colección.", contexto.Vm.ErrorAccion);
-        Assert.Empty(contexto.Interaccion.SeriesAbiertas);
-    }
-
-    [Fact]
-    public async Task Lo_tengo_con_fallo_del_servidor_muestra_el_mensaje_generico()
-    {
-        var api = new ServidorFalso((peticion, _) =>
-        {
-            var ruta = peticion.RequestUri?.AbsolutePath ?? "/";
-            var metodo = peticion.Method.Method;
-            if (metodo == "POST" && ruta.EndsWith("/coleccion", StringComparison.Ordinal))
-            {
-                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.InternalServerError, "{}"));
-            }
-
-            if (metodo == "GET" && ruta.StartsWith("/api/biblioteca/fichas/", StringComparison.Ordinal))
-            {
-                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonFicha()));
-            }
-
-            return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonPagina(total: 1, fichas: [Ficha()])));
-        });
-        var contexto = Crear(api: api);
-        await contexto.Vm.IniciarAsync();
-        await contexto.Vm.VerFichaAsync(contexto.Vm.Fichas[0]);
-
-        await contexto.Vm.LoTengoAsync();
-
-        Assert.Equal(
-            AltaBiblioteca.MensajeErrorAlta(HttpStatusCode.InternalServerError),
-            contexto.Vm.ErrorAccion);
     }
 
     [Fact]
@@ -944,7 +1025,7 @@ public sealed class BibliotecaViewModelTests
 
         await contexto.Vm.ImportarCsvAsync();
 
-        Assert.Equal("Pega el contenido CSV de la Biblioteca.", contexto.Vm.ErrorImportacion);
+        Assert.Equal("Pega el contenido CSV del Catálogo.", contexto.Vm.ErrorImportacion);
         Assert.False(contexto.Vm.Importando);
         Assert.Empty(contexto.Api.Peticiones);
     }
@@ -1054,5 +1135,439 @@ public sealed class BibliotecaViewModelTests
         await ((ComandoAsync)contexto.Vm.CancelarFormularioCommand).EjecutarAsync();
         await ((ComandoAsync)contexto.Vm.VolverAlListadoCommand).EjecutarAsync();
         Assert.True(contexto.Vm.MostrarLista);
+    }
+
+    [Fact]
+    public async Task Cargar_fuentes_muestra_fuentes_conflictos_y_ejecuciones()
+    {
+        var fuente = Fuente();
+        var conflicto = Conflicto();
+        var ejecucion = Ejecucion();
+        var contexto = Crear(api: ApiDeBiblioteca(
+            fuentes: [fuente],
+            conflictos: [conflicto],
+            ejecuciones: [ejecucion]));
+        await contexto.Vm.IniciarAsync();
+
+        await contexto.Vm.CargarFuentesAsync();
+
+        var vistaFuente = Assert.Single(contexto.Vm.Fuentes);
+        Assert.Equal("fuente-uno", vistaFuente.Alias);
+        Assert.Equal("API JSON", vistaFuente.Formato);
+        Assert.Equal("Última sincronización correcta · 2026-12-26 10:30 UTC", vistaFuente.EstadoVisible);
+        Assert.Equal("API JSON · Activa", vistaFuente.TextoTipo);
+        Assert.True(vistaFuente.Configurada);
+        Assert.False(vistaFuente.HayError);
+        Assert.True(vistaFuente.Habilitado);
+
+        var vistaConflicto = Assert.Single(contexto.Vm.Conflictos);
+        Assert.Equal("Posible duplicado", vistaConflicto.TipoTexto);
+        Assert.Equal("Pendiente", vistaConflicto.EstadoTexto);
+        Assert.True(vistaConflicto.Pendiente);
+        Assert.True(vistaConflicto.PuedeAplicar);
+        Assert.True(vistaConflicto.PuedeCrear);
+        Assert.True(vistaConflicto.HayUrlOrigen);
+        Assert.Contains("Obra Uno", vistaConflicto.Detalle, StringComparison.Ordinal);
+        var candidato = Assert.Single(vistaConflicto.Candidatos);
+        Assert.Equal(ObraId, candidato.Id);
+        Assert.True(candidato.Habilitado);
+
+        var vistaEjecucion = Assert.Single(contexto.Vm.Ejecuciones);
+        Assert.Equal("fuente-uno · Correcta", vistaEjecucion.Titulo);
+        Assert.Equal("2026-12-26 10:30 UTC", vistaEjecucion.FechaTexto);
+        Assert.Contains("Leídos 5", vistaEjecucion.Resumen, StringComparison.Ordinal);
+        Assert.False(vistaEjecucion.HayError);
+
+        Assert.True(contexto.Vm.HayFuentes);
+        Assert.False(contexto.Vm.MostrarSinFuentes);
+        Assert.True(contexto.Vm.HayConflictos);
+        Assert.False(contexto.Vm.MostrarSinConflictos);
+        Assert.True(contexto.Vm.HayEjecuciones);
+        Assert.False(contexto.Vm.MostrarSinEjecuciones);
+        Assert.True(contexto.Vm.PuedeSincronizar);
+        Assert.True(contexto.Vm.PuedeResolver);
+        Assert.False(contexto.Vm.CargandoFuentes);
+    }
+
+    [Fact]
+    public async Task Cargar_fuentes_sin_datos_muestra_los_estados_vacios()
+    {
+        var contexto = Crear(api: ApiDeBiblioteca());
+        await contexto.Vm.IniciarAsync();
+
+        await contexto.Vm.CargarFuentesAsync();
+
+        Assert.Empty(contexto.Vm.Fuentes);
+        Assert.Empty(contexto.Vm.Conflictos);
+        Assert.Empty(contexto.Vm.Ejecuciones);
+        Assert.False(contexto.Vm.HayFuentes);
+        Assert.True(contexto.Vm.MostrarSinFuentes);
+        Assert.True(contexto.Vm.MostrarSinConflictos);
+        Assert.True(contexto.Vm.MostrarSinEjecuciones);
+    }
+
+    [Fact]
+    public async Task Cargar_fuentes_sin_sesion_no_llama_a_la_api()
+    {
+        var contexto = Crear(conSesion: false);
+
+        await contexto.Vm.CargarFuentesAsync();
+
+        Assert.Empty(contexto.Api.Peticiones);
+        Assert.False(contexto.Vm.HayFuentes);
+    }
+
+    [Fact]
+    public async Task Cargar_fuentes_con_error_no_tumba_el_catalogo()
+    {
+        var contexto = Crear(api: ApiDeBiblioteca(
+            especial: peticion => peticion.Method == HttpMethod.Get
+                && peticion.RequestUri?.AbsolutePath == "/api/fuentes"
+                ? ServidorFalso.Respuesta(HttpStatusCode.InternalServerError, "{}")
+                : null));
+        await contexto.Vm.IniciarAsync();
+        Assert.Single(contexto.Vm.Fichas);
+
+        await contexto.Vm.CargarFuentesAsync();
+
+        Assert.Equal(Comicteca.Client.Fuentes.Error, contexto.Vm.ErrorFuentes);
+        Assert.True(contexto.Vm.HayErrorFuentes);
+        Assert.False(contexto.Vm.MostrarSinFuentes);
+        Assert.False(contexto.Vm.CargandoFuentes);
+        Assert.Single(contexto.Vm.Fichas);
+    }
+
+    [Fact]
+    public async Task Sincronizar_fuentes_envia_el_alias_muestra_resumen_y_recarga()
+    {
+        var contexto = Crear(api: ApiDeBiblioteca(
+            fuentes: [Fuente()],
+            conflictos: [Conflicto()],
+            ejecuciones: [Ejecucion()]));
+        await contexto.Vm.IniciarAsync();
+        contexto.Api.Peticiones.Clear();
+
+        await contexto.Vm.SincronizarFuentesAsync("fuente-uno");
+
+        var post = Assert.Single(contexto.Api.Peticiones, peticion => peticion.Metodo == "POST");
+        Assert.Equal("/api/fuentes/sincronizar", post.Ruta);
+        Assert.Equal("""{"alias":"fuente-uno"}""", post.Cuerpo);
+        Assert.Equal("Sincronización completada: 1 ejecución.", contexto.Vm.MensajeFuentes);
+        Assert.True(contexto.Vm.HayMensajeFuentes);
+        Assert.False(contexto.Vm.Sincronizando);
+        Assert.Single(contexto.Vm.Fuentes);
+        Assert.Single(contexto.Vm.Conflictos);
+        Assert.Single(contexto.Vm.Ejecuciones);
+    }
+
+    [Fact]
+    public async Task El_comando_de_fuente_sincroniza_solo_esa_fuente()
+    {
+        var contexto = Crear(api: ApiDeBiblioteca(
+            fuentes: [Fuente()],
+            ejecuciones: [Ejecucion()]));
+        await contexto.Vm.IniciarAsync();
+        await contexto.Vm.CargarFuentesAsync();
+        contexto.Api.Peticiones.Clear();
+
+        await ((ComandoAsync)Assert.Single(contexto.Vm.Fuentes).SincronizarCommand).EjecutarAsync();
+
+        var post = Assert.Single(contexto.Api.Peticiones, peticion => peticion.Metodo == "POST");
+        Assert.Equal("""{"alias":"fuente-uno"}""", post.Cuerpo);
+        Assert.Equal("Sincronización completada: 1 ejecución.", contexto.Vm.MensajeFuentes);
+    }
+
+    [Fact]
+    public async Task Sincronizar_fuentes_sin_ejecuciones_explica_que_no_hay_fuentes_activas()
+    {
+        var contexto = Crear(api: ApiDeBiblioteca(
+            fuentes: [Fuente(activa: false)],
+            especial: peticion => peticion.Method == HttpMethod.Post
+                && peticion.RequestUri?.AbsolutePath == "/api/fuentes/sincronizar"
+                ? ServidorFalso.Respuesta(HttpStatusCode.OK, JsonResultadoSincronizacion())
+                : null));
+        await contexto.Vm.IniciarAsync();
+
+        await contexto.Vm.SincronizarFuentesAsync();
+
+        var post = Assert.Single(contexto.Api.Peticiones, peticion => peticion.Metodo == "POST");
+        Assert.Equal("{}", post.Cuerpo);
+        Assert.Equal(Comicteca.Client.Fuentes.SinFuentesActivas, contexto.Vm.MensajeFuentes);
+    }
+
+    [Fact]
+    public async Task Sincronizar_fuentes_404_explica_que_la_fuente_no_esta_configurada()
+    {
+        var contexto = Crear(api: ApiDeBiblioteca(
+            especial: peticion => peticion.Method == HttpMethod.Post
+                && peticion.RequestUri?.AbsolutePath == "/api/fuentes/sincronizar"
+                ? ServidorFalso.Respuesta(
+                    HttpStatusCode.NotFound,
+                    """{ "mensaje": "La fuente no existe." }""")
+                : null));
+        await contexto.Vm.IniciarAsync();
+
+        await contexto.Vm.SincronizarFuentesAsync("desconocida");
+
+        Assert.Equal(Comicteca.Client.Fuentes.FuenteNoEncontrada, contexto.Vm.ErrorFuentes);
+        Assert.True(contexto.Vm.HayErrorFuentes);
+        Assert.False(contexto.Vm.Sincronizando);
+    }
+
+    [Fact]
+    public async Task Sincronizar_fuentes_500_expone_el_mensaje_del_servidor()
+    {
+        var contexto = Crear(api: ApiDeBiblioteca(
+            especial: peticion => peticion.Method == HttpMethod.Post
+                && peticion.RequestUri?.AbsolutePath == "/api/fuentes/sincronizar"
+                ? ServidorFalso.Respuesta(
+                    HttpStatusCode.InternalServerError,
+                    """{ "mensaje": "Origen caído." }""")
+                : null));
+        await contexto.Vm.IniciarAsync();
+
+        await contexto.Vm.SincronizarFuentesAsync();
+
+        Assert.NotNull(contexto.Vm.ErrorFuentes);
+        Assert.Contains(
+            Comicteca.Client.Fuentes.ErrorSincronizar,
+            contexto.Vm.ErrorFuentes!,
+            StringComparison.Ordinal);
+        Assert.Contains("Origen caído.", contexto.Vm.ErrorFuentes!, StringComparison.Ordinal);
+        Assert.False(contexto.Vm.Sincronizando);
+    }
+
+    [Fact]
+    public async Task Resolver_conflicto_desde_el_comando_envia_la_accion_y_recarga()
+    {
+        var estado = "pendiente";
+        var api = new ServidorFalso((peticion, _) =>
+        {
+            var ruta = peticion.RequestUri?.AbsolutePath ?? "/";
+            var metodo = peticion.Method.Method;
+            if (metodo == "GET" && ruta == "/api/biblioteca/fichas")
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonPagina()));
+            }
+
+            if (metodo == "GET" && ruta == "/api/fuentes")
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonFuentes(Fuente())));
+            }
+
+            if (metodo == "GET" && ruta == "/api/fuentes/conflictos")
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(
+                    HttpStatusCode.OK,
+                    estado == "pendiente" ? JsonConflictos(Conflicto()) : JsonConflictos()));
+            }
+
+            if (metodo == "GET" && ruta == "/api/fuentes/ejecuciones")
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonEjecuciones()));
+            }
+
+            if (metodo == "POST"
+                && ruta == $"/api/fuentes/conflictos/{ConflictoId}/resolver")
+            {
+                estado = "aplicado";
+                return Task.FromResult(ServidorFalso.Respuesta(
+                    HttpStatusCode.OK,
+                    JsonConflicto(Conflicto("aplicado"))));
+            }
+
+            return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.NotFound));
+        });
+        var contexto = Crear(api: api);
+        await contexto.Vm.IniciarAsync();
+        await contexto.Vm.CargarFuentesAsync();
+        Assert.Single(contexto.Vm.Conflictos);
+        contexto.Api.Peticiones.Clear();
+
+        var conflicto = Assert.Single(contexto.Vm.Conflictos);
+        await ((ComandoAsync)conflicto.AplicarCommand).EjecutarAsync();
+
+        var post = Assert.Single(
+            contexto.Api.Peticiones,
+            peticion => peticion.Metodo == "POST" && peticion.Ruta.Contains("resolver", StringComparison.Ordinal));
+        Assert.Equal($"/api/fuentes/conflictos/{ConflictoId}/resolver", post.Ruta);
+        Assert.Equal($"{{\"accion\":\"aplicar\",\"fichaId\":\"{FichaId}\"}}", post.Cuerpo);
+        Assert.Equal(Comicteca.Client.Fuentes.ConflictoResuelto, contexto.Vm.MensajeFuentes);
+        Assert.Empty(contexto.Vm.Conflictos);
+        Assert.False(contexto.Vm.Operando);
+    }
+
+    [Fact]
+    public async Task Resolver_conflicto_409_expone_el_mensaje_sin_recargar()
+    {
+        var contexto = Crear(api: ApiDeBiblioteca(
+            especial: peticion => peticion.Method == HttpMethod.Post
+                && peticion.RequestUri?.AbsolutePath == $"/api/fuentes/conflictos/{ConflictoId}/resolver"
+                ? ServidorFalso.Respuesta(
+                    HttpStatusCode.Conflict,
+                    """{ "mensaje": "El conflicto ya está resuelto." }""")
+                : null));
+        await contexto.Vm.IniciarAsync();
+        contexto.Api.Peticiones.Clear();
+
+        await contexto.Vm.ResolverConflictoAsync(ConflictoId, "descartar");
+
+        Assert.Equal("El conflicto ya está resuelto.", contexto.Vm.ErrorConflictos);
+        Assert.True(contexto.Vm.HayErrorConflictos);
+        Assert.False(contexto.Vm.Operando);
+        Assert.Single(contexto.Api.Peticiones);
+    }
+
+    [Fact]
+    public async Task Ver_ficha_carga_procedencia_con_mapeos_y_correcciones()
+    {
+        var contexto = Crear(api: ApiDeBiblioteca(
+            procedencia: Procedencia([Mapeo()], ["Titulo", "Edicion"])));
+        await contexto.Vm.IniciarAsync();
+
+        await contexto.Vm.VerFichaAsync(contexto.Vm.Fichas[0]);
+
+        Assert.True(contexto.Vm.ProcedenciaCargada);
+        var mapeo = Assert.Single(contexto.Vm.Mapeos);
+        Assert.Equal("fuente-uno", mapeo.AliasFuente);
+        Assert.Equal("ext-1", mapeo.IdentificadorExterno);
+        Assert.Equal("fuente-uno · ext-1 · https://origen.example.test/producto/ext-1", mapeo.Detalle);
+        Assert.True(mapeo.Habilitado);
+        Assert.True(contexto.Vm.HayMapeos);
+        Assert.False(contexto.Vm.MostrarSinMapeos);
+        Assert.True(contexto.Vm.HayCamposCorregidos);
+        Assert.False(contexto.Vm.MostrarSinCorrecciones);
+        Assert.Equal("Titulo, Edicion", contexto.Vm.CamposCorregidosTexto);
+        Assert.False(contexto.Vm.HayErrorProcedencia);
+    }
+
+    [Fact]
+    public async Task Ver_ficha_sin_procedencia_muestra_los_estados_vacios()
+    {
+        var contexto = Crear(api: ApiDeBiblioteca());
+        await contexto.Vm.IniciarAsync();
+
+        await contexto.Vm.VerFichaAsync(contexto.Vm.Fichas[0]);
+
+        Assert.True(contexto.Vm.ProcedenciaCargada);
+        Assert.Empty(contexto.Vm.Mapeos);
+        Assert.Empty(contexto.Vm.CamposCorregidos);
+        Assert.Equal(string.Empty, contexto.Vm.CamposCorregidosTexto);
+        Assert.True(contexto.Vm.MostrarSinMapeos);
+        Assert.True(contexto.Vm.MostrarSinCorrecciones);
+    }
+
+    [Fact]
+    public async Task Ver_ficha_con_procedencia_404_expone_error()
+    {
+        var contexto = Crear(api: ApiDeBiblioteca(
+            especial: peticion => peticion.Method == HttpMethod.Get
+                && peticion.RequestUri?.AbsolutePath.EndsWith("/procedencia", StringComparison.Ordinal) == true
+                ? ServidorFalso.Respuesta(HttpStatusCode.NotFound, "{}")
+                : null));
+        await contexto.Vm.IniciarAsync();
+
+        await contexto.Vm.VerFichaAsync(contexto.Vm.Fichas[0]);
+
+        Assert.Equal(Comicteca.Client.Fuentes.ErrorProcedencia, contexto.Vm.ErrorProcedencia);
+        Assert.True(contexto.Vm.HayErrorProcedencia);
+        Assert.False(contexto.Vm.ProcedenciaCargada);
+        Assert.False(contexto.Vm.MostrarSinMapeos);
+        Assert.True(contexto.Vm.MostrarDetalle);
+    }
+
+    [Fact]
+    public async Task Retirar_mapeo_confirma_borra_y_recarga_la_procedencia()
+    {
+        var retirado = false;
+        var api = new ServidorFalso((peticion, _) =>
+        {
+            var ruta = peticion.RequestUri?.AbsolutePath ?? "/";
+            var metodo = peticion.Method.Method;
+            if (metodo == "GET" && ruta == "/api/biblioteca/fichas")
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonPagina(total: 1, fichas: [Ficha()])));
+            }
+
+            if (metodo == "GET" && ruta == $"/api/biblioteca/fichas/{FichaId}")
+            {
+                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.OK, JsonFicha()));
+            }
+
+            if (metodo == "GET" && ruta == $"/api/biblioteca/fichas/{FichaId}/procedencia")
+            {
+                var procedencia = retirado
+                    ? Procedencia([], ["Titulo"])
+                    : Procedencia([Mapeo()], ["Titulo"]);
+                return Task.FromResult(ServidorFalso.Respuesta(
+                    HttpStatusCode.OK,
+                    JsonProcedencia(procedencia)));
+            }
+
+            if (metodo == "DELETE" && ruta == $"/api/fuentes/mapeos/{MapeoId}")
+            {
+                retirado = true;
+                return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.NoContent));
+            }
+
+            return Task.FromResult(ServidorFalso.Respuesta(HttpStatusCode.NotFound));
+        });
+        var contexto = Crear(api: api);
+        await contexto.Vm.IniciarAsync();
+        await contexto.Vm.VerFichaAsync(contexto.Vm.Fichas[0]);
+        Assert.Single(contexto.Vm.Mapeos);
+        contexto.Api.Peticiones.Clear();
+
+        await ((ComandoAsync)Assert.Single(contexto.Vm.Mapeos).RetirarCommand).EjecutarAsync();
+
+        var confirmacion = Assert.Single(contexto.Interaccion.Confirmaciones);
+        Assert.StartsWith("Retirar mapeo|", confirmacion, StringComparison.Ordinal);
+        var borrado = Assert.Single(contexto.Api.Peticiones, peticion => peticion.Metodo == "DELETE");
+        Assert.Equal($"/api/fuentes/mapeos/{MapeoId}", borrado.Ruta);
+        Assert.Empty(contexto.Vm.Mapeos);
+        Assert.False(contexto.Vm.HayMapeos);
+        Assert.True(contexto.Vm.MostrarSinMapeos);
+        Assert.Equal("Titulo", contexto.Vm.CamposCorregidosTexto);
+        Assert.Equal(Comicteca.Client.Fuentes.MapeoRetirado, contexto.Vm.MensajeProcedencia);
+        Assert.True(contexto.Vm.HayMensajeProcedencia);
+        Assert.False(contexto.Vm.Operando);
+    }
+
+    [Fact]
+    public async Task Retirar_mapeo_cancelado_no_llama_a_la_api()
+    {
+        var contexto = Crear(api: ApiDeBiblioteca(procedencia: Procedencia([Mapeo()])));
+        await contexto.Vm.IniciarAsync();
+        await contexto.Vm.VerFichaAsync(contexto.Vm.Fichas[0]);
+        contexto.Api.Peticiones.Clear();
+        contexto.Interaccion.Confirmar = false;
+
+        await contexto.Vm.RetirarMapeoAsync(MapeoId);
+
+        Assert.Single(contexto.Interaccion.Confirmaciones);
+        Assert.Empty(contexto.Api.Peticiones);
+        Assert.Single(contexto.Vm.Mapeos);
+    }
+
+    [Fact]
+    public async Task Retirar_mapeo_con_error_expone_el_mensaje()
+    {
+        var contexto = Crear(api: ApiDeBiblioteca(
+            procedencia: Procedencia([Mapeo()]),
+            especial: peticion => peticion.Method == HttpMethod.Delete
+                && peticion.RequestUri?.AbsolutePath == $"/api/fuentes/mapeos/{MapeoId}"
+                ? ServidorFalso.Respuesta(
+                    HttpStatusCode.InternalServerError,
+                    """{ "mensaje": "No se pudo retirar el mapeo." }""")
+                : null));
+        await contexto.Vm.IniciarAsync();
+        await contexto.Vm.VerFichaAsync(contexto.Vm.Fichas[0]);
+
+        await contexto.Vm.RetirarMapeoAsync(MapeoId);
+
+        Assert.Equal("No se pudo retirar el mapeo.", contexto.Vm.ErrorProcedencia);
+        Assert.True(contexto.Vm.HayErrorProcedencia);
+        Assert.Single(contexto.Vm.Mapeos);
+        Assert.False(contexto.Vm.Operando);
     }
 }

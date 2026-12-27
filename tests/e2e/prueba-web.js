@@ -12,8 +12,6 @@ const AUTORIDAD = (() => {
   return url.toString().replace(/\/$/, '');
 })();
 const ARTIFACTS = path.join(__dirname, 'artifacts');
-const TITULO = `Serie E2E ${Date.now()}`;
-const EDITORIAL = 'Editorial E2E';
 
 // La web lee su sesión de un appsettings que Git ignora. La prueba lo sirve
 // interceptado, apuntando al emisor de `emisor.json`: así el repositorio no
@@ -121,7 +119,7 @@ async function leerAlmacenamiento(pagina) {
     await esperarServidor(`${API}/health`);
     await esperarServidor(WEB);
 
-    const anonimo = await fetch(`${API}/api/series`);
+    const anonimo = await fetch(`${API}/api/mi-coleccion`);
     check(anonimo.status === 401, 'la API rechaza la lectura sin sesión');
 
     navegador = await chromium.launch();
@@ -172,21 +170,41 @@ async function leerAlmacenamiento(pagina) {
 
     await pagina.goto(WEB, { waitUntil: 'domcontentloaded' });
     // Sin sesión no hay llamada a la API: la web pide entrar y espera.
-    await pagina.getByText('Inicia sesión para ver la colección.').waitFor({ timeout: 30000 });
+    await pagina.getByText('Inicia sesión para ver tu colección.').waitFor({ timeout: 30000 });
     check(true, 'sin sesión la web pide entrar y no llama a la API');
 
     await pagina.getByRole('button', { name: 'Iniciar sesión' }).click();
-    await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor({ timeout: 60000 });
+    await pagina.getByRole('heading', { name: 'Mi colección', level: 1 }).waitFor({ timeout: 60000 });
     await pagina.locator('.ficha').first().waitFor({ timeout: 30000 });
     check((await pagina.locator('.cuenta summary').innerText()).includes(emisor.nombre),
       'la sesión del emisor de prueba llega a la interfaz');
+    check((await pagina.locator('.detalle-cabecera .editorial').innerText()).trim()
+        === 'Tengo: 30 · Leído: 0',
+    'el resumen de Mi colección muestra los estados de la cuenta');
     await pagina.evaluate(() => { window.__sinRecarga = true; });
 
     check(await pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       'sin desbordamiento horizontal a 375 px');
 
-    const seriesIniciales = await pagina.locator('.ficha').count();
-    check(seriesIniciales === 24, `la lista carga con ${seriesIniciales} series en la primera página`);
+    const abrirMenuCuenta = async () => {
+      const abierto = await pagina.locator('details.cuenta').evaluate((menu) => menu.open);
+      if (!abierto) await pagina.locator('.cuenta summary').click();
+    };
+    const cerrarMenuCuenta = async () => {
+      const abierto = await pagina.locator('details.cuenta').evaluate((menu) => menu.open);
+      if (abierto) await pagina.locator('.cuenta summary').click();
+    };
+    const esperarResumen = async (texto) => pagina.waitForFunction((esperado) =>
+      document.querySelector('.detalle-cabecera .editorial')?.textContent.trim() === esperado,
+    texto, { timeout: 30000 });
+    const esperarInicio = async () => {
+      await pagina.getByRole('heading', { name: 'Mi colección', level: 1 }).waitFor({ timeout: 30000 });
+    };
+
+    const gruposIniciales = await pagina.locator('.ficha').count();
+    check(gruposIniciales === 24, `la lista carga con ${gruposIniciales} obras en la primera página`);
+    check((await pagina.locator('.ficha').first().innerText()).includes('Tengo: 1 · de 1 en el catálogo'),
+      'cada obra de la colección resume sus estados y su total de catálogo');
 
     // La paginación se pide al servidor y avisa mientras espera la respuesta.
     // La ruta de la página 2 se retiene para comprobar el estado de carga real.
@@ -195,7 +213,7 @@ async function leerAlmacenamiento(pagina) {
     let avisarPeticionDetenida;
     const peticionDetenida = new Promise((resolver) => { avisarPeticionDetenida = resolver; });
     const esPaginaDos = (url) =>
-      url.pathname.endsWith('/api/series') && url.searchParams.get('pagina') === '2';
+      url.pathname.endsWith('/api/mi-coleccion') && url.searchParams.get('pagina') === '2';
     const retenerPaginaDos = async (ruta) => {
       if (ruta.request().method() !== 'GET') {
         await ruta.continue();
@@ -230,7 +248,7 @@ async function leerAlmacenamiento(pagina) {
     await pagina.waitForFunction(() =>
       document.querySelector('.paginado')?.textContent.includes('Página 2 de 2 · 25–30 de 30')
       && document.querySelector('.coleccion-contenido')?.getAttribute('aria-busy') === 'false');
-    check(await pagina.locator('.ficha').count() === 6, 'la página 2 muestra las seis series restantes');
+    check(await pagina.locator('.ficha').count() === 6, 'la página 2 muestra las seis obras restantes');
     check(await pagina.locator('.ficha .titulo').first().innerText() !== primerTitulo,
       'la lista cambia al pasar de página');
     check(!(await pagina.getByRole('button', { name: 'Anterior' }).isDisabled()),
@@ -241,7 +259,7 @@ async function leerAlmacenamiento(pagina) {
 
     const respuestaPaginaUno = pagina.waitForResponse((respuesta) => {
       const url = new URL(respuesta.url());
-      return url.pathname.endsWith('/api/series') && url.searchParams.get('pagina') === '1';
+      return url.pathname.endsWith('/api/mi-coleccion') && url.searchParams.get('pagina') === '1';
     });
     await pagina.getByRole('button', { name: 'Anterior' }).click();
     check((await respuestaPaginaUno).ok(), 'la API responde a la página 1');
@@ -258,123 +276,88 @@ async function leerAlmacenamiento(pagina) {
     check(await pagina.locator('.estado-carga').innerText() === '',
       'el indicador de carga se retira al terminar');
 
-    check(await pagina.locator('.lista li.tomo').count() === 0, 'el listado no anida tomos');
-    await pagina.getByRole('button', { name: 'Filtros' }).click();
+    check(await pagina.locator('.lista li.tomo').count() === 0,
+      'el listado de Mi colección no anida tomos');
+    check(!(await pagina.locator('#panel-filtros').isVisible()),
+      'el panel de filtros arranca plegado');
+    const botonFiltros = pagina.locator('button[aria-controls="panel-filtros"]');
+    await botonFiltros.click();
+    await pagina.waitForFunction(() =>
+      document.querySelector('#panel-filtros')?.getAttribute('aria-hidden') === 'false');
     await pagina.waitForTimeout(350);
-    check(await pagina.getByLabel('Filtrar por editorial').count() === 1, 'el listado filtra por editorial');
+    check(await pagina.locator('#panel-filtros').isVisible(), 'el panel de filtros se abre');
+    check(await pagina.getByLabel('Filtrar por editorial').count() === 1,
+      'el listado filtra por editorial');
     const editoriales = await pagina.getByLabel('Filtrar por editorial').locator('option').allTextContents();
     const editorial = editoriales.map((e) => e.trim()).find((e) => e && e !== 'Todas las editoriales');
     const respuestaEditorial = pagina.waitForResponse((respuesta) => {
       const url = new URL(respuesta.url());
-      return url.pathname.endsWith('/api/series') && url.searchParams.get('editorial') === editorial;
+      return url.pathname.endsWith('/api/mi-coleccion') && url.searchParams.get('editorial') === editorial;
     });
     await pagina.getByLabel('Filtrar por editorial').selectOption(editorial);
     check((await respuestaEditorial).ok(), 'la API aplica el filtro de editorial');
     await pagina.waitForFunction((inicial) => document.querySelectorAll('.ficha').length < inicial,
-      seriesIniciales);
-    check(await pagina.locator('.ficha').count() > 0 && await pagina.locator('.ficha').count() < seriesIniciales,
-      'el filtro reduce la lista');
+      gruposIniciales);
+    check(await pagina.locator('.ficha').count() > 0
+      && await pagina.locator('.ficha').count() < gruposIniciales,
+    'el filtro reduce la lista');
     const respuestaLimpiar = pagina.waitForResponse((respuesta) => {
       const url = new URL(respuesta.url());
-      return url.pathname.endsWith('/api/series') && !url.searchParams.has('editorial');
+      return url.pathname.endsWith('/api/mi-coleccion') && !url.searchParams.has('editorial');
     });
     await pagina.getByLabel('Filtrar por editorial').selectOption('');
     check((await respuestaLimpiar).ok(), 'la API retira el filtro de editorial');
     await pagina.waitForFunction((inicial) => document.querySelectorAll('.ficha').length === inicial,
-      seriesIniciales);
-    check(await pagina.getByRole('navigation', { name: 'Páginas de la colección' }).count() === 1,
+      gruposIniciales);
+
+    const respuestaTexto = pagina.waitForResponse((respuesta) => {
+      const url = new URL(respuesta.url());
+      return url.pathname.endsWith('/api/mi-coleccion')
+        && url.searchParams.get('texto') === 'Zeta E2E 25';
+    });
+    await pagina.getByLabel('Buscar por título o editorial').fill('Zeta E2E 25');
+    check((await respuestaTexto).ok(), 'la API aplica la búsqueda por texto');
+    await pagina.waitForFunction(() =>
+      document.querySelectorAll('.ficha').length === 1
+      && document.querySelector('.paginado')?.textContent.includes('1–1 de 1'));
+    check(await pagina.locator('.ficha', { hasText: 'Zeta E2E 25' }).count() === 1,
+      'la búsqueda deja la obra buscada');
+    const respuestaLimpiarTexto = pagina.waitForResponse((respuesta) => {
+      const url = new URL(respuesta.url());
+      return url.pathname.endsWith('/api/mi-coleccion')
+        && !url.searchParams.has('texto') && !url.searchParams.has('editorial');
+    });
+    await pagina.getByRole('button', { name: 'Limpiar filtros' }).click();
+    check((await respuestaLimpiarTexto).ok(), 'Limpiar filtros retira la búsqueda');
+    await pagina.waitForFunction((inicial) => document.querySelectorAll('.ficha').length === inicial,
+      gruposIniciales);
+    check(await pagina.getByRole('navigation', { name: 'Páginas de Mi colección' }).count() === 1,
       'el listado tiene paginado');
-
-    await pagina.getByRole('button', { name: 'Nueva serie' }).click();
-    await pagina.getByRole('button', { name: 'Añadir serie' }).click();
-    await pagina.getByText('El título es obligatorio.').waitFor();
-    check(true, 'el alta sin título muestra la validación local');
-
-    await pagina.locator('#serie-titulo').fill(TITULO);
-    await pagina.locator('#serie-editorial').fill(EDITORIAL);
-    await pagina.getByRole('button', { name: 'Añadir serie' }).click();
-    await pagina.getByText(`Serie «${TITULO}» añadida.`).waitFor();
-
-    const respuestaBusqueda = pagina.waitForResponse((respuesta) => {
-      const url = new URL(respuesta.url());
-      return url.pathname.endsWith('/api/series') && url.searchParams.get('texto') === TITULO;
-    });
-    await pagina.getByLabel('Buscar por serie o editorial').fill(TITULO);
-    check((await respuestaBusqueda).ok(), 'la API aplica la búsqueda por texto');
-    const ficha = pagina.locator('.ficha', { hasText: TITULO });
-    await ficha.waitFor();
-    check(await ficha.count() === 1, 'la serie nueva aparece sin recargar');
-    check((await ficha.innerText()).includes('Sin tomos'), 'la serie nueva se resume como «Sin tomos»');
-
-    await ficha.locator('a.ficha-enlace').click();
-    await pagina.getByRole('heading', { name: TITULO }).waitFor();
-    await pagina.getByText('El alta de tomos se hará desde la Biblioteca.').waitFor();
-    check(await pagina.getByRole('button', { name: 'Nuevo tomo' }).count() === 0,
-      'el detalle no ofrece alta libre de tomos');
-    check(await pagina.locator('li.tomo').count() === 0,
-      'una serie nueva no tiene tomos');
-    check(true, 'la serie abre su página de detalle y remite a la Biblioteca');
-
-    await pagina.getByRole('link', { name: /Colección/ }).click();
-    await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor();
-    await pagina.getByRole('button', { name: 'Filtros' }).click();
-    await pagina.waitForTimeout(350);
-    const respuestaBusquedaVuelta = pagina.waitForResponse((respuesta) => {
-      const url = new URL(respuesta.url());
-      return url.pathname.endsWith('/api/series') && url.searchParams.get('texto') === TITULO;
-    });
-    await pagina.getByLabel('Buscar por serie o editorial').fill(TITULO);
-    await respuestaBusquedaVuelta;
-    await pagina.locator('.ficha', { hasText: TITULO }).waitFor();
-
-    await pagina.getByRole('button', { name: 'Nueva serie' }).click();
-    await pagina.locator('#serie-titulo').fill(TITULO);
-    await pagina.locator('#serie-editorial').fill(EDITORIAL);
-    await pagina.getByRole('button', { name: 'Añadir serie' }).click();
-    await pagina.getByText('Ya existe una serie con ese título y editorial.').waitFor();
-    check(true, 'el duplicado muestra el conflicto de la API');
-    await pagina.getByRole('button', { name: 'Cancelar' }).click();
-
-    await pagina.locator('.ficha', { hasText: TITULO }).locator('a.ficha-enlace').click();
-    await pagina.getByRole('heading', { name: TITULO }).waitFor();
-    await pagina.getByText('El alta de tomos se hará desde la Biblioteca.').waitFor();
-    check(await pagina.locator('li.tomo').count() === 0,
-      'el detalle mantiene el aviso de Biblioteca sin alta libre');
-
-    await pagina.getByRole('button', { name: 'Borrar serie' }).click();
-    await pagina.getByRole('button', { name: 'Sí, borrar serie' }).click();
-    await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor();
-    check(await pagina.locator('.ficha', { hasText: TITULO }).count() === 0,
-      'la serie se borra desde el navegador');
-
-    check(await pagina.locator('.ficha').count() === seriesIniciales, 'la lista vuelve al estado inicial');
-    check(await pagina.evaluate(() => window.__sinRecarga === true), 'ninguna acción recargó la página');
-
-    // El panel de filtros arranca plegado y se abre y se pliega con su botón.
-    await pagina.getByRole('button', { name: 'Filtros' }).click();
-    await pagina.waitForTimeout(350);
-    check(await pagina.locator('#panel-filtros').isVisible(), 'el panel de filtros se abre');
-    await pagina.getByRole('button', { name: 'Ocultar filtros' }).click();
+    await botonFiltros.click();
+    await pagina.waitForFunction(() =>
+      document.querySelector('#panel-filtros')?.getAttribute('aria-hidden') === 'true');
     await pagina.waitForTimeout(350);
     check(!(await pagina.locator('#panel-filtros').isVisible()), 'el panel de filtros se pliega');
 
-    // Los cinco anchos de la regla de interfaz: sin desbordamiento.
-    for (const ancho of [320, 375, 768, 1024, 1440]) {
-      await pagina.setViewportSize({ width: ancho, height: 900 });
-      await pagina.waitForTimeout(150);
-      check(await pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-        `sin desbordamiento horizontal a ${ancho} px`);
-    }
-
-    await pagina.setViewportSize({ width: 1440, height: 900 });
-    await pagina.waitForTimeout(150);
-    const columnas = await pagina.evaluate(() =>
-      getComputedStyle(document.querySelector('.lista')).gridTemplateColumns.split(' ').length);
-    check(columnas === 3, `la rejilla usa tres columnas a 1440 px (${columnas})`);
-    await pagina.screenshot({ path: path.join(ARTIFACTS, 'listado-1440.png'), fullPage: true });
-    await pagina.setViewportSize({ width: 375, height: 900 });
-    await pagina.waitForTimeout(150);
-    await pagina.screenshot({ path: path.join(ARTIFACTS, 'listado-375.png'), fullPage: true });
+    // La búsqueda por EAN/ISBN y el escáner están visibles de entrada, fuera
+    // de los filtros. La cámara solo se pide al pulsar Escanear.
+    check(await pagina.locator('form.busqueda-codigo').getByRole('button', { name: 'Escanear código' })
+      .isVisible(),
+    'la búsqueda por código y el escáner son visibles sin abrir filtros');
+    check(await pagina.evaluate(() => window.__llamadasCamara === 0),
+      'cargar la colección no pide la cámara');
+    await pagina.locator('#busqueda-codigo').fill('123');
+    await pagina.locator('form.busqueda-codigo').getByRole('button', { name: 'Buscar', exact: true }).click();
+    await pagina.locator('.busqueda-codigo + .aviso.error').waitFor({ timeout: 10000 });
+    check((await pagina.locator('.busqueda-codigo + .aviso.error').innerText()).includes('13 dígitos'),
+      'la búsqueda por código valida localmente el EAN/ISBN');
+    await pagina.locator('form.busqueda-codigo').getByRole('button', { name: 'Escanear código' }).click();
+    await pagina.getByText('No se ha dado permiso para usar la cámara. Actívalo en el navegador e inténtalo de nuevo.')
+      .waitFor({ timeout: 30000 });
+    check(await pagina.evaluate(() => window.__llamadasCamara === 1),
+      'el permiso de cámara se pide solo al pulsar Escanear');
+    check(await pagina.locator('#busqueda-codigo').isEditable(),
+      'si se deniega la cámara se puede escribir el código a mano');
 
     // El diagnóstico se abre desde el menú de la cuenta a 375 px y muestra la
     // medición completa; si la ruta quedara vacía, la prueba falla.
@@ -422,12 +405,29 @@ async function leerAlmacenamiento(pagina) {
     await pagina.screenshot({ path: path.join(ARTIFACTS, 'diagnostico-375.png'), fullPage: true });
 
     await pagina.getByRole('link', { name: /Colección/ }).click();
-    await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor({ timeout: 30000 });
-    check(await pagina.locator('.ficha').count() === seriesIniciales,
-      'el diagnóstico vuelve a la colección con la sesión abierta');
-    if (await pagina.locator('details.cuenta').evaluate((menu) => menu.open)) {
-      await pagina.locator('.cuenta summary').click();
+    await esperarInicio();
+    await pagina.locator('.ficha').first().waitFor({ timeout: 30000 });
+    check(await pagina.locator('.ficha').count() === gruposIniciales,
+      'el diagnóstico vuelve a Mi colección con la sesión abierta');
+    await cerrarMenuCuenta();
+
+    // Los cinco anchos de la regla de interfaz: sin desbordamiento.
+    for (const ancho of [320, 375, 768, 1024, 1440]) {
+      await pagina.setViewportSize({ width: ancho, height: 900 });
+      await pagina.waitForTimeout(150);
+      check(await pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+        `sin desbordamiento horizontal a ${ancho} px`);
     }
+
+    await pagina.setViewportSize({ width: 1440, height: 900 });
+    await pagina.waitForTimeout(150);
+    const columnas = await pagina.evaluate(() =>
+      getComputedStyle(document.querySelector('.lista')).gridTemplateColumns.split(' ').length);
+    check(columnas === 3, `la rejilla usa tres columnas a 1440 px (${columnas})`);
+    await pagina.screenshot({ path: path.join(ARTIFACTS, 'listado-1440.png'), fullPage: true });
+    await pagina.setViewportSize({ width: 375, height: 900 });
+    await pagina.waitForTimeout(150);
+    await pagina.screenshot({ path: path.join(ARTIFACTS, 'listado-375.png'), fullPage: true });
 
     // El cierre de sesión limpia y vuelve al inicio: sin sesión no queda
     // llamada que rebote al emisor ni vista colgada. Antes de pulsarlo se
@@ -442,13 +442,13 @@ async function leerAlmacenamiento(pagina) {
       'el token de la API no queda en localStorage: vive en la sesión de la pestaña');
     console.log(`observado - el token de la API vive en ${
       almacenConSesion.local.includes(tokenDeApi) ? 'localStorage' : 'sessionStorage'}`);
-    const conToken = await fetch(`${API}/api/series`, {
+    const conToken = await fetch(`${API}/api/mi-coleccion`, {
       headers: { Authorization: `Bearer ${tokenDeApi}` }
     });
     check(conToken.status === 200, 'el token guardado vale contra la API con la sesión abierta');
 
     // La cuarentena se abre desde el menú de la cuenta, separada de la
-    // colección y de la Biblioteca. Se recorren carga, vacío, error con
+    // colección y del Catálogo. Se recorren carga, vacío, error con
     // reintento, fila sin conciliar y ausencia de acciones de escritura.
     const cabecerasApi = { Authorization: `Bearer ${tokenDeApi}` };
     const leerJson = async (ruta) => {
@@ -456,8 +456,8 @@ async function leerAlmacenamiento(pagina) {
       check(respuesta.ok, `la API responde ${respuesta.status} a ${ruta}`);
       return respuesta.json();
     };
-    const paginaSeriesAntes = await leerJson('/api/series');
-    const paginaBibliotecaAntes = await leerJson('/api/biblioteca/fichas');
+    const paginaColeccionAntes = await leerJson('/api/mi-coleccion');
+    const paginaCatalogoAntes = await leerJson('/api/biblioteca/fichas');
     const cuarentenaAntes = await leerJson('/api/cuarentena');
     check(cuarentenaAntes.length === 0, 'la cuarentena arranca vacía');
     const sinSesionCuarentena = await fetch(`${API}/api/cuarentena`);
@@ -465,14 +465,6 @@ async function leerAlmacenamiento(pagina) {
       'la API rechaza la lectura de la cuarentena sin sesión');
 
     const esCuarentena = (url) => url.pathname.endsWith('/api/cuarentena');
-    const cerrarMenuCuenta = async () => {
-      const abierto = await pagina.locator('details.cuenta').evaluate((menu) => menu.open);
-      if (abierto) await pagina.locator('.cuenta summary').click();
-    };
-    const abrirMenuCuenta = async () => {
-      const abierto = await pagina.locator('details.cuenta').evaluate((menu) => menu.open);
-      if (!abierto) await pagina.locator('.cuenta summary').click();
-    };
     let soltarCuarentena;
     const esperaCuarentena = new Promise((resolver) => { soltarCuarentena = resolver; });
     let avisarCuarentena;
@@ -503,8 +495,8 @@ async function leerAlmacenamiento(pagina) {
     check(await pagina.locator('main').getByRole('button').count() === 0,
       'la cuarentena vacía no ofrece acciones de escritura');
     check((await pagina.locator('.cuarentena-cabecera').textContent()).includes('solo lectura')
-        && (await pagina.locator('.cuarentena-ayuda').textContent()).includes('Biblioteca'),
-    'la cabecera de cuarentena declara la solo lectura y su separación de Biblioteca');
+        && (await pagina.locator('.cuarentena-ayuda').textContent()).includes('Catálogo'),
+    'la cabecera de cuarentena declara la solo lectura y su separación del Catálogo');
     await cerrarMenuCuenta();
     await pagina.screenshot({
       path: path.join(ARTIFACTS, 'cuarentena-vacia-375.png'),
@@ -512,7 +504,8 @@ async function leerAlmacenamiento(pagina) {
     });
 
     await pagina.locator('a.volver').click();
-    await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor({ timeout: 30000 });
+    await esperarInicio();
+    await pagina.locator('.ficha').first().waitFor({ timeout: 30000 });
     let fallosCuarentena = 2;
     const fallarCuarentena = async (ruta) => {
       if (ruta.request().method() === 'GET' && fallosCuarentena > 0) {
@@ -571,7 +564,8 @@ async function leerAlmacenamiento(pagina) {
     'la API de cuarentena devuelve la fila sin conciliar con su código');
 
     await pagina.locator('a.volver').click();
-    await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor({ timeout: 30000 });
+    await esperarInicio();
+    await pagina.locator('.ficha').first().waitFor({ timeout: 30000 });
     await abrirMenuCuenta();
     await pagina.locator('.cuenta-menu').getByRole('link', { name: 'Cuarentena' }).click();
     await pagina.locator('.cuarentena-fila').first().waitFor({ timeout: 30000 });
@@ -602,12 +596,12 @@ async function leerAlmacenamiento(pagina) {
     check(await pagina.locator('.ficha, li.tomo').count() === 0,
       'la cuarentena no mezcla fichas ni tomos de la colección');
 
-    const paginaSeriesDespues = await leerJson('/api/series');
-    const paginaBibliotecaDespues = await leerJson('/api/biblioteca/fichas');
-    check(paginaSeriesDespues.total === paginaSeriesAntes.total,
+    const paginaColeccionDespues = await leerJson('/api/mi-coleccion');
+    const paginaCatalogoDespues = await leerJson('/api/biblioteca/fichas');
+    check(paginaColeccionDespues.total === paginaColeccionAntes.total,
       'la cuarentena no altera el recuento de la colección');
-    check(paginaBibliotecaDespues.total === paginaBibliotecaAntes.total,
-      'la cuarentena no altera el recuento de la Biblioteca');
+    check(paginaCatalogoDespues.total === paginaCatalogoAntes.total,
+      'la cuarentena no altera el recuento del Catálogo');
 
     for (const ancho of [320, 375, 768, 1024, 1440]) {
       await pagina.setViewportSize({ width: ancho, height: 900 });
@@ -622,14 +616,13 @@ async function leerAlmacenamiento(pagina) {
       fullPage: true
     });
     await pagina.locator('a.volver').click();
-    await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor({ timeout: 30000 });
-    if (await pagina.locator('details.cuenta').evaluate((menu) => menu.open)) {
-      await pagina.locator('.cuenta summary').click();
-    }
+    await esperarInicio();
+    await pagina.locator('.ficha').first().waitFor({ timeout: 30000 });
+    await cerrarMenuCuenta();
 
-    // Biblioteca: alta con código ausente desde la colección, validación
-    // local, búsqueda por EAN, «Lo tengo», serie creada y limpieza borrando
-    // primero la serie y después la ficha.
+    // Catálogo: un código ausente en Mi colección abre el Catálogo, se crea la
+    // ficha con validación local, se edita, se busca por EAN, se importa y se
+    // borra una ficha importada.
     const calcularEan13 = (base12) => {
       const digitos = String(base12).replace(/\D/g, '').padStart(12, '0').slice(0, 12);
       let suma = 0;
@@ -645,50 +638,41 @@ async function leerAlmacenamiento(pagina) {
       selloBiblioteca = (selloBiblioteca + 1) % 1e9;
       codigoBiblioteca = calcularEan13(`977${String(selloBiblioteca).padStart(9, '0')}`);
     }
-    const tituloFicha = `Ficha Biblioteca E2E ${Date.now()}`;
+    const tituloFicha = `Ficha Catálogo E2E ${Date.now()}`;
     const coleccionFicha = 'Coleccion E2E';
-    const editorialFicha = 'Editorial Biblioteca E2E';
+    const editorialFicha = 'Editorial Catálogo E2E';
 
-    const resumenEsperadoBiblioteca = paginaBibliotecaAntes.total === 1
-      ? '1 ficha'
-      : `${paginaBibliotecaAntes.total} fichas`;
-    await abrirMenuCuenta();
-    await pagina.locator('.cuenta-menu').getByRole('link', { name: 'Biblioteca' }).click();
-    await pagina.getByRole('heading', { name: 'Biblioteca', level: 1 }).waitFor({ timeout: 30000 });
-    await pagina.locator('.biblioteca-resumen').waitFor({ timeout: 30000 });
-    await cerrarMenuCuenta();
-    check((await pagina.locator('.biblioteca-resumen').innerText()).trim().toLowerCase()
-        === resumenEsperadoBiblioteca.toLowerCase(),
-    'la Biblioteca se abre con el recuento de fichas');
-    check((await pagina.locator('.biblioteca-ayuda').innerText()).includes('separado')
-        || (await pagina.locator('.biblioteca-ayuda').innerText()).includes('colección'),
-    'la cabecera de la Biblioteca declara su separación de la colección');
-
-    await pagina.locator('a.volver').click();
-    await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor({ timeout: 30000 });
-    await pagina.getByRole('button', { name: 'Filtros' }).click();
-    await pagina.waitForTimeout(350);
-    check(await pagina.getByRole('button', { name: 'Escanear código' }).isVisible(),
-      'el panel de filtros de la colección ofrece escanear código');
-    check(await pagina.evaluate(() => window.__llamadasCamara === 0),
-      'abrir los filtros no pide la cámara');
-    await pagina.locator('form.busqueda-codigo').getByRole('button', { name: 'Escanear código' }).click();
-    await pagina.getByText('No se ha dado permiso para usar la cámara. Actívalo en el navegador e inténtalo de nuevo.')
-      .waitFor({ timeout: 30000 });
-    check(await pagina.evaluate(() => window.__llamadasCamara === 1),
-      'el permiso de cámara se pide solo al pulsar Escanear');
-    check(await pagina.locator('#filtro-codigo').isEditable(),
-      'si se deniega la cámara se puede escribir el código a mano');
-    await pagina.locator('#filtro-codigo').fill(codigoBiblioteca);
+    const respuestaCodigoAusente = pagina.waitForResponse((respuesta) => {
+      const url = new URL(respuesta.url());
+      return url.pathname.endsWith(`/api/catalogo/por-codigo/${codigoBiblioteca}`);
+    });
+    await pagina.locator('#busqueda-codigo').fill(codigoBiblioteca);
     await pagina.locator('form.busqueda-codigo').getByRole('button', { name: 'Buscar', exact: true }).click();
-    await pagina.getByText(`El código ${codigoBiblioteca} no está en la Biblioteca.`).waitFor({ timeout: 30000 });
+    check((await respuestaCodigoAusente).status() === 404,
+      'la API responde 404 a un código que no está en el Catálogo');
+    await pagina.locator('.aviso-codigo').waitFor({ timeout: 30000 });
+    check((await pagina.locator('.aviso-codigo').innerText()).includes('no está en el catálogo'),
+      'un código sin ficha explica que no está en el Catálogo');
+    await pagina.locator('.aviso-codigo a').waitFor({ timeout: 30000 });
     check(await pagina.locator('.aviso-codigo a').getAttribute('href')
-        === `/biblioteca?codigo=${codigoBiblioteca}&nueva=1`,
-    'un código sin ficha ofrece abrir la Biblioteca para crearla');
+        === `/biblioteca?codigo=${codigoBiblioteca}`,
+    'un código sin ficha ofrece abrir el Catálogo');
     await pagina.locator('.aviso-codigo a').click();
+    await pagina.getByRole('heading', { name: 'Catálogo', level: 1 }).waitFor({ timeout: 30000 });
+    await pagina.locator('.biblioteca-falta').waitFor({ timeout: 30000 });
+    check((await pagina.locator('.biblioteca-falta').innerText()).includes(
+      `El código ${codigoBiblioteca} no está en el catálogo. Incorpóralo como ficha desde administración.`),
+    'el Catálogo explica que el código no existe y se mantiene desde administración');
+    const cabeceraCatalogo = await pagina.locator('.biblioteca-cabecera').innerText();
+    check(cabeceraCatalogo.includes('separado') && cabeceraCatalogo.includes('administración'),
+      'la cabecera del Catálogo declara su separación de los estados de cuenta');
+    check((await pagina.locator('.biblioteca-resumen').innerText()).trim().toLowerCase() === '0 fichas',
+      'el Catálogo se abre con la búsqueda del código ausente sin fichas');
+
+    await pagina.getByRole('button', { name: 'Crear ficha con este código' }).click();
     await pagina.locator('#dialogo-ficha').waitFor({ state: 'visible', timeout: 30000 });
     check(await pagina.locator('#ficha-codigo').inputValue() === codigoBiblioteca,
-      'la Biblioteca abre el alta con el código ausente precargado');
+      'el Catálogo abre el alta con el código ausente precargado');
     await pagina.locator('#dialogo-ficha').getByRole('button', { name: 'Guardar ficha' }).click();
     await pagina.getByText('La colección es obligatoria.').waitFor();
     check(true, 'el alta de ficha valida localmente la colección');
@@ -702,7 +686,9 @@ async function leerAlmacenamiento(pagina) {
       new URL(respuesta.url()).pathname.endsWith('/api/biblioteca/fichas')
       && respuesta.request().method() === 'POST');
     await pagina.locator('#dialogo-ficha').getByRole('button', { name: 'Guardar ficha' }).click();
-    check((await respuestaAltaFicha).ok(), 'la API crea la ficha de Biblioteca');
+    const respuestaAlta = await respuestaAltaFicha;
+    check(respuestaAlta.ok(), 'la API crea la ficha en el Catálogo');
+    const fichaCreada = await respuestaAlta.json();
     await pagina.getByText(`Ficha «${tituloFicha}» creada.`).waitFor({ timeout: 30000 });
     const fichaUi = pagina.locator('.biblioteca-ficha', { hasText: tituloFicha });
     await fichaUi.waitFor({ timeout: 30000 });
@@ -719,7 +705,7 @@ async function leerAlmacenamiento(pagina) {
       /\/api\/biblioteca\/fichas\/[^/]+$/.test(new URL(respuesta.url()).pathname)
       && respuesta.request().method() === 'PUT');
     await pagina.locator('#dialogo-ficha').getByRole('button', { name: 'Guardar ficha' }).click();
-    check((await respuestaEditarFicha).ok(), 'la API actualiza la ficha de Biblioteca');
+    check((await respuestaEditarFicha).ok(), 'la API actualiza la ficha del Catálogo');
     await pagina.getByText(`Ficha «${tituloFicha}» actualizada.`).waitFor({ timeout: 30000 });
     check((await pagina.locator('.biblioteca-ficha', { hasText: tituloFicha })
       .locator('.biblioteca-detalle').innerText()).includes('Cartoné'),
@@ -731,12 +717,12 @@ async function leerAlmacenamiento(pagina) {
       return url.pathname.endsWith('/api/biblioteca/fichas')
         && url.searchParams.get('codigo') === codigoBiblioteca;
     });
-    await pagina.getByRole('button', { name: 'Buscar en la Biblioteca' }).click();
+    await pagina.getByRole('button', { name: 'Buscar en el catálogo' }).click();
     check((await respuestaBuscarBiblioteca).ok(), 'la API busca la ficha por EAN');
     await pagina.getByText(`Ficha localizada para el código ${codigoBiblioteca}.`)
       .waitFor({ timeout: 30000 });
     check(await pagina.locator('.biblioteca-ficha', { hasText: tituloFicha }).count() === 1,
-      'la Biblioteca localiza la ficha por su código');
+      'el Catálogo localiza la ficha por su código');
 
     const tituloImportada = `Ficha Importada E2E ${Date.now()}`;
     await pagina.getByRole('button', { name: 'Importar CSV' }).click();
@@ -769,7 +755,7 @@ async function leerAlmacenamiento(pagina) {
     await dialogoImportar.waitFor({ state: 'hidden', timeout: 30000 });
     const fichaImportada = pagina.locator('.biblioteca-ficha', { hasText: tituloImportada });
     await fichaImportada.waitFor({ timeout: 30000 });
-    check(await fichaImportada.count() === 1, 'la ficha importada aparece en la Biblioteca');
+    check(await fichaImportada.count() === 1, 'la ficha importada aparece en el Catálogo');
     await fichaImportada.getByRole('button', { name: `Borrar: ${tituloImportada}` }).click();
     await pagina.locator('#dialogo-borrar-ficha').getByRole('button', { name: 'Sí, borrar ficha' }).click();
     await pagina.getByText(`Ficha «${tituloImportada}» borrada.`).waitFor({ timeout: 30000 });
@@ -780,86 +766,201 @@ async function leerAlmacenamiento(pagina) {
       await pagina.setViewportSize({ width: ancho, height: 900 });
       await pagina.waitForTimeout(150);
       check(await pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-        `la Biblioteca no desborda horizontalmente a ${ancho} px`);
+        `el Catálogo no desborda horizontalmente a ${ancho} px`);
     }
     await pagina.setViewportSize({ width: 375, height: 900 });
     await pagina.waitForTimeout(150);
-    await pagina.screenshot({ path: path.join(ARTIFACTS, 'biblioteca-375.png'), fullPage: true });
+    await pagina.screenshot({ path: path.join(ARTIFACTS, 'catalogo-375.png'), fullPage: true });
+
+    // De vuelta a Mi colección: el código recién creado ya se encuentra, sus
+    // estados se marcan de forma independiente y abrir la obra permite
+    // cambiarlos también desde el detalle.
+    await pagina.locator('a.volver').click();
+    await esperarInicio();
+    await pagina.locator('.ficha').first().waitFor({ timeout: 30000 });
+    const esPutEstado = (respuesta) =>
+      respuesta.request().method() === 'PUT'
+      && /\/api\/cuenta\/fichas\/[^/]+\/estado$/.test(new URL(respuesta.url()).pathname);
+    const respuestaCodigoCreado = pagina.waitForResponse((respuesta) =>
+      new URL(respuesta.url()).pathname.endsWith(`/api/catalogo/por-codigo/${codigoBiblioteca}`));
+    await pagina.locator('#busqueda-codigo').fill(codigoBiblioteca);
+    await pagina.locator('form.busqueda-codigo').getByRole('button', { name: 'Buscar', exact: true }).click();
+    check((await respuestaCodigoCreado).ok(), 'Mi colección encuentra la ficha por su código');
+    await pagina.locator('.ficha-encontrada').waitFor({ timeout: 30000 });
+    check((await pagina.locator('.ficha-encontrada h2').innerText()).trim() === tituloFicha,
+      'la búsqueda por código muestra la ficha encontrada');
+    check((await pagina.locator('.ficha-encontrada .biblioteca-detalle').innerText()).includes('Cartoné')
+      && (await pagina.locator('.ficha-encontrada .biblioteca-codigo').innerText())
+        .includes(`EAN/ISBN: ${codigoBiblioteca}`),
+    'la ficha encontrada muestra su edición y su código');
+    const toggleTengo = pagina.locator('.ficha-encontrada').getByRole('button', { name: 'Tengo', exact: true });
+    const toggleLeido = pagina.locator('.ficha-encontrada').getByRole('button', { name: 'Leído', exact: true });
+    check(await toggleTengo.getAttribute('aria-pressed') === 'false'
+        && await toggleLeido.getAttribute('aria-pressed') === 'false',
+    'una ficha sin asociación arranca con Tengo y Leído desmarcados');
+
+    const respuestaTengoSolo = pagina.waitForResponse(esPutEstado);
+    await toggleTengo.click();
+    const putTengoSolo = await respuestaTengoSolo;
+    check(putTengoSolo.ok(), 'la API guarda el estado Tengo');
+    const cuerpoTengoSolo = putTengoSolo.request().postDataJSON();
+    check(cuerpoTengoSolo.tengo === true && cuerpoTengoSolo.leido === false,
+      'marcar Tengo envía solo Tengo y conserva Leído');
+    await pagina.waitForFunction(() => {
+      const botones = [...document.querySelectorAll('.ficha-encontrada .estado-toggle')];
+      return botones.find((b) => b.textContent.trim() === 'Tengo')?.getAttribute('aria-pressed') === 'true'
+        && botones.find((b) => b.textContent.trim() === 'Leído')?.getAttribute('aria-pressed') === 'false';
+    }, null, { timeout: 30000 });
+    await pagina.getByText('Estados guardados.').waitFor({ timeout: 30000 });
+    await esperarResumen('Tengo: 31 · Leído: 0');
+    check(true, 'Tengo queda marcado sin marcar Leído y el resumen sube a 31');
+
+    const respuestaTengoLeido = pagina.waitForResponse(esPutEstado);
+    await toggleLeido.click();
+    const putTengoLeido = await respuestaTengoLeido;
+    check(putTengoLeido.ok(), 'la API guarda Leído sobre la misma ficha');
+    const cuerpoTengoLeido = putTengoLeido.request().postDataJSON();
+    check(cuerpoTengoLeido.tengo === true && cuerpoTengoLeido.leido === true,
+      'marcar Leído conserva Tengo');
+    await pagina.waitForFunction(() => {
+      const botones = [...document.querySelectorAll('.ficha-encontrada .estado-toggle')];
+      return botones.every((b) => b.getAttribute('aria-pressed') === 'true');
+    }, null, { timeout: 30000 });
+    await esperarResumen('Tengo: 31 · Leído: 1');
+
+    // La sesión sobrevive a recargar la página.
+    await pagina.reload({ waitUntil: 'domcontentloaded' });
+    await esperarInicio();
+    await pagina.locator('.ficha').first().waitFor({ timeout: 30000 });
+    check((await pagina.locator('.cuenta summary').innerText()).includes(emisor.nombre),
+      'la sesión sobrevive a recargar la página');
+    await esperarResumen('Tengo: 31 · Leído: 1');
+    await pagina.evaluate(() => { window.__sinRecarga = true; });
+
+    await pagina.locator('#busqueda-codigo').fill(codigoBiblioteca);
+    await pagina.locator('form.busqueda-codigo').getByRole('button', { name: 'Buscar', exact: true }).click();
+    await pagina.locator('.ficha-encontrada').waitFor({ timeout: 30000 });
+    await pagina.locator('.ficha-encontrada').getByRole('link', { name: 'Abrir obra' }).click();
+    await pagina.waitForURL(/\/obra\/[0-9a-f-]+\?editorial=/, { timeout: 30000 });
+    await pagina.getByRole('heading', { name: tituloFicha, level: 1 }).waitFor({ timeout: 30000 });
+    await pagina.locator('.tomo-estados').first().waitFor({ timeout: 30000 });
+    check(await pagina.locator('.tomo-estados').count() === 1,
+      'la obra muestra la ficha del catálogo');
+    check((await pagina.locator('.tomo-estados').innerText()).includes('Tomo 1 · Cartoné'),
+      'el detalle de obra etiqueta la ficha con su número y edición');
+    const toggleObraLeido = pagina.locator('.tomo-estados button[aria-label^="Leído:"]');
+    const toggleObraTengo = pagina.locator('.tomo-estados button[aria-label^="Tengo:"]');
+    check(await toggleObraTengo.getAttribute('aria-pressed') === 'true'
+        && await toggleObraLeido.getAttribute('aria-pressed') === 'true',
+    'la obra refleja los estados guardados');
+
+    const respuestaObraLeido = pagina.waitForResponse(esPutEstado);
+    await toggleObraLeido.click();
+    const putObraLeido = await respuestaObraLeido;
+    check(putObraLeido.ok(), 'la API guarda el cambio de Leído desde la obra');
+    const cuerpoObraLeido = putObraLeido.request().postDataJSON();
+    check(cuerpoObraLeido.tengo === true && cuerpoObraLeido.leido === false,
+      'quitar Leído en la obra conserva Tengo');
+    await pagina.waitForFunction(() =>
+      document.querySelector('.tomo-estados button[aria-label^="Leído:"]')?.getAttribute('aria-pressed') === 'false'
+      && document.querySelector('.tomo-estados button[aria-label^="Tengo:"]')?.getAttribute('aria-pressed') === 'true',
+    null, { timeout: 30000 });
+
+    const respuestaObraSinMarcas = pagina.waitForResponse(esPutEstado);
+    await toggleObraTengo.click();
+    const putObraSinMarcas = await respuestaObraSinMarcas;
+    check(putObraSinMarcas.ok(), 'la API guarda false/false y retira la asociación');
+    const cuerpoObraSinMarcas = putObraSinMarcas.request().postDataJSON();
+    check(cuerpoObraSinMarcas.tengo === false && cuerpoObraSinMarcas.leido === false,
+      'quitar Tengo sin Leído envía false/false');
+    await pagina.waitForFunction(() =>
+      document.querySelector('.tomo-estados button[aria-label^="Leído:"]')?.getAttribute('aria-pressed') === 'false'
+      && document.querySelector('.tomo-estados button[aria-label^="Tengo:"]')?.getAttribute('aria-pressed') === 'false',
+    null, { timeout: 30000 });
 
     await pagina.locator('a.volver').click();
-    await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor({ timeout: 30000 });
-    await pagina.getByRole('button', { name: 'Filtros' }).click();
-    await pagina.waitForTimeout(350);
-    await pagina.locator('#filtro-codigo').fill(codigoBiblioteca);
-    const respuestaCodigoConFicha = pagina.waitForResponse((respuesta) => {
+    await esperarInicio();
+    await pagina.locator('.ficha').first().waitFor({ timeout: 30000 });
+    await esperarResumen('Tengo: 30 · Leído: 0');
+    check(true, 'false/false devuelve la colección a sus totales iniciales');
+
+    // Leído sin Tengo: es un estado permitido y la obra sigue en Mi colección.
+    await pagina.locator('#busqueda-codigo').fill(codigoBiblioteca);
+    await pagina.locator('form.busqueda-codigo').getByRole('button', { name: 'Buscar', exact: true }).click();
+    await pagina.locator('.ficha-encontrada').waitFor({ timeout: 30000 });
+    const respuestaLeidoSolo = pagina.waitForResponse(esPutEstado);
+    await pagina.locator('.ficha-encontrada').getByRole('button', { name: 'Leído', exact: true }).click();
+    const putLeidoSolo = await respuestaLeidoSolo;
+    check(putLeidoSolo.ok(), 'la API acepta Leído sin Tengo');
+    const cuerpoLeidoSolo = putLeidoSolo.request().postDataJSON();
+    check(cuerpoLeidoSolo.tengo === false && cuerpoLeidoSolo.leido === true,
+      'marcar Leído sin Tengo envía solo Leído');
+    await esperarResumen('Tengo: 30 · Leído: 1');
+    const coleccionLeidoSolo = await leerJson(
+      `/api/mi-coleccion?texto=${encodeURIComponent(tituloFicha)}`);
+    check(coleccionLeidoSolo.total === 1
+        && coleccionLeidoSolo.grupos[0].tengo === 0
+        && coleccionLeidoSolo.grupos[0].leido === 1,
+    'Leído sin Tengo mantiene la obra en la colección');
+
+    const respuestaQuitarLeidoSolo = pagina.waitForResponse(esPutEstado);
+    await pagina.locator('.ficha-encontrada').getByRole('button', { name: 'Leído', exact: true }).click();
+    const putQuitarLeidoSolo = await respuestaQuitarLeidoSolo;
+    check(putQuitarLeidoSolo.ok(), 'la API retira la asociación al dejar los dos estados vacíos');
+    await esperarResumen('Tengo: 30 · Leído: 0');
+    const coleccionSinAsociacion = await leerJson(
+      `/api/mi-coleccion?texto=${encodeURIComponent(tituloFicha)}`);
+    check(coleccionSinAsociacion.total === 0,
+      'quitar Leído sin Tengo retira la obra de la colección');
+
+    // Una ficha con asociación de cuenta se puede borrar del Catálogo: la
+    // asociación no bloquea la administración.
+    const respuestaAsociarParaBorrar = pagina.waitForResponse(esPutEstado);
+    await pagina.locator('.ficha-encontrada').getByRole('button', { name: 'Tengo', exact: true }).click();
+    check((await respuestaAsociarParaBorrar).ok(), 'la API vuelve a asociar la ficha');
+    await esperarResumen('Tengo: 31 · Leído: 0');
+    await abrirMenuCuenta();
+    await pagina.locator('.cuenta-menu').getByRole('link', { name: 'Catálogo' }).click();
+    await pagina.getByRole('heading', { name: 'Catálogo', level: 1 }).waitFor({ timeout: 30000 });
+    await cerrarMenuCuenta();
+    await pagina.locator('.biblioteca-resumen').waitFor({ timeout: 30000 });
+    await pagina.locator('#biblioteca-codigo').fill(codigoBiblioteca);
+    const respuestaBuscarFichaAsociada = pagina.waitForResponse((respuesta) => {
       const url = new URL(respuesta.url());
       return url.pathname.endsWith('/api/biblioteca/fichas')
         && url.searchParams.get('codigo') === codigoBiblioteca;
     });
-    await pagina.locator('form.busqueda-codigo').getByRole('button', { name: 'Buscar', exact: true }).click();
-    check((await respuestaCodigoConFicha).ok(), 'la colección consulta la Biblioteca si el código no tiene tomo');
-    await pagina.waitForURL(/\/biblioteca\?codigo=/, { timeout: 30000 });
-    await pagina.getByText(`Ficha localizada para el código ${codigoBiblioteca}.`)
-      .waitFor({ timeout: 30000 });
-    check(true, 'buscar un código con ficha en la Biblioteca abre la ficha');
-
-    const respuestaAltaColeccion = pagina.waitForResponse((respuesta) =>
-      /\/api\/biblioteca\/fichas\/[^/]+\/coleccion$/.test(new URL(respuesta.url()).pathname)
-      && respuesta.request().method() === 'POST');
-    await pagina.locator('.biblioteca-ficha', { hasText: tituloFicha })
-      .getByRole('button', { name: `Lo tengo: ${tituloFicha}` }).click();
-    check((await respuestaAltaColeccion).ok(), 'la API añade la ficha a la colección');
-    await pagina.waitForURL(/\/serie\/[0-9a-f-]+/, { timeout: 30000 });
-    await pagina.getByRole('heading', { name: tituloFicha, level: 1 }).waitFor({ timeout: 30000 });
-    await pagina.getByText(`«${tituloFicha}» añadido a tu colección.`).waitFor({ timeout: 30000 });
-    check(true, 'Lo tengo muestra la confirmación en la serie creada');
-    const serieIdBiblioteca = new URL(pagina.url()).pathname.split('/').pop();
-    check(Boolean(serieIdBiblioteca), 'Lo tengo abre la serie creada');
-    check(await pagina.locator('li.tomo').count() === 1, 'la serie contiene el tomo creado desde la ficha');
-
-    await abrirMenuCuenta();
-    await pagina.locator('.cuenta-menu').getByRole('link', { name: 'Biblioteca' }).click();
-    await pagina.getByRole('heading', { name: 'Biblioteca', level: 1 }).waitFor({ timeout: 30000 });
-    await cerrarMenuCuenta();
-    const fichaEnlazada = pagina.locator('.biblioteca-ficha', { hasText: tituloFicha });
-    await fichaEnlazada.waitFor({ timeout: 30000 });
-    await fichaEnlazada.getByRole('button', { name: `Borrar: ${tituloFicha}` }).click();
-    await pagina.locator('#dialogo-borrar-ficha').getByRole('button', { name: 'Sí, borrar ficha' }).click();
-    await pagina.getByText('La ficha está vinculada a un tomo de la colección y no se puede borrar.')
-      .waitFor({ timeout: 30000 });
-    check(await pagina.locator('.biblioteca-ficha', { hasText: tituloFicha }).count() === 1,
-      'una ficha vinculada a la colección no se borra');
-
-    await pagina.goto(`${WEB}/serie/${serieIdBiblioteca}`, { waitUntil: 'domcontentloaded' });
-    await pagina.getByRole('heading', { name: tituloFicha, level: 1 }).waitFor({ timeout: 30000 });
-    check(true, 'la sesión sobrevive a recargar la página');
-    await pagina.getByRole('button', { name: 'Borrar serie' }).click();
-    await pagina.locator('#dialogo-borrar-serie').getByRole('button', { name: 'Sí, borrar serie' }).click();
-    await pagina.getByRole('button', { name: 'Nueva serie' }).waitFor({ timeout: 30000 });
-    check(true, 'la serie creada desde la ficha se borra');
-
-    await abrirMenuCuenta();
-    await pagina.locator('.cuenta-menu').getByRole('link', { name: 'Biblioteca' }).click();
-    await pagina.getByRole('heading', { name: 'Biblioteca', level: 1 }).waitFor({ timeout: 30000 });
-    await cerrarMenuCuenta();
-    const fichaSuelta = pagina.locator('.biblioteca-ficha', { hasText: tituloFicha });
-    await fichaSuelta.waitFor({ timeout: 30000 });
-    await fichaSuelta.getByRole('button', { name: `Borrar: ${tituloFicha}` }).click();
+    await pagina.getByRole('button', { name: 'Buscar en el catálogo' }).click();
+    check((await respuestaBuscarFichaAsociada).ok(), 'el Catálogo busca la ficha asociada');
+    const fichaAsociada = pagina.locator('.biblioteca-ficha', { hasText: tituloFicha });
+    await fichaAsociada.waitFor({ timeout: 30000 });
+    await fichaAsociada.getByRole('button', { name: `Borrar: ${tituloFicha}` }).click();
     await pagina.locator('#dialogo-borrar-ficha').getByRole('button', { name: 'Sí, borrar ficha' }).click();
     await pagina.getByText(`Ficha «${tituloFicha}» borrada.`).waitFor({ timeout: 30000 });
     check(await pagina.locator('.biblioteca-ficha', { hasText: tituloFicha }).count() === 0,
-      'la ficha se borra cuando la serie ya no la enlaza');
+      'una ficha asociada a la cuenta se borra del Catálogo');
+    const fichaBorrada = await fetch(`${API}/api/biblioteca/fichas/${fichaCreada.id}`, {
+      headers: cabecerasApi
+    });
+    check(fichaBorrada.status === 404, 'la ficha borrada ya no existe en la API del Catálogo');
 
-    const paginaSeriesTrasBiblioteca = await leerJson('/api/series');
-    const paginaBibliotecaTras = await leerJson('/api/biblioteca/fichas');
-    check(paginaSeriesTrasBiblioteca.total === paginaSeriesAntes.total,
-      'el recorrido de Biblioteca deja la colección como estaba');
-    check(paginaBibliotecaTras.total === paginaBibliotecaAntes.total,
-      'el recorrido de Biblioteca deja la Biblioteca como estaba');
+    const paginaCatalogoTrasRecorrido = await leerJson('/api/biblioteca/fichas');
+    const paginaColeccionTrasRecorrido = await leerJson('/api/mi-coleccion');
+    check(paginaCatalogoTrasRecorrido.total === paginaCatalogoAntes.total,
+      'el recorrido del Catálogo deja el Catálogo como estaba');
+    check(paginaColeccionTrasRecorrido.total === paginaColeccionAntes.total,
+      'el recorrido del Catálogo deja Mi colección como estaba');
+
+    await pagina.locator('a.volver').click();
+    await esperarInicio();
+    await pagina.locator('.ficha').first().waitFor({ timeout: 30000 });
+    check(await pagina.locator('.ficha').count() === gruposIniciales,
+      'Mi colección vuelve al estado inicial');
+    check(await pagina.evaluate(() => window.__sinRecarga === true), 'ninguna acción recargó la página');
 
     await pagina.locator('.cuenta summary').click();
     await pagina.getByRole('button', { name: 'Cerrar sesión' }).click();
-    await pagina.getByText('Inicia sesión para ver la colección.').waitFor({ timeout: 30000 });
+    await pagina.getByText('Inicia sesión para ver tu colección.').waitFor({ timeout: 30000 });
     check(await pagina.locator('.ficha').count() === 0,
       'el cierre de sesión deja de mostrar la colección y no rebota');
 
@@ -867,7 +968,7 @@ async function leerAlmacenamiento(pagina) {
     const tokensRestantes = [...almacenSinSesion.local, ...almacenSinSesion.sesion];
     let algunoAceptado = false;
     for (const token of tokensRestantes) {
-      const conResto = await fetch(`${API}/api/series`, {
+      const conResto = await fetch(`${API}/api/mi-coleccion`, {
         headers: { Authorization: `Bearer ${token}` }
       });
       if (conResto.status === 200) algunoAceptado = true;
@@ -887,7 +988,7 @@ async function leerAlmacenamiento(pagina) {
     // La API valida el JWT, no la sesión: un token ya copiado sigue sirviendo
     // hasta caducar. Se deja observado para la bitácora; no es un fallo del
     // cierre de sesión, sino el riesgo residual que la fila del modelo admite.
-    const copiado = await fetch(`${API}/api/series`, {
+    const copiado = await fetch(`${API}/api/mi-coleccion`, {
       headers: { Authorization: `Bearer ${tokenDeApi}` }
     });
     console.log(`observado - un token copiado antes del cierre responde ${copiado.status}: la API no lo revoca`);

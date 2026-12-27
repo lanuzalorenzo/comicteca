@@ -108,10 +108,10 @@ public sealed class ValidacionTests
     public void Ruta_de_busqueda_por_codigo_codifica_la_entrada()
     {
         Assert.Equal(
-            "api/tomos/por-codigo/978-0-306-40615-7",
-            ApiRutas.TomoPorCodigo("978-0-306-40615-7"));
+            "api/catalogo/por-codigo/978-0-306-40615-7",
+            ApiRutas.CatalogoPorCodigo("978-0-306-40615-7"));
         Assert.Equal(
-            "api/tomos/por-codigo/978%200306406157",
-            ApiRutas.TomoPorCodigo("978 0306406157"));
+            "api/catalogo/por-codigo/978%200306406157",
+            ApiRutas.CatalogoPorCodigo("978 0306406157"));
     }
 }

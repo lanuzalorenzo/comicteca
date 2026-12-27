@@ -3,7 +3,7 @@
 
 Mide, con calentamiento previo y un número fijo de peticiones, el listado
 paginado (página 1 y página 2 con `porPagina=24`), el detalle de la primera
-serie de la página 1 y `/health`. Exige que las páginas 1 y 2 sean distintas
+obra de la página 1 y `/health`. Exige que las páginas 1 y 2 sean distintas
 para no medir dos veces la misma lista y no imprime recuentos de la colección
 ni tamaños de respuesta.
 
@@ -30,10 +30,10 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Callable
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
-RUTA_PAGINA_1 = "/api/series?pagina=1&porPagina=24"
-RUTA_PAGINA_2 = "/api/series?pagina=2&porPagina=24"
+RUTA_PAGINA_1 = "/api/mi-coleccion?pagina=1&porPagina=24"
+RUTA_PAGINA_2 = "/api/mi-coleccion?pagina=2&porPagina=24"
 RUTA_SALUD = "/health"
 
 
@@ -98,36 +98,41 @@ def exigir_estado(estado: int, ruta: str) -> None:
         raise ErrorMedicion(f"{ruta} respondió {estado} y se esperaba 200")
 
 
-def decodificar_pagina(cuerpo: bytes, etiqueta: str) -> list[str]:
+def decodificar_pagina(cuerpo: bytes, etiqueta: str) -> list[tuple[str, str]]:
     try:
         datos = json.loads(cuerpo.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
         raise ErrorMedicion(f"{etiqueta}: la respuesta no es JSON válido") from None
-    series = datos.get("series") if isinstance(datos, dict) else None
-    if not isinstance(series, list):
-        raise ErrorMedicion(f"{etiqueta}: la respuesta no trae la lista de series")
-    identificadores: list[str] = []
-    for serie in series:
-        if not isinstance(serie, dict) or not isinstance(serie.get("id"), str):
-            raise ErrorMedicion(f"{etiqueta}: una serie no trae identificador")
-        identificadores.append(serie["id"])
+    grupos = datos.get("grupos") if isinstance(datos, dict) else None
+    if not isinstance(grupos, list):
+        raise ErrorMedicion(f"{etiqueta}: la respuesta no trae la lista de grupos")
+    identificadores: list[tuple[str, str]] = []
+    for grupo in grupos:
+        if (
+            not isinstance(grupo, dict)
+            or not isinstance(grupo.get("obraId"), str)
+            or not isinstance(grupo.get("editorial"), str)
+        ):
+            raise ErrorMedicion(f"{etiqueta}: una obra no trae identificador y editorial")
+        identificadores.append((grupo["obraId"], grupo["editorial"]))
     return identificadores
 
 
-def validar_paginas(ids_uno: list[str], ids_dos: list[str]) -> None:
+def validar_paginas(ids_uno: list[tuple[str, str]], ids_dos: list[tuple[str, str]]) -> None:
     if not ids_uno or not ids_dos:
         raise ErrorMedicion("algunas de las páginas 1 y 2 está vacía; el banco necesita dos páginas distintas")
     if ids_uno == ids_dos or sorted(ids_uno) == sorted(ids_dos):
         raise ErrorMedicion("las páginas 1 y 2 devuelven la misma lista; el banco necesita páginas distintas")
 
 
-def validar_detalle(cuerpo: bytes, identificador: str) -> None:
+def validar_detalle(cuerpo: bytes, identificador: tuple[str, str]) -> None:
     try:
         datos = json.loads(cuerpo.decode("utf-8"))
     except (UnicodeDecodeError, json.JSONDecodeError):
         raise ErrorMedicion("detalle: la respuesta no es JSON válido") from None
-    if not isinstance(datos, dict) or datos.get("id") != identificador:
-        raise ErrorMedicion("detalle: la respuesta no corresponde a la serie pedida")
+    obra, editorial = identificador
+    if not isinstance(datos, dict) or datos.get("obraId") != obra or datos.get("editorial") != editorial:
+        raise ErrorMedicion("detalle: la respuesta no corresponde a la obra pedida")
 
 
 def validar_salud(cuerpo: bytes) -> None:
@@ -178,7 +183,7 @@ def ejecutar_medicion(
     validar_paginas(ids_uno, ids_dos)
 
     identificador = ids_uno[0]
-    ruta_detalle = f"/api/series/{identificador}"
+    ruta_detalle = f"/api/mi-coleccion/{identificador[0]}?editorial={quote(identificador[1], safe='')}"
 
     def validador_pagina(cuerpo_respuesta: bytes) -> None:
         decodificar_pagina(cuerpo_respuesta, "listado")
@@ -230,7 +235,7 @@ def imprimir_resultados(resultados: dict[str, list[tuple[float, float]]]) -> Non
     }
     print("Medición en caliente (el calentamiento no cuenta):")
     for ruta, muestras in resultados.items():
-        etiqueta = etiquetas.get(ruta, "Detalle de una serie")
+        etiqueta = etiquetas.get(ruta, "Detalle de una obra")
         ttfb = [muestra[0] for muestra in muestras]
         total = [muestra[1] for muestra in muestras]
         print(f"- {etiqueta}: total {formatear_rango(total)}; TTFB {formatear_rango(ttfb)}")
@@ -257,7 +262,7 @@ def autoprueba() -> None:
             if ruta.path == "/health":
                 self.responder(200, b"Healthy", "text/plain")
                 return
-            if ruta.path == "/api/series":
+            if ruta.path == "/api/mi-coleccion":
                 if self.headers.get("Authorization") != f"Bearer {token_esperado}":
                     self.responder(401, b"", "text/plain")
                     return
@@ -267,18 +272,22 @@ def autoprueba() -> None:
                     return
                 pagina = consulta.get("pagina", [""])[0]
                 identificadores = ids_uno if pagina == "1" else ids_dos if pagina == "2" else []
-                cuerpo = json.dumps({"series": [{"id": valor} for valor in identificadores]}).encode("utf-8")
+                cuerpo = json.dumps(
+                    {"grupos": [{"obraId": valor, "editorial": "Editorial"} for valor in identificadores]}
+                ).encode("utf-8")
                 self.responder(200, cuerpo, "application/json")
                 return
-            if ruta.path.startswith("/api/series/"):
-                identificador = ruta.path.removeprefix("/api/series/")
+            if ruta.path.startswith("/api/mi-coleccion/"):
+                identificador = ruta.path.removeprefix("/api/mi-coleccion/")
+                editorial = parse_qs(ruta.query).get("editorial", [""])[0]
                 if self.headers.get("Authorization") != f"Bearer {token_esperado}":
                     self.responder(401, b"", "text/plain")
                     return
-                if identificador not in ids_uno + ids_dos:
+                if identificador not in ids_uno + ids_dos or editorial != "Editorial":
                     self.responder(404, b"", "text/plain")
                     return
-                self.responder(200, json.dumps({"id": identificador}).encode("utf-8"), "application/json")
+                cuerpo = json.dumps({"obraId": identificador, "editorial": editorial}).encode("utf-8")
+                self.responder(200, cuerpo, "application/json")
                 return
             self.responder(404, b"", "text/plain")
 

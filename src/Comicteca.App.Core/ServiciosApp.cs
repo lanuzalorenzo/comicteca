@@ -67,7 +67,7 @@ public static class ServiciosApp
         servicios.AddSingleton<SesionPagina>();
 
         servicios.AddTransient<InicioViewModel>();
-        servicios.AddTransient<SerieViewModel>();
+        servicios.AddTransient<ObraViewModel>();
         servicios.AddTransient<BibliotecaViewModel>();
         servicios.AddTransient<CuarentenaViewModel>();
         servicios.AddTransient<DiagnosticoViewModel>();

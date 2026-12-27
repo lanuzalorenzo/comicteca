@@ -103,7 +103,7 @@ public sealed class CuarentenaTests
         Assert.NotEmpty(Cuarentena.Subtitulo);
         Assert.Contains("solo lectura", Cuarentena.Subtitulo, StringComparison.OrdinalIgnoreCase);
         Assert.Contains("colección", Cuarentena.Ayuda, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains("Biblioteca", Cuarentena.Ayuda, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Catálogo", Cuarentena.Ayuda, StringComparison.OrdinalIgnoreCase);
         Assert.NotEmpty(Cuarentena.Cargando);
         Assert.NotEmpty(Cuarentena.SinSesion);
         Assert.NotEmpty(Cuarentena.Error);
