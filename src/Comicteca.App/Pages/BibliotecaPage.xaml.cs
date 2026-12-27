@@ -30,7 +30,7 @@ public partial class BibliotecaPage : ContentPage, IInteraccion
         _vm.Activar();
         try
         {
-            await _vm.IniciarAsync(conFuentes: true);
+            await _vm.IniciarAsync();
         }
         catch (Exception)
         {
@@ -70,9 +70,6 @@ public partial class BibliotecaPage : ContentPage, IInteraccion
             await Navigation.PopToRootAsync();
         }
     }
-
-    private void AlAlternarFuentes(object? sender, EventArgs e) =>
-        PanelFuentes.IsVisible = !PanelFuentes.IsVisible;
 
     private async void AlNavegarMenu(object? sender, string destino) =>
         await NavegacionApp.IrAsync(Navigation, _servicios, destino, GetType());

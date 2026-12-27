@@ -39,9 +39,6 @@ updates:
       - dependency-name: "Microsoft.Data.Sqlite"
         update-types:
           - "version-update:semver-major"
-      - dependency-name: "Microsoft.Authentication.WebAssembly.Msal"
-        update-types:
-          - "version-update:semver-major"
       - dependency-name: "Microsoft.JSInterop"
         update-types:
           - "version-update:semver-major"

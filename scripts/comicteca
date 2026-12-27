@@ -3,7 +3,8 @@
 set -euo pipefail
 
 repo="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
-url="http://localhost:5077/"
+puerto="${COMICTECA_WEB_PUERTO:-5077}"
+url="http://localhost:$puerto/"
 
 if ! curl -sf -o /dev/null --max-time 2 "$url"; then
     docker compose -f "$repo/compose.yaml" up -d >/dev/null

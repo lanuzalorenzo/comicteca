@@ -7,8 +7,8 @@ namespace Comicteca.Infrastructure;
 /// <summary>
 /// SQLite solo pliega las mayúsculas ASCII en <c>LOWER()</c>; el filtro del
 /// listado traduce <c>ToLower()</c> a esa función y debe coincidir con
-/// <c>ToLowerInvariant()</c> en C# también con tildes. SQL Server ya lo hace
-/// con su intercalación, así que aquí solo se toca una conexión SQLite.
+/// <c>ToLowerInvariant()</c> en C# también con tildes. Aquí se sustituye
+/// <c>LOWER()</c> por una función Unicode sobre la conexión SQLite.
 /// </summary>
 public sealed class SqliteUnicodeLowerInterceptor : DbConnectionInterceptor
 {

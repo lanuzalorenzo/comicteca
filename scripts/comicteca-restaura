@@ -16,10 +16,11 @@ fi
 archivo="$(basename "$(readlink -f "$origen")")"
 carpeta="$(dirname "$(readlink -f "$origen")")"
 repo="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+volumen="${COMICTECA_VOLUMEN:-comicteca_datos}"
 
 if [[ "${2:-}" != "--si" ]]; then
     if [[ -t 0 ]]; then
-        read -r -p "Se va a reemplazar la base del volumen comicteca_datos con $archivo. ¿Seguir? [s/N] " respuesta
+        read -r -p "Se va a reemplazar la base del volumen $volumen con $archivo. ¿Seguir? [s/N] " respuesta
         [[ "$respuesta" =~ ^[sS]$ ]] || { echo "Cancelado." >&2; exit 1; }
     else
         echo "Sin terminal: repite con --si para confirmar la restauración." >&2
@@ -27,18 +28,16 @@ if [[ "${2:-}" != "--si" ]]; then
     fi
 fi
 
-# Sin base previa no hay dueño que conservar y la API se quedaría sin permiso
-# de escritura: la restauración es para recuperar, no para estrenar.
-if ! docker run --rm -v comicteca_datos:/data mcr.microsoft.com/dotnet/aspnet:10.0 \
+if ! docker run --rm -v "$volumen:/data" mcr.microsoft.com/dotnet/aspnet:10.0 \
     sh -c '[ -f /data/comicteca.db ]'; then
-    echo "No hay base en el volumen comicteca_datos: no hay nada que reemplazar." >&2
+    echo "No hay base en el volumen $volumen: no hay nada que reemplazar." >&2
     exit 1
 fi
 
-# Una restauración con un archivo roto es peor que no restaurar.
 python3 - "$carpeta/$archivo" <<'PY'
 import sqlite3, sys
-with sqlite3.connect(f'file:{sys.argv[1]}?mode=ro', uri=True) as db:
+from pathlib import Path
+with sqlite3.connect(Path(sys.argv[1]).as_uri() + '?mode=ro', uri=True) as db:
     estado = db.execute('PRAGMA integrity_check').fetchone()[0]
     tablas = {fila[0] for fila in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
     fichas = db.execute('SELECT COUNT(*) FROM FichasBiblioteca').fetchone()[0] if 'FichasBiblioteca' in tablas else 0
@@ -48,19 +47,19 @@ if estado != 'ok':
     raise SystemExit(1)
 PY
 
-docker compose -f "$repo/compose.yaml" stop >/dev/null
+docker compose -f "$repo/compose.yaml" stop api >/dev/null
 arrancar() {
-    docker compose -f "$repo/compose.yaml" start >/dev/null
+    docker compose -f "$repo/compose.yaml" start api >/dev/null
 }
 trap arrancar EXIT
 
 # Se copia como root y se devuelve el dueño que ya tenía la base, para que la
 # API siga escribiendo con su propio usuario.
-docker run --rm -e ARCHIVO="$archivo" -v comicteca_datos:/data -v "$carpeta":/copia:ro \
+docker run --rm -e ARCHIVO="$archivo" -v "$volumen:/data" -v "$carpeta":/copia:ro \
     mcr.microsoft.com/dotnet/aspnet:10.0 \
     sh -c 'duenno="$(stat -c %u:%g /data/comicteca.db 2>/dev/null || stat -c %u:%g /data)"; \
            cp "/copia/$ARCHIVO" /data/comicteca.db && \
            rm -f /data/comicteca.db-wal /data/comicteca.db-shm && \
            chown "$duenno" /data/comicteca.db'
 
-echo "Restaurada $archivo en el volumen comicteca_datos"
+echo "Restaurada $archivo en el volumen $volumen"

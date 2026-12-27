@@ -31,14 +31,14 @@ tests/e2e/artifacts/
 # Entorno
 .env
 appsettings.Local.json
-# Valores del registro de Entra ID de la web: solo en local
+# Valores de desarrollo de la web: solo en local
 src/Comicteca.Web/wwwroot/appsettings.Development.json
 # Valores de sesión de la imagen de la web: solo en local
 src/Comicteca.Web/wwwroot/appsettings.Production.json
-# El que monta la pila de contenedores: lo escribe scripts/comicteca-sesion
-.sesion/
-# Certificado TLS del perfil de producción: lo emite scripts/comicteca-tls
-.tls/
+# Datos reales de la colección: viven solo en este equipo, fuera de Git
+.datos/
+# Copias de seguridad de la base: fuera del repositorio por defecto
+copias/
 
 # Herramientas locales de OpenCode: no se versionan
 .opencode/
@@ -53,8 +53,3 @@ src/Comicteca.App/Android.props
 cobertura/
 tests/Comicteca.App.Tests/TestResults/
 coverage.cobertura.xml
-
-# Plantilla ARM generada por `bicep build`; se compila en local y en el CI
-infra/main.json
-# Parámetros reales del despliegue: identificadores y correo, fuera de Git
-infra/main.parameters.json

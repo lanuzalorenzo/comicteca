@@ -82,8 +82,7 @@ public sealed class SesionCompartidaTests
     {
         var reloj = new RelojFalso(new DateTimeOffset(2026, 11, 29, 12, 0, 0, TimeSpan.Zero));
         var almacen = new AlmacenFalso();
-        var autenticacion = new AutenticacionFalsa();
-        var servicio = new ServicioSesion(autenticacion, almacen, reloj);
+        var servicio = new ServicioSesion(almacen);
         var pagina = new SesionPagina(servicio);
         var api = Api();
 
@@ -127,7 +126,7 @@ public sealed class SesionCompartidaTests
         inicio.Activar();
         obra.Activar();
 
-        await contexto.Pagina.IniciarSesionAsync();
+        await contexto.Pagina.IniciarSesionAsync("clave-local");
         await inicio.IniciarAsync();
         await obra.IniciarAsync(ObraUno, "Glénat");
 
@@ -157,7 +156,7 @@ public sealed class SesionCompartidaTests
         obra.Activar();
         obra.Desactivar();
 
-        await contexto.Pagina.IniciarSesionAsync();
+        await contexto.Pagina.IniciarSesionAsync("clave-local");
         await inicio.IniciarAsync();
         await inicio.CerrarSesionAsync();
 
@@ -173,7 +172,7 @@ public sealed class SesionCompartidaTests
         var inicio = contexto.Inicio;
 
         inicio.Activar();
-        await contexto.Pagina.IniciarSesionAsync();
+        await contexto.Pagina.IniciarSesionAsync("clave-local");
         await inicio.IniciarAsync();
         Assert.True(inicio.MostrarLista);
 

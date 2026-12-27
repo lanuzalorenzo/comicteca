@@ -32,14 +32,14 @@
                 <VerticalStackLayout Spacing="8">
                     <Label Text="La sesión"
                            Style="{StaticResource TituloSeccion}" />
-                    <Label Text="El inicio de sesión lo gestiona Microsoft Entra ID. La aplicación no ve ni guarda la contraseña. Mientras la sesión está abierta, el token de acceso se guarda cifrado en el dispositivo; al cerrar sesión se borra. El token no se envía a ningún sitio que no sea la API de la propia aplicación." />
-                    <Label Text="Solo la cuenta autorizada puede entrar. Cualquier otra cuenta recibe un rechazo, aunque haya iniciado sesión correctamente en Microsoft." />
+                    <Label Text="El acceso usa una clave local que se escribe en la propia aplicación y se guarda cifrada en el dispositivo; al cerrar sesión se borra. La clave solo viaja a la API de la propia aplicación en la red de casa, nunca a un servicio externo." />
+                    <Label Text="Solo quien conoce la clave local puede entrar; la API rechaza cualquier petición sin ella." />
                 </VerticalStackLayout>
 
                 <VerticalStackLayout Spacing="8">
                     <Label Text="Terceros y seguimiento"
                            Style="{StaticResource TituloSeccion}" />
-                    <Label Text="No hay analítica, publicidad, píxeles de seguimiento ni scripts de terceros. La única conexión externa es la de Microsoft para iniciar sesión. La colección vive en una base de datos de Azure del propietario; no se comparte ni se publica." />
+                    <Label Text="No hay analítica, publicidad, píxeles de seguimiento ni scripts de terceros. La aplicación solo se conecta al servidor local de Comicteca en la red de casa. La colección vive en ese servidor local; no se comparte ni se publica." />
                 </VerticalStackLayout>
 
                 <VerticalStackLayout Spacing="8">

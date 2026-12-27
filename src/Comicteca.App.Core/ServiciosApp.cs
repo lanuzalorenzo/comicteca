@@ -9,7 +9,7 @@ namespace Comicteca.App.Core;
 /// <summary>
 /// Registro del núcleo: HttpClient con SocketsHttpHandler, autorización,
 /// registro y telemetría, más la resiliencia de Microsoft.Extensions.Http.
-/// La aplicación Android añade MSAL, SecureStorage y la interfaz.
+/// La aplicación Android añade SecureStorage, la clave local y la interfaz.
 /// </summary>
 public static class ServiciosApp
 {

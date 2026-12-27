@@ -12,10 +12,10 @@
 > 35 con foco visible), menú y diálogo modal con teclado y trampa de foco y contraste
 > sobre píxel renderizado (56 pares, 0 fallos). Veredicto final de `revisor-visual`:
 > **Apta** (27 de diciembre de 2026), sin hallazgos tras corregir el único Bajo de la
-> ronda anterior y repetir la e2e web. Android queda **Parcial**: 245
-> pruebas del núcleo y 84 comprobaciones e2e en emulador sobre el APK compilado, pero
-> sin captura real posible por `FLAG_SECURE` ni medición en tableta o dispositivo
-> físico. Los ratios de contraste de §2.4 siguen **calculados** con la fórmula WCAG 2.x
+> ronda anterior y repetir la e2e web. Android queda **Parcial**: 216
+> pruebas del núcleo en verde y e2e adaptada a la clave local pendiente de repetir en
+> emulador sobre el APK compilado, sin captura real posible por `FLAG_SECURE` ni medición
+> en tableta o dispositivo físico. Los ratios de contraste de §2.4 siguen **calculados** con la fórmula WCAG 2.x
 > sobre el hex resuelto y se comprobaron sobre píxel real según §8. Lo que no se pueda
 > medir se declara `no medido`.
 >
@@ -259,8 +259,8 @@ versión **2.3.0** (los componentes globales `ui-*` están en `identidad.css`).
   foco visible; enlace de salto al contenido; cabecera y pie de identidad. El detalle de
   tamaños y estados está en §4.
 - **Lo que NO sube a la capa global:** la semántica de Comicteca (estados «Tengo» y
-  «Leído», recuentos por obra y editorial, catálogo, fuentes externas, conflictos,
-  cuarentena, importación CSV), ni sus pantallas ni sus textos.
+  «Leído», recuentos por obra y editorial, catálogo, cuarentena, importación CSV,
+  sesión local), ni sus pantallas ni sus textos.
 
 ### 2.7 (b) Decisiones específicas de Comicteca (web y Android)
 
@@ -274,15 +274,13 @@ versión **2.3.0** (los componentes globales `ui-*` están en `identidad.css`).
 | Recuentos en tarjeta | Insignias: «Tengo N» en `--accent` sobre `--surface`; «Leído N» en `--state-ok` sobre `--surface`; total en `--muted` | Igual con `Accent`, `Ok`, `Muted` |
 | Aviso de error | `.aviso.error`: fondo `--surface-deep`, borde 1 px `--state-warn`, punto y etiqueta en `--state-warn`, mensaje `--ink`, `role="alert"`, botón «Reintentar» | `Border` `SurfaceDeep`, `Stroke` `Warning`, etiqueta `Warning`, mensaje `Ink`, botón «Reintentar» |
 | Aviso de éxito / info | Mismo patrón con `--state-ok` / `--state-info`, `role="status"` | Igual con `Ok` / `Info` |
-| Conflicto pendiente / aplicado / descartado | Insignia con fondo teñido: warn / ok / neutral | `WarningTint` + `Warning`, etc. |
 | Cuarentena | Insignia «sin conciliar» en `--state-neutral-bg` con texto `--state-neutral` | `NeutralTint` + `Neutral` |
-| Fuente activa / inactiva | Punto 8 px `--state-ok` / `--state-neutral` + texto de estado | `BoxView` 8 dp con `Ok` / `Neutral` |
 | Página activa de paginación | Fondo `--surface-selected`, borde 1 px `--accent`, texto `--ink`, `aria-current="page"` | Fondo `SurfaceSelected`, borde `Accent`, texto `Ink` |
 | Panel de filtros | `#panel-filtros`; escritorio 264 px a la izquierda desde 1024; plegable con `button[aria-controls="panel-filtros"]`; `overflow: visible` para no recortar el foco | Panel desplegable bajo el botón «Filtros»; sin `Frame` anidado |
 | Diálogo de confirmación / formulario | `<dialog>` nativo; fondo `--paper-deep`, borde 1 px `--line-strong`, scrim `--scrim`, padding 24, ancho máximo 480 | Modal propio en `AbsoluteLayout`/`Grid` sobre la página; fondo `PaperDeep`, borde `LineStrong`, scrim `#c7061019`, sin `DisplayAlert` |
 | Menú de cuenta | `<details class="cuenta">` existente; panel `--paper-deep`, borde `--line-strong`; enlaces Catálogo, Cuarentena, Diagnóstico, Privacidad y Cerrar sesión | Menú superpuesto en `CabeceraApp`; mismas entradas; se retiran los botones de navegación de la tarjeta de filtros |
 | Base tipográfica Android | — | 15 sp cuerpo; 13 sp metadatos; 12 sp etiqueta y mínimo informativo; títulos 20/24/28; interletra de etiqueta con `CharacterSpacing` equivalente a 0,10–0,14em (a medir en dispositivo) |
-| Halo | Máximo uno por vista; solo en la entrada de sesión (`Authentication`) si se quiere, nunca en pantallas de datos | Sin halo |
+| Halo | Máximo uno por vista; solo en la entrada de acceso (`Acceso`) si se quiere, nunca en pantallas de datos | Sin halo |
 | Privacidad | Página `/privacidad` existente | `PrivacidadPage` nueva con el mismo texto y accesible desde el menú |
 
 ### 2.8 Qué parte de la especificación anterior quedó obsoleta
@@ -592,8 +590,7 @@ dp/sp (Android).
 - **Copy:** el botón dice lo que pasa al pulsar: «Buscar», «Buscar en el catálogo»,
   «Escanear código», «Filtros», «Aplicar filtros», «Limpiar filtros», «Quitar filtros»,
   «Reintentar», «Guardar cambios», «Crear ficha», «Editar ficha», «Dar de baja»,
-  «Importar CSV», «Sincronizar fuentes», «Aplicar», «Descartar», «Vincular»,
-  «Cerrar sesión», «Volver a iniciar sesión».
+  «Importar CSV», «Entrar», «Cancelar», «Cerrar sesión», «Volver a iniciar sesión».
 
 ### 4.5 Campos y formularios
 
@@ -725,15 +722,14 @@ dp/sp (Android).
   `.aviso.estado-carga`) con `role="status"` y `aria-live="polite"`, en `--muted` a
   13 px; vacío no ocupa espacio. No se usan esqueletos en web: durante la actualización la
   lista conserva su contenido con `aria-busy="true"` en el contenedor y la paginación, y
-  los botones que disparan la petición se deshabilitan. La carga de fuentes, la
-  sincronización y la procedencia del Catálogo usan el mismo patrón de cargador + texto.
+  los botones que disparan la petición se deshabilitan.
 - **Movimiento reducido:** con `prefers-reduced-motion: reduce` el cargador detiene la
   animación (`animation: none`) y se ve como anillo estático; las transiciones de color
   pasan a `none`.
 - **Android:** las pantallas de datos (`InicioPage`, `ObraPage`, `BibliotecaPage`,
   `CuarentenaPage`) usan en la carga inicial bloques estáticos `Esqueleto` (`BoxView` de
   `SurfaceHover`, sin animación) como reserva de estructura, y las acciones en curso
-  (búsqueda, actualización, fuentes) usan `ActivityIndicator` junto a su texto. Sigue sin
+  (búsqueda y actualización) usan `ActivityIndicator` junto a su texto. Sigue sin
   captura real por `FLAG_SECURE` y se mantiene **Parcial**.
 - Se conserva `.estado-carga` y `.aviso.estado-carga` para e2e.
 
@@ -800,26 +796,9 @@ dp/sp (Android).
   error de la fila aparece debajo de los toggles.
 - Selector e2e conservado: `.lista li.tomo`.
 
-### 4.15 Fuentes, ejecuciones, conflictos y procedencia (Catálogo)
+### 4.15 Fuentes externas (retirado)
 
-- Sección secundaria en **web** fija y explicada (no `<details>`): `h2` «Fuentes y
-  sincronización», párrafo de explicación compartido (`Comicteca.Client/Fuentes.Explicacion`)
-  y, debajo, sin tarjetas anidadas: lista de fuentes (alias, formato, estado con punto y
-  texto, recuentos), botón «Sincronizar fuentes» solo si hay fuentes activas, lista de
-  ejecuciones (fecha, estado con insignia `--state-info` en curso, `--state-ok` correcta,
-  `--state-warn` con error, `--state-neutral` sin datos) y lista de conflictos pendientes
-  con insignia `--state-warn`, botones «Aplicar», «Descartar», «Vincular», «Crear ficha»
-  y explicación de cada acción. En **Android** la misma explicación y contenido van en un
-  panel plegable tras el botón «Fuentes y sincronización» (`BotonFuentes`/`PanelFuentes`),
-  plegado al entrar, con el mismo texto compartido.
-- Sin cabeceras vacías: si no hay fuentes configuradas, se muestra la explicación y el
-  aviso «No hay fuentes externas configuradas.» con su ayuda, sin botón de sincronizar ni
-  cabeceras de conflictos o ejecuciones; las subsecciones de conflictos y ejecuciones solo
-  se pintan si hay fuentes o registros que mostrar. Sin fuentes activas no se ofrece
-  «Sincronizar fuentes».
-- En móvil cada conflicto es un bloque apilado; en escritorio tabla de dos o tres columnas
-  con `overflow-wrap: anywhere`. Contraste y foco según §2.5; las acciones destructivas
-  piden confirmación con el diálogo de §4.12.
+Las fuentes externas, sus ejecuciones, conflictos y procedencia se retiraron en la migración a Docker local del 27 de diciembre de 2026. El Catálogo es propio: no quedan secciones de fuentes, botones de sincronizar ni insignias de conflicto en web ni en Android.
 
 ### 4.16 Enlaces y foco global web
 
@@ -894,7 +873,7 @@ error con «Reintentar» en `.aviso.error` con `role="alert"`; éxito con `role=
 ### 5.3 Catálogo (`/biblioteca`)
 
 - **Propósito:** administración separada del Catálogo: consulta paginada, ficha, alta,
-  edición, baja con confirmación, importación CSV y fuentes/procedencia. No ofrece «Lo
+  edición, baja con confirmación e importación CSV. No ofrece «Lo
   tengo» ni alta en la colección.
 - **Jerarquía:** `h1` «Catálogo»; buscador por código (§4.5) con el mismo patrón que la
   portada, en `form.busqueda-codigo` con el campo `#biblioteca-codigo`, botón primario
@@ -908,17 +887,14 @@ error con «Reintentar» en `.aviso.error` con `role="alert"`; éxito con `role=
   baja» (peligro); paginación;
   sección «Importar CSV» con `textarea` y selector de archivo (web) y botón «Importar
   CSV», explicación de formato y límite de 1 MB; errores por fila/campo/motivo en aviso
-  de error con lista, sin cambios si el lote es inválido; sección «Fuentes y
-  sincronización» fija y explicada (no `<details>`, §4.15), con la explicación y la
-  ayuda compartidas con Android, sin botón de sincronizar si no hay fuentes activas y
-  sin cabeceras vacías de conflictos o ejecuciones cuando no hay fuentes configuradas.
+  de error con lista, sin cambios si el lote es inválido.
 - **Búsqueda y filtros independientes:** `form.busqueda-codigo` solo normaliza y valida
   el código y no comprueba el número ni las longitudes de los filtros; un número
   inválido en `form.biblioteca-filtros` no bloquea la búsqueda por código. «Aplicar
   filtros» valida solo los campos de filtros y no reenvía el código escrito: lo limpia
   si la validación pasa, de modo que cada formulario gobierna su propio criterio.
-- **Carga:** el Catálogo no espera a las fuentes: lista y fuentes se piden en paralelo y
-  la sección de fuentes muestra su propia carga, error con «Reintentar fuentes» y éxito.
+- **Carga:** el Catálogo pide la lista paginada y muestra su cargador, error con
+  «Reintentar» y éxito.
 - **Ficha y edición:** panel destacado `--paper-deep` con borde `--line-strong` para alta
   y edición, campos con validación y motivo; guardar/cancelar; baja con diálogo de
   confirmación; 409 por tomo heredado se muestra como aviso de error con el texto de la
@@ -931,8 +907,8 @@ error con «Reintentar» en `.aviso.error` con `role="alert"`; éxito con `role=
   `.biblioteca-falta` con «El código … no está en el catálogo. Incorpóralo como ficha
   desde administración.» y «Crear ficha con este código»; error con «Reintentar», éxito
   de alta/edición/importación con aviso de éxito `role="status"`.
-- **Textos:** los de `Comicteca.Client/Biblioteca.cs` y `Fuentes.cs` se conservan salvo
-  cambio aprobado en el mismo lote; no se inventan nuevos mensajes de API.
+- **Textos:** los de `Comicteca.Client/Biblioteca.cs` se conservan salvo cambio aprobado
+  en el mismo lote; no se inventan nuevos mensajes de API.
 
 ### 5.4 Cuarentena (`/cuarentena`)
 
@@ -957,16 +933,17 @@ error con «Reintentar» en `.aviso.error` con `role="alert"`; éxito con `role=
 - **Estados:** carga, error con «Reintentar» si consulta a la API, sin estado vacío
   aplicable.
 
-### 5.6 Entrada de sesión (`Authentication`) y 404 (`NotFound`)
+### 5.6 Acceso local (`Acceso`) y 404 (`NotFound`)
 
 - **Entrada:** bloque centrado `.entrada` con antetítulo 11 px, `h1` display 40–56 px,
   explicación breve 15 px `--muted`, botón primario de 48 px y ancho mínimo 12rem; error
   de sesión o caducidad en `.aviso.error` debajo; opcionalmente un halo radial de acento
   (máximo uno por vista) detrás del titular, nunca en pantallas de datos. Sin dependencia
   de JS para verse (`opacity` solo bajo clase `.js`).
-- **Cierre de sesión y fallo de sesión (`Authentication.razor`):** mismo bloque `.entrada`,
-  antetítulo «Sesión», título y explicación en 15 px, y botón primario «Volver a Mi
-  colección»; el callback de cierre navega a la portada tras limpiar la sesión.
+- **Acceso (`Acceso.razor`):** mismo bloque `.entrada`, campo «Clave de acceso» y botón
+  primario «Entrar»; con clave vacía muestra «Escribe la clave de acceso.», con clave
+  incorrecta «La clave no es correcta.» y con clave correcta vuelve a `/`. El cierre de
+  sesión limpia `comicteca.clave` y navega a la portada.
 - **404 (`NotFound.razor`):** `.entrada` con antetítulo «Error 404», «Esta página no
   existe», explicación y botón primario «Volver a Mi colección». Medido a 320/375/768/
   1024/1440 sin desbordamiento en la e2e.
@@ -1018,13 +995,8 @@ capturas reales de pantalla: la verificación visual en dispositivo queda **Parc
   de fichas con acciones «Ver ficha», «Editar ficha», «Dar de baja»; alta y edición en formulario
   apilado; baja con modal propio de confirmación; importación CSV pegando texto en un
   `Editor` (sin selector de archivo del sistema) con botón «Importar CSV» y errores por
-  fila/campo/motivo; sección «Fuentes y sincronización» plegable tras el botón
-  `BotonFuentes` (empieza plegada, con la explicación y la ayuda compartidas en
-  `Comicteca.Client/Fuentes.cs`), con fuentes, ejecuciones, conflictos y procedencia
-  según §4.15, sin botón de sincronizar si no hay fuentes activas y sin cabeceras vacías
-  de conflictos o ejecuciones cuando no hay fuentes; sin «Lo tengo» ni alta en colección;
-  estados de carga, vacío, error y éxito equivalentes a web, y fuentes cargadas en
-  paralelo sin bloquear el Catálogo.
+  fila/campo/motivo; sin «Lo tengo» ni alta en colección; estados de carga, vacío, error y
+  éxito equivalentes a web. No quedan secciones de fuentes externas.
 
 ### 6.4 `CuarentenaPage`
 
@@ -1096,8 +1068,7 @@ Conservar tal cual o actualizar `tests/e2e/prueba-web.js` en el mismo lote:
 - En el Catálogo, `form.busqueda-codigo` conserva un único botón de envío con el texto
   «Buscar en el catálogo»; el formulario `form.biblioteca-filtros` usa «Aplicar filtros»
   y «Limpiar filtros». Los vacíos ofrecen «Quitar filtros» (nunca duplican «Limpiar
-  filtros»). Cuarentena conserva «No hay filas en cuarentena.» y `.biblioteca-fuentes`
-  el aviso «No hay fuentes externas configuradas.».
+  filtros»). Cuarentena conserva «No hay filas en cuarentena.».
 - Cualquier texto de botón, aviso o estado que la prueba compruebe: antes de sustituir una
   página se anota qué enlaces, campos, botones y anclas tenía y se verifica que siguen
   todos; un rediseño que rompe una ruta, la descarga o un filtro no es un rediseño.
@@ -1188,8 +1159,9 @@ cuenta como aprobado.
   foco en campo 7,35 con anillo detectado (delta 0,0); foco en ficha 8,75 con anillo
   detectado; aviso de error 18,31; vacío del Catálogo con etiqueta 7,69, título 15,05,
   texto 7,69 y borde del botón 3,70; enlace de Privacidad 8,75.
-- 184 comprobaciones de `tests/e2e/prueba-web.js` en verde y 25 de privacidad,
-  repetidas en pila fresca.
+- 169 comprobaciones de `tests/e2e/prueba-web.js` en verde y 1 observada (la API no
+  revoca una clave copiada tras cerrar sesión), y 27 de privacidad, repetidas en pila
+  fresca el 27 de diciembre de 2026 con la clave local y el CSV montado.
 - Huellas de `wwwroot/identidad/SHA256SUMS` verificadas contra el paquete `2.3.0`.
 - Excepciones tipográficas conscientes: el texto de los toggles mide 13 px (no 11 px) y
   el resumen de Mi colección 15 px con píldoras internas de 11 px; las etiquetas de
@@ -1197,10 +1169,11 @@ cuenta como aprobado.
 - Veredicto final de `revisor-visual`: **Apta** el 27 de diciembre de 2026, sin
   hallazgos bloqueantes, altos, medios ni bajos.
 
-**Evidencia Android:** 245 pruebas del núcleo (`tests/Comicteca.App.Tests`) en verde y
-84 comprobaciones e2e en emulador API 35 sobre el APK compilado e instalado, actualizada
-al menú superpuesto, filtros y fuentes plegables, privacidad y estados de cuenta. Sin
-capturas por `FLAG_SECURE`, sin tableta ni dispositivo físico: **Parcial**.
+**Evidencia Android:** 216 pruebas del núcleo (`tests/Comicteca.App.Tests`) en verde y
+APK Release compilado el 27 de diciembre de 2026. La e2e se adaptó al menú superpuesto,
+los filtros plegables, la privacidad, los estados de cuenta y la clave local en HTTP,
+pero queda pendiente de repetir en emulador API 35. Sin capturas por `FLAG_SECURE`, sin
+tableta ni dispositivo físico: **Parcial**.
 
 **Evidencia mínima por entrega:**
 
@@ -1215,7 +1188,7 @@ capturas por `FLAG_SECURE`, sin tableta ni dispositivo físico: **Parcial**.
 - Resultado de `tests/e2e/prueba-web.js` y de la e2e Android si cambia algún selector o
   texto; si no se ha ejecutado en dispositivo, `no medido`.
 - Comprobación de huellas de `wwwroot/identidad/SHA256SUMS` sin cambios o bump
-  coordinado con la versión publicada.
+  coordinado con la versión local en uso.
 
 **Criterios de aceptación globales:**
 
@@ -1239,9 +1212,9 @@ capturas por `FLAG_SECURE`, sin tableta ni dispositivo físico: **Parcial**.
 | 0 | Aprobación del propietario de §2 (revisión de paleta) y publicación de la capa de identidad con la versión nueva y sus huellas | Capa pública de identidad (fuera de este repo) y `AGENTS.md` | Hecho en local: paquete `2.3.0` verificado y copiado con `SHA256SUMS`; etiqueta `identidad-v2.3.0` pendiente de publicar |
 | 1 | Tokens y paleta en ambos clientes | `src/Comicteca.Web/wwwroot/css/app.css` (`:root` y base), `src/Comicteca.App/Resources/Styles/Colors.xaml` (retirar `WarningBright`, añadir claves), `src/Comicteca.App/Resources/Styles/Styles.xaml` (tipografía, campos, botones, toggles, tarjetas, filas) | Base de marca intacta; paridad de claves web/Android |
 | 2 | Componentes comunes web | `app.css`: botón primario/secundario/discreto/peligro/icono, campo, aviso, insignia, tarjeta, toggle, carga (`.estado-carga` y `.cargador`), vacío, diálogo, paginación, foco; `MainLayout.razor` solo si cambia el menú o el foco | Conservar selectores de §7.3 |
-| 3 | Pantallas web | `Pages/Home.razor`, `Pages/Obra.razor` (o página de detalle), `Pages/Biblioteca.razor`, `Pages/Cuarentena.razor`, `Pages/Diagnostico.razor`, `Pages/Privacidad.razor`, `Pages/Authentication.razor`, `Pages/NotFound.razor`, `Layout/MainLayout.razor` | Estados de carga/vacío/error/éxito en todas |
+| 3 | Pantallas web | `Pages/Home.razor`, `Pages/Obra.razor`, `Pages/Biblioteca.razor`, `Pages/Cuarentena.razor`, `Pages/Diagnostico.razor`, `Pages/Privacidad.razor`, `Pages/Acceso.razor`, `Pages/NotFound.razor`, `Layout/MainLayout.razor` | Estados de carga/vacío/error/éxito en todas |
 | 4 | Pantallas Android | `Pages/InicioPage.xaml`, `Pages/ObraPage.xaml`, `Pages/BibliotecaPage.xaml`, `Pages/CuarentenaPage.xaml`, `Pages/PrivacidadPage.xaml` (nueva), página de diagnóstico, `Views/CabeceraApp.xaml` y `.xaml.cs`, ViewModels en `src/Comicteca.App.Core` solo para el menú y la nueva página | Misma especificación que web; sin tarjetas anidadas; mínimo 12 sp |
-| 5 | Textos compartidos | `src/Comicteca.Client/MiColeccion.cs`, `Biblioteca.cs`, `Fuentes.cs`, `Cuarentena.cs` | Solo si cambia copy; conservar textos que comprueban las pruebas |
+| 5 | Textos compartidos | `src/Comicteca.Client/MiColeccion.cs`, `Biblioteca.cs`, `Cuarentena.cs` | Solo si cambia copy; conservar textos que comprueban las pruebas |
 | 6 | Pruebas de interfaz | `tests/e2e/prueba-web.js` y la e2e Android | Actualizar en el mismo lote si cambia algún selector o texto; si no, no tocar |
 | 7 | Documentación | `AGENTS.md` §Identidad visual y §Interfaz (tras aprobación), este `DESIGN.md` | Sin citar documentos ni repos privados |
 | 8 | Medición y revisión | Capturas y medidas de §8 | La aporta quien programa; `revisor-visual` revisa antes de publicar |
@@ -1261,7 +1234,7 @@ capturas por `FLAG_SECURE`, sin tableta ni dispositivo físico: **Parcial**.
   sección, tarjeta, adorno o borde lateral.
 - `--line-strong` solo sobre superficie estática; `--accent` sobre hover/seleccionado.
 - Separar lo global de identidad (reutilizable en web personal y biblioteca técnica) de lo
-  específico de Comicteca (catálogo, colección, fuentes, cuarentena, toggles).
+  específico de Comicteca (catálogo, colección, cuarentena, toggles).
 - Tamaños y estados de componentes de §4, pantallas de §5 y §6, adaptación de §7 y
   evidencia de §8.
 
@@ -1281,10 +1254,11 @@ Android dependen de emulador o dispositivo disponibles.
 carga fresca; medida de líneas de 30 comprobaciones sobre 55 párrafos (65ch/68ch); zoom
 al 200 %; `prefers-reduced-motion`; recorrido de teclado de 35 pasos con 35/35 de foco
 visible; menú y diálogo modal con teclado y trampa de foco; contraste sobre píxel
-renderizado (56 pares, 0 fallos); tamaños computados, desbordamiento a 320 y 184
-comprobaciones e2e web más 25 de privacidad; 458 pruebas .NET en verde. Android: 245
-pruebas del núcleo y 84 comprobaciones e2e en emulador API 35 sobre el APK compilado e
-instalado. El estado de la web es **Validado en local** con veredicto **Apta** de
+renderizado (56 pares, 0 fallos); tamaños computados, desbordamiento a 320 y
+comprobaciones e2e web y de privacidad en verde el 27 de diciembre de 2026; 368 pruebas
+.NET en verde (300 de API/dominio y 68 del contrato compartido). Android: 216 pruebas del
+núcleo en verde y e2e adaptada a la clave local pendiente de repetir en emulador API 35.
+El estado de la web es **Validado en local** con veredicto **Apta** de
 `revisor-visual`, salvo lo listado abajo.
 
 **No medido:** cámara real en navegador o móvil; capturas Android por `FLAG_SECURE`;

@@ -1,7 +1,7 @@
 'use strict';
 
 // Prueba de extremo a extremo de la app Android en un emulador:
-// humo sin sesión, inicio de sesión con el emisor OIDC de prueba, «Mi
+// humo sin sesión, inicio de sesión con la clave local de prueba, «Mi
 // colección» con paginación, búsqueda por código y estados Tengo/Leído,
 // detalle de obra, Catálogo, diagnóstico, cuarentena y cierre de sesión. Lee
 // la pantalla con uiautomator porque la actividad lleva FLAG_SECURE y las
@@ -9,25 +9,15 @@
 
 const fs = require('node:fs');
 const path = require('node:path');
-const crypto = require('node:crypto');
-const https = require('node:https');
 const { execFileSync } = require('node:child_process');
-
-const emisor = require('../emisor.json');
 
 const PAQUETE = 'com.lanuzalorenzo.comicteca';
 const ADB = process.env.ADB || 'adb';
 const SERIAL = process.env.ANDROID_SERIAL || '';
-const LOGS = process.env.RUNNER_TEMP || '/tmp';
-const CA = process.env.COMICTECA_ANDROID_CA || path.join(LOGS, 'ca-android-e2e.pem');
 const API_PORT = process.env.COMICTECA_ANDROID_API_PORT || '5194';
-const IDP_PORT = process.env.COMICTECA_ANDROID_IDP_PORT || '5195';
-const API = `https://127.0.0.1:${API_PORT}`;
-const AUTORIDAD = (() => {
-  const url = new URL(emisor.authority);
-  url.port = IDP_PORT;
-  return url.toString().replace(/\/$/, '');
-})();
+const CLAVE = process.env.COMICTECA_ANDROID_CLAVE || 'clave-android-e2e';
+const USUARIO = 'propietario';
+const API = `http://127.0.0.1:${API_PORT}`;
 
 let comprobaciones = 0;
 
@@ -188,14 +178,14 @@ function pulsarDesc(descripcion, timeout = 30000) {
 }
 
 function nodoDeCuenta(nodos) {
-  return nodos.find((nodo) => nodo.text === emisor.usuario
-    || nodo.desc === `Cuenta de ${emisor.usuario}`);
+  return nodos.find((nodo) => nodo.text === USUARIO
+    || nodo.desc === `Cuenta de ${USUARIO}`);
 }
 
 function esperarCuentaEnCabecera(timeout = 30000) {
   return esperar(
     (nodos) => nodoDeCuenta(nodos),
-    `la cuenta ${emisor.usuario} en la cabecera`,
+    `la cuenta ${USUARIO} en la cabecera`,
     timeout,
   );
 }
@@ -331,78 +321,20 @@ function limpiarCampo(descripcion, longitud) {
   dormirSync(350);
 }
 
-async function peticionHttps({ metodo = 'GET', url, cabeceras = {}, cuerpo }) {
-  return new Promise((resolver, rechazar) => {
-    const destino = new URL(url);
-    const opciones = {
-      hostname: destino.hostname,
-      port: destino.port || 443,
-      path: `${destino.pathname}${destino.search}`,
-      method: metodo,
-      headers: cabeceras,
-      ca: fs.readFileSync(CA),
-    };
-    if (cuerpo !== undefined) {
-      opciones.headers['content-length'] = Buffer.byteLength(cuerpo);
-    }
-    const peticion = https.request(opciones, (respuesta) => {
-      let datos = '';
-      respuesta.setEncoding('utf8');
-      respuesta.on('data', (trozo) => { datos += trozo; });
-      respuesta.on('end', () => {
-        let json = null;
-        try {
-          json = JSON.parse(datos);
-        } catch {
-          // Respuesta sin JSON (por ejemplo un 302).
-        }
-        resolver({ estado: respuesta.statusCode, cabeceras: respuesta.headers, json, texto: datos });
-      });
-    });
-    peticion.on('error', rechazar);
-    if (cuerpo !== undefined) peticion.write(cuerpo);
-    peticion.end();
+async function peticionHttp({ metodo = 'GET', url, cabeceras = {}, cuerpo }) {
+  const respuesta = await fetch(url, {
+    method: metodo,
+    headers: cabeceras,
+    body: cuerpo,
   });
-}
-
-async function obtenerToken() {
-  const verificador = crypto.randomBytes(32).toString('base64url');
-  const reto = crypto.createHash('sha256').update(verificador).digest('base64url');
-  const redireccion = `msal${emisor.clientIdAndroid}://auth`;
-  const parametros = new URLSearchParams({
-    client_id: emisor.clientIdAndroid,
-    response_type: 'code',
-    redirect_uri: redireccion,
-    response_mode: 'query',
-    scope: `openid profile ${emisor.scope}`,
-    state: 'e2e-android',
-    nonce: 'e2e-android',
-    code_challenge: reto,
-    code_challenge_method: 'S256',
-  });
-  const autorizacion = await peticionHttps({
-    url: `${AUTORIDAD}/oauth2/v2.0/authorize?${parametros.toString()}`,
-  });
-  check(autorizacion.estado === 302, 'el emisor de prueba responde con redirección al código');
-  const destino = new URL(autorizacion.cabeceras.location);
-  const codigo = destino.searchParams.get('code');
-  check(Boolean(codigo), 'el emisor devuelve un código de autorización');
-
-  const formulario = new URLSearchParams({
-    client_id: emisor.clientIdAndroid,
-    grant_type: 'authorization_code',
-    code: codigo,
-    redirect_uri: redireccion,
-    code_verifier: verificador,
-  }).toString();
-  const canje = await peticionHttps({
-    metodo: 'POST',
-    url: `${AUTORIDAD}/oauth2/v2.0/token`,
-    cabeceras: { 'content-type': 'application/x-www-form-urlencoded' },
-    cuerpo: formulario,
-  });
-  check(canje.estado === 200 && Boolean(canje.json?.access_token), 'el canje PKCE devuelve un token de acceso');
-  return canje.json.access_token;
+  const texto = await respuesta.text();
+  let json = null;
+  try {
+    json = JSON.parse(texto);
+  } catch {
+    // Respuesta sin JSON (por ejemplo un error en texto plano).
+  }
+  return { estado: respuesta.status, cabeceras: respuesta.headers, json, texto };
 }
 
 async function api(token, metodo, ruta, cuerpo) {
@@ -412,7 +344,7 @@ async function api(token, metodo, ruta, cuerpo) {
     cabeceras['content-type'] = 'application/json';
     texto = JSON.stringify(cuerpo);
   }
-  const respuesta = await peticionHttps({
+  const respuesta = await peticionHttp({
     metodo,
     url: `${API}${ruta}`,
     cabeceras,
@@ -476,63 +408,18 @@ function prepararEntorno() {
   adbSilencioso('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP');
   adbSilencioso('shell', 'wm', 'dismiss-keyguard');
   adbSilencioso('shell', 'am', 'force-stop', PAQUETE);
-  adbSilencioso('shell', 'am', 'force-stop', 'com.android.chrome');
   adbSilencioso('shell', 'pm', 'clear', PAQUETE);
-  if (process.env.COMICTECA_ANDROID_LIMPIAR_CHROME === '1') {
-    adbSilencioso('shell', 'pm', 'clear', 'com.android.chrome');
-  }
-  // Solo en el emulador de prueba: Chrome ignora el certificado efímero del
-  // emisor local. La app no cambia su configuración de seguridad y en
-  // producción no existe este archivo.
-  adbSilencioso(
-    'shell',
-    'echo "chrome --ignore-certificate-errors" > /data/local/tmp/chrome-command-line; chmod 644 /data/local/tmp/chrome-command-line',
-  );
 }
 
 async function iniciarSesion() {
   pulsarTexto('Iniciar sesión');
-  const botonesPrimerArranque = [
-    'Use without an account',
-    'Usar sin una cuenta',
-    'Accept & continue',
-    'Aceptar y continuar',
-    'No thanks',
-    'No, gracias',
-    'Got it',
-    'Entendido',
-  ];
-  const fin = Date.now() + 120000;
-  while (Date.now() < fin) {
-    const nodos = volcar();
-    if (nodos.some((nodo) => nodo.package === PAQUETE
-      && (nodo.text === emisor.usuario || nodo.desc === `Cuenta de ${emisor.usuario}`))) {
-      return;
-    }
-    const error = nodos.find((nodo) => nodo.text.startsWith('No se pudo iniciar sesión'));
-    if (error) {
-      throw new Error(`El inicio de sesión falló: ${error.text}`);
-    }
-    if (nodos.some((nodo) => nodo.package === 'com.android.chrome')) {
-      const boton = nodos.find((nodo) => botonesPrimerArranque.includes(nodo.text)
-        || botonesPrimerArranque.includes(nodo.desc));
-      if (boton) {
-        pulsar(boton);
-        await dormir(1500);
-        continue;
-      }
-    }
-    await dormir(1000);
-  }
-  const nodos = volcar();
-  throw new Error(`La sesión no terminó de abrirse. Visibles: ${resumen(nodos)}`);
+  await esperarDesc('Clave de acceso local', 15000);
+  escribirEn('Clave de acceso local', CLAVE);
+  pulsarTexto('Entrar');
+  await esperarCuentaEnCabecera(30000);
 }
 
 async function main() {
-  if (!fs.existsSync(CA)) {
-    throw new Error(`Falta la CA de la prueba en ${CA}`);
-  }
-
   prepararEntorno();
   lanzarApp();
 
@@ -544,10 +431,10 @@ async function main() {
   check(!nodoConTexto(volcar(), 'No se pudo iniciar sesión', false),
     'sin sesión no hay error de inicio de sesión');
 
-  // 2. Inicio de sesión con el emisor OIDC de prueba.
+  // 2. Inicio de sesión con la clave local de prueba.
   await iniciarSesion();
   await esperarCuentaEnCabecera(30000);
-  check(Boolean(nodoDeCuenta(volcar())), 'la cabecera muestra la cuenta de prueba');
+  check(Boolean(nodoDeCuenta(volcar())), 'la cabecera muestra la cuenta propietario');
   abrirMenuCuenta();
   const nodosMenu = volcar();
   check(Boolean(nodoConTexto(nodosMenu, 'Cerrar sesión')),
@@ -665,7 +552,7 @@ async function main() {
     'el pie de la colección completa tras quitar el filtro', 10);
 
   // 5. Búsqueda por código y estados Tengo/Leído independientes.
-  const token = await obtenerToken();
+  const token = CLAVE;
   let selloCodigo = Date.now() % 1e9;
   let codigoFicha = calcularEan13(`977${String(selloCodigo).padStart(9, '0')}`);
   if (codigoFicha === '9780306406157') {
@@ -823,12 +710,16 @@ async function main() {
     'el diagnóstico muestra la versión de la app');
   check(nodosDiagnostico.some((nodo) => /^\d+ ms$/.test(nodo.text)),
     'el diagnóstico muestra la latencia');
-  check(nodoConTexto(nodosDiagnostico, 'Token'),
-    'el diagnóstico muestra la caducidad del token');
-  check(nodosDiagnostico.some((nodo) => /^\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC$/.test(nodo.text)),
-    'la caducidad del token se muestra como fecha UTC');
-  check(!nodosDiagnostico.some((nodo) => nodo.text.includes('eyJ')),
-    'el diagnóstico no muestra el token');
+  check(nodoConTexto(nodosDiagnostico, 'Sesión'),
+    'el diagnóstico muestra el estado de la sesión');
+  check(nodoConTexto(nodosDiagnostico, 'Clave local guardada'),
+    'el diagnóstico declara la clave local guardada');
+  check(!nodoConTexto(nodosDiagnostico, 'Token', false),
+    'el diagnóstico no muestra caducidad de token');
+  check(!nodosDiagnostico.some((nodo) => /^\d{4}-\d{2}-\d{2} \d{2}:\d{2} UTC$/.test(nodo.text)),
+    'el diagnóstico no muestra fechas UTC de caducidad');
+  check(!nodosDiagnostico.some((nodo) => nodo.text.includes(CLAVE)),
+    'el diagnóstico no muestra la clave local');
   pulsarTexto('Comprobar ahora');
   await esperarTexto('La API responde', 30000);
   check(nodoConTexto(volcar(), 'Sana'), 'Comprobar ahora mantiene la API sana');
@@ -868,7 +759,7 @@ async function main() {
   check(true, 'la privacidad vuelve a Mi colección con la sesión abierta');
 
   // 9. Cuarentena: se siembra una fila sin conciliar por la API.
-  const rutaRetirada = await peticionHttps({
+  const rutaRetirada = await peticionHttp({
     url: `${API}/api/series`,
     cabeceras: { authorization: `Bearer ${token}` },
   });

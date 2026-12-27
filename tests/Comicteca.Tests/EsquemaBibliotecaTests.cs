@@ -1,6 +1,5 @@
 using Comicteca.Domain;
 using Comicteca.Infrastructure;
-using Comicteca.Infrastructure.SqlServer;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -9,9 +8,9 @@ using Microsoft.EntityFrameworkCore.Migrations;
 namespace Comicteca.Tests;
 
 /// <summary>
-/// Comprueba el esquema migrado de SQLite y el script de migraciones de Azure SQL sin
-/// necesitar un servidor: tablas de Biblioteca, referencia nullable en `Tomos` para filas
-/// heredadas, cuarentena vacía y los índices únicos normalizados.
+/// Comprueba el esquema migrado de SQLite sin necesitar un servidor: tablas de
+/// Biblioteca, referencia nullable en `Tomos` para filas heredadas, cuarentena
+/// vacía, índices únicos normalizados y ausencia de tablas de fuentes externas.
 /// </summary>
 public sealed class EsquemaBibliotecaTests : IDisposable
 {
@@ -71,51 +70,18 @@ public sealed class EsquemaBibliotecaTests : IDisposable
     }
 
     [Fact]
-    public async Task La_migracion_SQLite_crea_las_tablas_de_procedencia_con_indices_y_claves_ajenas()
+    public async Task La_migracion_SQLite_no_deja_tablas_de_fuentes_externas()
     {
         await using var db = await CrearContextoMigradoAsync();
 
         var tablas = await ConsultarNombresAsync(
             db,
             "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'");
-        Assert.Contains("FuentesCatalogo", tablas);
-        Assert.Contains("MapeosExternos", tablas);
-        Assert.Contains("CorreccionesLocales", tablas);
-        Assert.Contains("EjecucionesSincronizacion", tablas);
-        Assert.Contains("ConflictosSincronizacion", tablas);
-
-        var indicesFuentes = await ConsultarIndicesAsync(db, "FuentesCatalogo");
-        Assert.True(indicesFuentes["IX_FuentesCatalogo_Alias"].Unico);
-        Assert.False(indicesFuentes["IX_FuentesCatalogo_Alias"].Parcial);
-
-        var indicesMapeos = await ConsultarIndicesAsync(db, "MapeosExternos");
-        Assert.True(indicesMapeos["IX_MapeosExternos_AliasFuente_IdentificadorExterno"].Unico);
-        Assert.False(indicesMapeos["IX_MapeosExternos_AliasFuente_IdentificadorExterno"].Parcial);
-        Assert.False(indicesMapeos["IX_MapeosExternos_FichaBibliotecaId"].Unico);
-        var clavesMapeos = await ConsultarClavesAjenasAsync(db, "MapeosExternos");
-        Assert.Contains(
-            clavesMapeos,
-            clave => clave.Tabla == "FichasBiblioteca" && clave.Desde == "FichaBibliotecaId");
-
-        var indicesCorrecciones = await ConsultarIndicesAsync(db, "CorreccionesLocales");
-        Assert.True(indicesCorrecciones["IX_CorreccionesLocales_FichaBibliotecaId"].Unico);
-        var clavesCorrecciones = await ConsultarClavesAjenasAsync(db, "CorreccionesLocales");
-        Assert.Contains(
-            clavesCorrecciones,
-            clave => clave.Tabla == "FichasBiblioteca" && clave.Desde == "FichaBibliotecaId");
-
-        var indicesEjecuciones = await ConsultarIndicesAsync(db, "EjecucionesSincronizacion");
-        Assert.False(indicesEjecuciones["IX_EjecucionesSincronizacion_AliasFuente_FechaInicioUtc"].Unico);
-        Assert.Empty(await ConsultarClavesAjenasAsync(db, "EjecucionesSincronizacion"));
-
-        var indicesConflictos = await ConsultarIndicesAsync(db, "ConflictosSincronizacion");
-        Assert.False(indicesConflictos[
-            "IX_ConflictosSincronizacion_AliasFuente_IdentificadorExterno_Estado"].Unico);
-        Assert.False(indicesConflictos["IX_ConflictosSincronizacion_FichaBibliotecaId"].Unico);
-        var clavesConflictos = await ConsultarClavesAjenasAsync(db, "ConflictosSincronizacion");
-        Assert.Contains(
-            clavesConflictos,
-            clave => clave.Tabla == "FichasBiblioteca" && clave.Desde == "FichaBibliotecaId");
+        Assert.DoesNotContain("FuentesCatalogo", tablas);
+        Assert.DoesNotContain("MapeosExternos", tablas);
+        Assert.DoesNotContain("CorreccionesLocales", tablas);
+        Assert.DoesNotContain("EjecucionesSincronizacion", tablas);
+        Assert.DoesNotContain("ConflictosSincronizacion", tablas);
     }
 
     [Fact]
@@ -497,58 +463,10 @@ public sealed class EsquemaBibliotecaTests : IDisposable
     }
 
     [Fact]
-    public void El_modelo_no_tiene_cambios_pendientes_en_SQLite_ni_en_SQLServer()
+    public void El_modelo_no_tiene_cambios_pendientes_en_SQLite()
     {
         using var sqlite = new ComictecaDbContext(Opciones(RutaNueva()));
         Assert.False(sqlite.Database.HasPendingModelChanges());
-
-        using var sqlServer = new SqlServerDesignTimeFactory().CreateDbContext([]);
-        Assert.False(sqlServer.Database.HasPendingModelChanges());
-    }
-
-    [Fact]
-    public void El_script_de_migraciones_SQLServer_contiene_Biblioteca_sin_migracion_destructiva()
-    {
-        using var db = new SqlServerDesignTimeFactory().CreateDbContext([]);
-        var script = db.GetService<IMigrator>().GenerateScript();
-
-        Assert.Contains("CREATE TABLE [Cuarentena]", script, StringComparison.Ordinal);
-        Assert.Contains("ALTER TABLE [Cuarentena] ADD [Codigo]", script, StringComparison.Ordinal);
-        Assert.Contains("CREATE TABLE [FichasBiblioteca]", script, StringComparison.Ordinal);
-        Assert.Contains("CREATE TABLE [AsociacionesCuenta]", script, StringComparison.Ordinal);
-        Assert.Contains("CREATE TABLE [FuentesCatalogo]", script, StringComparison.Ordinal);
-        Assert.Contains("CREATE TABLE [MapeosExternos]", script, StringComparison.Ordinal);
-        Assert.Contains("CREATE TABLE [CorreccionesLocales]", script, StringComparison.Ordinal);
-        Assert.Contains("CREATE TABLE [EjecucionesSincronizacion]", script, StringComparison.Ordinal);
-        Assert.Contains("CREATE TABLE [ConflictosSincronizacion]", script, StringComparison.Ordinal);
-        Assert.Contains("FK_MapeosExternos_FichasBiblioteca_FichaBibliotecaId", script, StringComparison.Ordinal);
-        Assert.Contains("FK_CorreccionesLocales_FichasBiblioteca_FichaBibliotecaId", script, StringComparison.Ordinal);
-        Assert.Contains("FK_ConflictosSincronizacion_FichasBiblioteca_FichaBibliotecaId", script, StringComparison.Ordinal);
-        Assert.Contains("IX_FuentesCatalogo_Alias", script, StringComparison.Ordinal);
-        Assert.Contains("IX_MapeosExternos_AliasFuente_IdentificadorExterno", script, StringComparison.Ordinal);
-        Assert.Contains("IX_CorreccionesLocales_FichaBibliotecaId", script, StringComparison.Ordinal);
-        Assert.Contains("FK_AsociacionesCuenta_FichasBiblioteca_FichaBibliotecaId", script, StringComparison.Ordinal);
-        Assert.Contains("IX_AsociacionesCuenta_CuentaId_FichaBibliotecaId", script, StringComparison.Ordinal);
-        Assert.Contains("INSERT INTO [AsociacionesCuenta]", script, StringComparison.Ordinal);
-        Assert.Contains("'cuenta-migrada'", script, StringComparison.Ordinal);
-        Assert.Contains("FROM [Tomos]", script, StringComparison.Ordinal);
-        Assert.Contains("WHERE [FichaBibliotecaId] IS NOT NULL", script, StringComparison.Ordinal);
-        Assert.Contains("GROUP BY [FichaBibliotecaId]", script, StringComparison.Ordinal);
-        Assert.Contains("FK_Tomos_FichasBiblioteca_FichaBibliotecaId", script, StringComparison.Ordinal);
-        Assert.Contains("NumeroHeredado", script, StringComparison.Ordinal);
-        Assert.Contains("EdicionHeredada", script, StringComparison.Ordinal);
-        Assert.Contains("IX_Tomos_Codigo", script, StringComparison.Ordinal);
-        Assert.Contains("WHERE [Codigo] IS NOT NULL", script, StringComparison.Ordinal);
-        Assert.Contains("IX_Tomos_FichaBibliotecaId", script, StringComparison.Ordinal);
-        Assert.Contains("WHERE [FichaBibliotecaId] IS NOT NULL", script, StringComparison.Ordinal);
-        Assert.Contains("IX_FichasBiblioteca_CodigoEan", script, StringComparison.Ordinal);
-        Assert.Contains("WHERE [CodigoEan] IS NOT NULL", script, StringComparison.Ordinal);
-        Assert.Contains(
-            "IX_FichasBiblioteca_ObraId_EditorialNormalizada_NumeroNormalizado_EdicionNormalizada",
-            script,
-            StringComparison.Ordinal);
-        Assert.DoesNotContain("INSERT INTO [Cuarentena]", script, StringComparison.Ordinal);
-        Assert.DoesNotContain("DELETE FROM [Tomos]", script, StringComparison.Ordinal);
     }
 
     private async Task<ComictecaDbContext> CrearContextoMigradoAsync(string? ruta = null, string? hasta = null)

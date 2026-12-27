@@ -13,41 +13,9 @@ public static class ApiRutas
     public const string Cuarentena = "api/cuarentena";
     public const string Biblioteca = "api/biblioteca/fichas";
     public const string BibliotecaImportacion = "api/biblioteca/importacion";
-    public const string Fuentes = "api/fuentes";
     public const string Salud = "health";
 
     public static string BibliotecaFicha(Guid id) => $"{Biblioteca}/{id}";
-
-    public static string BibliotecaProcedencia(Guid id) => $"{Biblioteca}/{id}/procedencia";
-
-    public static string FuentesSincronizar => $"{Fuentes}/sincronizar";
-
-    public static string FuentesEjecuciones(string? alias = null, int? limite = null)
-    {
-        var partes = new List<string>();
-        if (!string.IsNullOrWhiteSpace(alias))
-        {
-            partes.Add($"alias={Uri.EscapeDataString(alias.Trim())}");
-        }
-
-        if (limite is not null)
-        {
-            partes.Add($"limite={limite.Value}");
-        }
-
-        return partes.Count == 0
-            ? $"{Fuentes}/ejecuciones"
-            : $"{Fuentes}/ejecuciones?{string.Join('&', partes)}";
-    }
-
-    public static string FuentesConflictos(string? estado = null) =>
-        string.IsNullOrWhiteSpace(estado)
-            ? $"{Fuentes}/conflictos"
-            : $"{Fuentes}/conflictos?estado={Uri.EscapeDataString(estado.Trim())}";
-
-    public static string FuentesResolverConflicto(Guid id) => $"{Fuentes}/conflictos/{id}/resolver";
-
-    public static string FuentesMapeo(Guid id) => $"{Fuentes}/mapeos/{id}";
 
     public static string BibliotecaFichas(
         int pagina = 1,
@@ -286,31 +254,4 @@ public static class Formato
     public static JsonTypeInfo<ResultadoImportacionBibliotecaDto> ImportacionBiblioteca =>
         ContextoJson.Default.ResultadoImportacionBibliotecaDto;
 
-    /// <summary>Fuentes externas configuradas con su estado.</summary>
-    public static JsonTypeInfo<FuenteExternaDto[]> FuentesAdministracion =>
-        ContextoJson.Default.FuenteExternaDtoArray;
-
-    /// <summary>Ejecuciones de sincronización.</summary>
-    public static JsonTypeInfo<EjecucionSincronizacionDto[]> EjecucionesSincronizacion =>
-        ContextoJson.Default.EjecucionSincronizacionDtoArray;
-
-    /// <summary>Conflictos de sincronización.</summary>
-    public static JsonTypeInfo<ConflictoSincronizacionDto[]> ConflictosSincronizacion =>
-        ContextoJson.Default.ConflictoSincronizacionDtoArray;
-
-    /// <summary>Respuesta de una sincronización manual.</summary>
-    public static JsonTypeInfo<ResultadoSincronizacionDto> ResultadoSincronizacion =>
-        ContextoJson.Default.ResultadoSincronizacionDto;
-
-    /// <summary>Procedencia de una ficha.</summary>
-    public static JsonTypeInfo<ProcedenciaFichaDto> ProcedenciaFicha =>
-        ContextoJson.Default.ProcedenciaFichaDto;
-
-    /// <summary>Petición de sincronización manual.</summary>
-    public static JsonTypeInfo<PeticionSincronizarFuente> PeticionSincronizar =>
-        ContextoJson.Default.PeticionSincronizarFuente;
-
-    /// <summary>Resolución de un conflicto pendiente.</summary>
-    public static JsonTypeInfo<PeticionResolverConflicto> PeticionResolverConflicto =>
-        ContextoJson.Default.PeticionResolverConflicto;
 }

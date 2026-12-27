@@ -12,8 +12,7 @@ public sealed class CuarentenaViewModelTests
         CuarentenaViewModel Vm,
         ServidorFalso Api,
         SesionPagina Pagina,
-        AlmacenFalso Almacen,
-        AutenticacionFalsa Autenticacion);
+        AlmacenFalso Almacen);
 
     private static readonly Guid FilaUno = Guid.Parse("11111111-1111-1111-1111-111111111111");
     private static readonly Guid FilaDos = Guid.Parse("22222222-2222-2222-2222-222222222222");
@@ -50,21 +49,15 @@ public sealed class CuarentenaViewModelTests
 
     private static Contexto Crear(ServidorFalso? api = null, bool conSesion = true)
     {
-        var reloj = new RelojFalso(new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero));
         var almacen = new AlmacenFalso();
-        var autenticacion = new AutenticacionFalsa
-        {
-            Token = new TokenAcceso("token", reloj.Ahora.AddHours(1), "Cuenta"),
-        };
 
         if (conSesion)
         {
-            almacen.Valores[ServicioSesion.ClaveToken] = "token";
-            almacen.Valores[ServicioSesion.ClaveCuenta] = "Cuenta";
-            almacen.Valores[ServicioSesion.ClaveExpira] = reloj.Ahora.AddHours(1).ToString("O");
+            almacen.Valores[ServicioSesion.ClaveAcceso] = "clave-local";
         }
 
-        var servicio = new ServicioSesion(autenticacion, almacen, reloj);
+        var servicio = new ServicioSesion(almacen);
+        servicio.RestaurarAsync().GetAwaiter().GetResult();
         var pagina = new SesionPagina(servicio);
         var servidor = api ?? ApiDeCuarentena();
         var cliente = new ClienteApi(new HttpClient(servidor)
@@ -74,7 +67,7 @@ public sealed class CuarentenaViewModelTests
 
         var vm = new CuarentenaViewModel(cliente, pagina, NullLogger<CuarentenaViewModel>.Instance);
         vm.Activar();
-        return new Contexto(vm, servidor, pagina, almacen, autenticacion);
+        return new Contexto(vm, servidor, pagina, almacen);
     }
 
     [Fact]
@@ -177,7 +170,7 @@ public sealed class CuarentenaViewModelTests
         Assert.False(contexto.Vm.MostrarLista);
         Assert.Empty(contexto.Vm.Filas);
         Assert.Empty(contexto.Almacen.Valores);
-        Assert.Equal("La sesión ha caducado. Vuelve a iniciar sesión.", contexto.Pagina.ErrorSesion);
+        Assert.Contains("clave local no es válida", contexto.Pagina.ErrorSesion!, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

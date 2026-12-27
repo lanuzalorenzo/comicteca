@@ -1,23 +1,6 @@
 namespace Comicteca.App.Core;
 
-/// <summary>Token ya adquirido, con su caducidad y la cuenta que lo obtuvo.</summary>
-public sealed record TokenAcceso(string Token, DateTimeOffset Expira, string? Cuenta);
-
-/// <summary>
-/// Lo que el cliente necesita de MSAL. El núcleo no referencia MAUI ni MSAL:
-/// el adaptador de Android implementa esta interfaz y los tests usan un doble.
-/// </summary>
-public interface IAutenticacion
-{
-    Task<TokenAcceso> IniciarSesionAsync(CancellationToken ct = default);
-
-    /// <summary>Renueva sin interfaz. Devuelve null cuando hace falta volver a entrar.</summary>
-    Task<TokenAcceso?> RenovarAsync(CancellationToken ct = default);
-
-    Task CerrarSesionAsync(CancellationToken ct = default);
-}
-
-/// <summary>Almacén cifrado del token. En Android lo implementa SecureStorage.</summary>
+/// <summary>Almacén cifrado de la clave local. En Android lo implementa SecureStorage.</summary>
 public interface IAlmacenSeguro
 {
     Task<string?> LeerAsync(string clave, CancellationToken ct = default);
@@ -27,108 +10,57 @@ public interface IAlmacenSeguro
     void Borrar(string clave);
 }
 
-/// <summary>El usuario ha cerrado el navegador de la sesión sin completarla.</summary>
-public sealed class SesionCanceladaException : Exception
-{
-    public SesionCanceladaException() : base("Inicio de sesión cancelado.") { }
-}
-
 /// <summary>
-/// La API ha rechazado el token. No se reintenta: se pide volver a entrar.
+/// La API ha rechazado la clave local. No se reintenta: se pide introducirla
+/// de nuevo.
 /// </summary>
 public sealed class SesionCaducadaException : Exception
 {
-    public SesionCaducadaException() : base("La sesión ha caducado.") { }
+    public SesionCaducadaException() : base("La clave local no es válida.") { }
 }
 
 /// <summary>
-/// Guarda el token en el almacén cifrado y lo renueva en silencio antes de que
-/// caduque. La caché de MSAL no es la única copia: el requisito es que el token
-/// viva en SecureStorage y que el cierre de sesión lo borre de los dos sitios.
+/// Guarda la clave de acceso local en el almacén cifrado y la entrega como
+/// token Bearer. La instalación tiene una sola cuenta fija y la clave no
+/// caduca: si la API la rechaza, se borra y se vuelve a pedir.
 /// </summary>
 public sealed class ServicioSesion : IDisposable
 {
-    public const string ClaveToken = "comicteca.token";
-    public const string ClaveCuenta = "comicteca.cuenta";
-    public const string ClaveExpira = "comicteca.expira";
+    public const string ClaveAcceso = "comicteca.clave";
+    public const string CuentaLocal = "propietario";
 
-    private static readonly TimeSpan Margen = TimeSpan.FromMinutes(2);
+    // Claves de sesiones anteriores: se limpian al arrancar y al cerrar.
+    private static readonly string[] ClavesAntiguas =
+    [
+        "comicteca.token",
+        "comicteca.cuenta",
+        "comicteca.expira",
+    ];
 
-    private readonly IAutenticacion _autenticacion;
     private readonly IAlmacenSeguro _almacen;
-    private readonly TimeProvider _reloj;
     private readonly SemaphoreSlim _candado = new(1, 1);
+    private string? _clave;
 
-    private string? _token;
-    private DateTimeOffset? _expira;
-
-    public ServicioSesion(IAutenticacion autenticacion, IAlmacenSeguro almacen, TimeProvider? reloj = null)
+    public ServicioSesion(IAlmacenSeguro almacen)
     {
-        _autenticacion = autenticacion;
         _almacen = almacen;
-        _reloj = reloj ?? TimeProvider.System;
     }
 
     public string? NombreCuenta { get; private set; }
 
-    /// <summary>Caducidad del token, sin exponer el token. La usa el diagnóstico.</summary>
-    public DateTimeOffset? CaducidadToken => _expira;
+    public bool HaySesion => !string.IsNullOrWhiteSpace(_clave);
 
-    public bool HaySesion => !string.IsNullOrWhiteSpace(NombreCuenta);
-
-    /// <summary>Recupera la sesión guardada al arrancar la aplicación.</summary>
+    /// <summary>Recupera la clave guardada al arrancar la aplicación.</summary>
     public async Task RestaurarAsync(CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
 
-        _token = await _almacen.LeerAsync(ClaveToken, ct);
-        NombreCuenta = await _almacen.LeerAsync(ClaveCuenta, ct);
-
-        var expira = await _almacen.LeerAsync(ClaveExpira, ct);
-        _expira = DateTimeOffset.TryParse(
-            expira,
-            System.Globalization.CultureInfo.InvariantCulture,
-            System.Globalization.DateTimeStyles.RoundtripKind,
-            out var cuando)
-            ? cuando
-            : null;
-
-        if (string.IsNullOrWhiteSpace(_token))
-        {
-            _expira = null;
-        }
-    }
-
-    /// <summary>Abre el navegador del sistema y guarda el token que devuelve.</summary>
-    public async Task IniciarSesionAsync(CancellationToken ct = default)
-    {
-        var resultado = await _autenticacion.IniciarSesionAsync(ct);
-        await GuardarAsync(resultado, ct);
-    }
-
-    /// <summary>
-    /// Devuelve un token utilizable, renovándolo en silencio si hace falta.
-    /// Null significa que hay que volver a iniciar sesión.
-    /// </summary>
-    public async Task<string?> ObtenerTokenAsync(CancellationToken ct = default)
-    {
         await _candado.WaitAsync(ct);
         try
         {
-            if (_token is not null && _expira is { } expira && expira - Margen > _reloj.GetUtcNow())
-            {
-                return _token;
-            }
-
-            var renovado = await _autenticacion.RenovarAsync(ct);
-            if (renovado is null)
-            {
-                await LimpiarAsync();
-                return null;
-            }
-
-            await GuardarAsync(renovado, ct);
-            return renovado.Token;
+            _clave = Normalizar(await _almacen.LeerAsync(ClaveAcceso, ct));
+            NombreCuenta = _clave is null ? null : CuentaLocal;
+            BorrarClavesAntiguas();
         }
         finally
         {
@@ -136,50 +68,68 @@ public sealed class ServicioSesion : IDisposable
         }
     }
 
-    /// <summary>Cierra la sesión en MSAL y borra el token del almacén cifrado.</summary>
-    public async Task CerrarSesionAsync(CancellationToken ct = default)
+    /// <summary>Guarda la clave local introducida por el usuario.</summary>
+    public async Task IniciarSesionAsync(string clave, CancellationToken ct = default)
     {
+        var normalizada = Normalizar(clave)
+            ?? throw new ArgumentException("La clave de acceso no puede estar vacía.", nameof(clave));
+        ct.ThrowIfCancellationRequested();
+
+        await _candado.WaitAsync(ct);
         try
         {
-            await _autenticacion.CerrarSesionAsync(ct);
+            await _almacen.EscribirAsync(ClaveAcceso, normalizada, ct);
+            _clave = normalizada;
+            NombreCuenta = CuentaLocal;
+            BorrarClavesAntiguas();
         }
         finally
         {
-            await LimpiarAsync();
+            _candado.Release();
         }
     }
 
-    private async Task GuardarAsync(TokenAcceso resultado, CancellationToken ct)
+    /// <summary>Devuelve la clave local utilizable, o null si no hay sesión.</summary>
+    public async Task<string?> ObtenerTokenAsync(CancellationToken ct = default)
     {
-        _token = resultado.Token;
-        _expira = resultado.Expira;
-
-        if (!string.IsNullOrWhiteSpace(resultado.Cuenta))
+        await _candado.WaitAsync(ct);
+        try
         {
-            NombreCuenta = resultado.Cuenta;
+            return _clave;
         }
-
-        await _almacen.EscribirAsync(ClaveToken, resultado.Token, ct);
-        await _almacen.EscribirAsync(ClaveExpira, resultado.Expira.ToString("O"), ct);
-
-        if (!string.IsNullOrWhiteSpace(NombreCuenta))
+        finally
         {
-            await _almacen.EscribirAsync(ClaveCuenta, NombreCuenta, ct);
+            _candado.Release();
         }
     }
 
-    private Task LimpiarAsync()
+    /// <summary>Borra la clave del almacén cifrado y cierra la sesión.</summary>
+    public async Task CerrarSesionAsync(CancellationToken ct = default)
     {
-        _token = null;
-        _expira = null;
-        NombreCuenta = null;
-
-        _almacen.Borrar(ClaveToken);
-        _almacen.Borrar(ClaveCuenta);
-        _almacen.Borrar(ClaveExpira);
-
-        return Task.CompletedTask;
+        await _candado.WaitAsync(ct);
+        try
+        {
+            _clave = null;
+            NombreCuenta = null;
+            _almacen.Borrar(ClaveAcceso);
+            BorrarClavesAntiguas();
+        }
+        finally
+        {
+            _candado.Release();
+        }
     }
+
+    private void BorrarClavesAntiguas()
+    {
+        foreach (var antigua in ClavesAntiguas)
+        {
+            _almacen.Borrar(antigua);
+        }
+    }
+
+    private static string? Normalizar(string? valor) =>
+        string.IsNullOrWhiteSpace(valor) ? null : valor.Trim();
 
     public void Dispose() => _candado.Dispose();
 }

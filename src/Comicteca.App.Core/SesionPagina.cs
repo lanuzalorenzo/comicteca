@@ -17,6 +17,8 @@ public sealed class SesionPagina : INotifyPropertyChanged
     private bool _haySesion;
     private bool _operando;
     private bool _menuAbierto;
+    private bool _solicitandoClave;
+    private string _claveAcceso = string.Empty;
     private string? _nombreCuenta;
     private string? _errorSesion;
     private string? _avisoSesion;
@@ -27,6 +29,8 @@ public sealed class SesionPagina : INotifyPropertyChanged
         _registro = registro ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<SesionPagina>.Instance;
 
         AlternarSesionCommand = new ComandoAsync(AlternarSesionAsync, () => !Operando);
+        ConfirmarClaveCommand = new ComandoAsync(ConfirmarClaveAsync, () => !Operando);
+        CancelarClaveCommand = new ComandoAsync(CancelarClaveAsync, () => !Operando);
 
         // La pantalla puede crearse después de restaurar la sesión (el
         // diagnóstico se abre desde el listado), así que arranca en sintonía
@@ -40,6 +44,10 @@ public sealed class SesionPagina : INotifyPropertyChanged
     public event Func<bool, Task>? SesionCambiada;
 
     public ICommand AlternarSesionCommand { get; }
+
+    public ICommand ConfirmarClaveCommand { get; }
+
+    public ICommand CancelarClaveCommand { get; }
 
     public bool HaySesion
     {
@@ -67,8 +75,19 @@ public sealed class SesionPagina : INotifyPropertyChanged
         private set => Set(ref _menuAbierto, value);
     }
 
-    /// <summary>Caducidad del token en vigor; el diagnóstico la muestra.</summary>
-    public DateTimeOffset? CaducidadToken => _sesion.CaducidadToken;
+    /// <summary>Formulario de clave local visible cuando se pide entrar.</summary>
+    public bool SolicitandoClave
+    {
+        get => _solicitandoClave;
+        private set => Set(ref _solicitandoClave, value);
+    }
+
+    /// <summary>Clave escrita en el formulario; enlazada al Entry enmascarado.</summary>
+    public string ClaveAcceso
+    {
+        get => _claveAcceso;
+        set => Set(ref _claveAcceso, value);
+    }
 
     public bool Operando
     {
@@ -149,11 +168,21 @@ public sealed class SesionPagina : INotifyPropertyChanged
         }
         else
         {
-            await IniciarSesionAsync(ct);
+            SolicitarClave();
+            await Task.CompletedTask;
         }
     }
 
-    public async Task IniciarSesionAsync(CancellationToken ct = default)
+    /// <summary>Abre el formulario de clave local sin salir de la pantalla.</summary>
+    public void SolicitarClave()
+    {
+        ErrorSesion = null;
+        AvisoSesion = null;
+        ClaveAcceso = string.Empty;
+        SolicitandoClave = true;
+    }
+
+    public async Task IniciarSesionAsync(string clave, CancellationToken ct = default)
     {
         Operando = true;
         ErrorSesion = null;
@@ -161,13 +190,15 @@ public sealed class SesionPagina : INotifyPropertyChanged
 
         try
         {
-            await _sesion.IniciarSesionAsync(ct);
+            await _sesion.IniciarSesionAsync(clave, ct);
+            SolicitandoClave = false;
+            ClaveAcceso = string.Empty;
             Actualizar();
             await NotificarAsync();
         }
-        catch (SesionCanceladaException)
+        catch (ArgumentException)
         {
-            AvisoSesion = "Inicio de sesión cancelado.";
+            ErrorSesion = "Escribe la clave de acceso.";
         }
         catch (OperationCanceledException) when (ct.IsCancellationRequested)
         {
@@ -176,12 +207,23 @@ public sealed class SesionPagina : INotifyPropertyChanged
         catch (Exception ex)
         {
             RegistroEventos.InicioSesionPaginaFallido(_registro, ex.GetType().Name);
-            ErrorSesion = $"No se pudo iniciar sesión: {ex.Message}";
+            ErrorSesion = $"No se pudo guardar la clave: {ex.Message}";
         }
         finally
         {
             Operando = false;
         }
+    }
+
+    private Task ConfirmarClaveAsync(CancellationToken ct = default) =>
+        IniciarSesionAsync(ClaveAcceso, ct);
+
+    private Task CancelarClaveAsync()
+    {
+        SolicitandoClave = false;
+        ClaveAcceso = string.Empty;
+        AvisoSesion = "Inicio de sesión cancelado.";
+        return Task.CompletedTask;
     }
 
     public async Task CerrarSesionAsync(CancellationToken ct = default)
@@ -202,13 +244,15 @@ public sealed class SesionPagina : INotifyPropertyChanged
         }
         finally
         {
+            SolicitandoClave = false;
+            ClaveAcceso = string.Empty;
             Actualizar();
             await NotificarAsync();
             Operando = false;
         }
     }
 
-    /// <summary>La API ha rechazado el token: se limpia sin diálogo y se avisa.</summary>
+    /// <summary>La API ha rechazado la clave: se limpia y se pide otra.</summary>
     public async Task CaducarAsync(CancellationToken ct = default)
     {
         try
@@ -221,7 +265,9 @@ public sealed class SesionPagina : INotifyPropertyChanged
         }
 
         Actualizar();
-        ErrorSesion = "La sesión ha caducado. Vuelve a iniciar sesión.";
+        ErrorSesion = "La clave local no es válida. Vuelve a introducirla.";
+        ClaveAcceso = string.Empty;
+        SolicitandoClave = true;
         await NotificarAsync();
     }
 

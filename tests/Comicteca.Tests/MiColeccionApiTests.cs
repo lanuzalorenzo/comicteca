@@ -100,7 +100,7 @@ public sealed class MiColeccionApiTests(ApiFactory factory) : IClassFixture<ApiF
         Assert.Equal(
             new EstadoCuentaDto(false, false),
             await baja.Content.ReadFromJsonAsync<EstadoCuentaDto>());
-        Assert.Null(await factory.LeerAsociacionAsync(fichaId, ApiFactory.CuentaPermitida));
+        Assert.Null(await factory.LeerAsociacionAsync(fichaId, ApiFactory.CuentaLocal));
 
         var trasBaja = await cliente.GetFromJsonAsync<PaginaDeMiColeccionDto>(
             $"/api/mi-coleccion?texto={Uri.EscapeDataString(identificador)}");
@@ -255,7 +255,7 @@ public sealed class MiColeccionApiTests(ApiFactory factory) : IClassFixture<ApiF
             $"/api/cuenta/fichas/{fichaId}/estado",
             new { tengo = true, leido = false, nota = "no" });
         await AssertErrorAsync(conExtra, "campos");
-        Assert.Null(await factory.LeerAsociacionAsync(fichaId, ApiFactory.CuentaPermitida));
+        Assert.Null(await factory.LeerAsociacionAsync(fichaId, ApiFactory.CuentaLocal));
 
         var inexistente = await cliente.PutAsJsonAsync(
             $"/api/cuenta/fichas/{Guid.NewGuid()}/estado",
@@ -360,7 +360,7 @@ public sealed class MiColeccionApiTests(ApiFactory factory) : IClassFixture<ApiF
             $"/api/cuenta/fichas/{fichaId}/estado",
             new { tengo = false, leido = false });
         Assert.Equal(HttpStatusCode.OK, baja.StatusCode);
-        Assert.Null(await factory.LeerAsociacionAsync(fichaId, ApiFactory.CuentaPermitida));
+        Assert.Null(await factory.LeerAsociacionAsync(fichaId, ApiFactory.CuentaLocal));
         var otra = await factory.LeerAsociacionAsync(fichaId, "otra-cuenta");
         Assert.NotNull(otra);
         Assert.True(otra.Tengo);
@@ -400,7 +400,7 @@ public sealed class MiColeccionApiTests(ApiFactory factory) : IClassFixture<ApiF
             Assert.Equal(HttpStatusCode.NotFound, respuesta.StatusCode);
         }
 
-        Assert.Null(await factory.LeerAsociacionAsync(fichaId, ApiFactory.CuentaPermitida));
+        Assert.Null(await factory.LeerAsociacionAsync(fichaId, ApiFactory.CuentaLocal));
         Assert.Equal(antes, await factory.LeerFichaBibliotecaAsync(fichaId));
     }
 

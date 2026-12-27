@@ -3,13 +3,14 @@ using System.Text.RegularExpressions;
 namespace Comicteca.Tests;
 
 /// <summary>
-/// La configuración de despliegue no guarda credenciales: en Azure la identidad del recurso es
-/// la credencial. La prueba recorre los archivos que se despliegan —por nombre, no por lista
-/// cerrada— y falla si alguno declara una contraseña. No imprime el valor, solo dónde está.
+/// La configuración de despliegue no guarda credenciales en texto plano: la clave local se lee
+/// del entorno o de un archivo ignorado por Git. La prueba recorre los archivos que se
+/// despliegan —por nombre, no por lista cerrada— y falla si alguno declara una contraseña.
+/// No imprime el valor, solo dónde está.
 /// </summary>
 public sealed class ConfiguracionDespliegueTests
 {
-    // Las tres formas de escribir la clave: `Password=`, `"password":` y `MSSQL_SA_PASSWORD:`.
+    // Reconoce claves de tipo `Password=`, `"password":` y `ALGO_PASSWORD:`.
     // La comilla de cierre es opcional porque en JSON la clave va entrecomillada.
     private static readonly Regex Credencial = new(
         @"(?i)(^|[^a-z0-9])[a-z0-9_]*(password|pwd)[a-z0-9_]*[""']?\s*[:=]",
@@ -22,7 +23,6 @@ public sealed class ConfiguracionDespliegueTests
 
     [Theory]
     [InlineData("compose.yaml")]
-    [InlineData("compose.prod.yaml")]
     [InlineData("compose.override.yml")]
     [InlineData(".env")]
     [InlineData(".env.local")]
@@ -44,7 +44,6 @@ public sealed class ConfiguracionDespliegueTests
 
         // Un patrón que no encuentra nada dejaría la prueba en verde sin vigilar.
         Assert.Contains(archivos, archivo => Path.GetFileName(archivo) == "compose.yaml");
-        Assert.Contains(archivos, archivo => Path.GetFileName(archivo) == "compose.prod.yaml");
         Assert.Contains(
             archivos,
             archivo => archivo.EndsWith(Path.Combine("Comicteca.Api", "appsettings.json"), StringComparison.Ordinal));

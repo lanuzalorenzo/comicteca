@@ -126,7 +126,7 @@
     }
 
     private void AbrirSesion() =>
-        Navegacion.NavigateToLogin($"{Autenticacion.RutaSesion}/login");
+        Navegacion.NavigateTo(Autenticacion.RutaAcceso);
 
     public void Dispose() => _vida.Cancel();
 }

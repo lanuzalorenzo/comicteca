@@ -10,7 +10,6 @@ COPY .editorconfig ./
 COPY src/Comicteca.Domain/Comicteca.Domain.csproj src/Comicteca.Domain/
 COPY src/Comicteca.Application/Comicteca.Application.csproj src/Comicteca.Application/
 COPY src/Comicteca.Infrastructure/Comicteca.Infrastructure.csproj src/Comicteca.Infrastructure/
-COPY src/Comicteca.Infrastructure.SqlServer/Comicteca.Infrastructure.SqlServer.csproj src/Comicteca.Infrastructure.SqlServer/
 COPY src/Comicteca.Client/Comicteca.Client.csproj src/Comicteca.Client/
 COPY src/Comicteca.Api/Comicteca.Api.csproj src/Comicteca.Api/
 # GitHub Packages exige token incluso para leer paquetes públicos: entra como
@@ -20,6 +19,8 @@ RUN --mount=type=secret,id=github_token \
     dotnet restore src/Comicteca.Api/Comicteca.Api.csproj
 
 COPY src/ src/
+# Conjunto de demostración inventado; la pila local monta la colección real
+# desde .datos/coleccion.csv en /import y nunca usa este archivo.
 COPY data/ data/
 RUN dotnet publish src/Comicteca.Api/Comicteca.Api.csproj -c Release -o /app/publish --no-restore
 

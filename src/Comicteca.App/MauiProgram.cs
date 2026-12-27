@@ -52,7 +52,6 @@ public static class MauiProgram
 
         builder.Services.AddSingleton(configuracion);
         builder.Services.AddSingleton<IAlmacenSeguro, AlmacenSeguro>();
-        builder.Services.AddSingleton<IAutenticacion, AutenticacionMsal>();
         builder.Services.AddSingleton<ServicioSesion>();
         builder.Services.AddSingleton<IVersionApp, VersionApp>();
         builder.Services.AgregarComicteca(configuracion);

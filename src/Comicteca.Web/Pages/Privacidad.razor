@@ -28,15 +28,15 @@
 <section class="texto-largo" aria-labelledby="sesion">
     <h2 id="sesion">La sesión</h2>
     <p>
-        El inicio de sesión lo gestiona Microsoft Entra ID. La aplicación no ve
-        ni guarda la contraseña. Mientras la pestaña está abierta, el navegador
-        conserva el token de acceso en el almacenamiento de la sesión; al
-        cerrar sesión se vacía. El token no se envía a ningún sitio que no sea
-        la API de la propia aplicación.
+        El acceso se protege con una clave local que solo conoce el dueño de la
+        instalación. La aplicación no tiene cuentas externas ni contraseñas. El
+        navegador guarda la clave en su almacenamiento local para no pedirla en
+        cada página; al cerrar sesión se borra. La clave no se envía a ningún
+        sitio que no sea la API de la propia aplicación.
     </p>
     <p>
-        Solo la cuenta autorizada puede entrar. Cualquier otra cuenta recibe un
-        rechazo, aunque haya iniciado sesión correctamente en Microsoft.
+        Las páginas se sirven solo en la red de casa. No hay acceso desde
+        fuera ni cuentas de terceros.
     </p>
 </section>
 
@@ -44,9 +44,8 @@
     <h2 id="terceros">Terceros y seguimiento</h2>
     <p>
         No hay analítica, publicidad, píxeles de seguimiento ni scripts de
-        terceros. La única conexión externa es la de Microsoft para iniciar
-        sesión. La colección vive en una base de datos de Azure del
-        propietario; no se comparte ni se publica.
+        terceros. La colección vive en un equipo propio de la red doméstica; no
+        se comparte ni se publica.
     </p>
 </section>
 

@@ -5,7 +5,7 @@
              x:Class="Comicteca.App.Views.CabeceraApp"
              x:DataType="vm:SesionPagina">
 
-    <Grid RowDefinitions="Auto,Auto,Auto,Auto" BackgroundColor="{StaticResource Paper}">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" BackgroundColor="{StaticResource Paper}">
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,10">
             <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
                 <Image Source="marca_tile.png"
@@ -50,7 +50,37 @@
                IsVisible="{Binding HayAvisoSesion}"
                Style="{StaticResource TextoInfo}"
                Margin="16,0,16,6" />
-        <BoxView Grid.Row="3"
+        <Border Grid.Row="3"
+                IsVisible="{Binding SolicitandoClave}"
+                Margin="16,0,16,10"
+                Padding="12"
+                Style="{StaticResource Tarjeta}">
+            <VerticalStackLayout Spacing="8">
+                <Label Text="Clave de acceso local"
+                       Style="{StaticResource Etiqueta}" />
+                <Border Style="{StaticResource Caja}">
+                    <Entry x:Name="EntradaClave"
+                           Placeholder="Clave de acceso"
+                           IsPassword="True"
+                           Text="{Binding ClaveAcceso, Mode=TwoWay}"
+                           ReturnType="Go"
+                           ReturnCommand="{Binding ConfirmarClaveCommand}"
+                           IsEnabled="{Binding PuedeAlternarSesion}"
+                           SemanticProperties.Description="Clave de acceso local" />
+                </Border>
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                    <Button Text="Cancelar"
+                            Command="{Binding CancelarClaveCommand}"
+                            IsEnabled="{Binding PuedeAlternarSesion}"
+                            Style="{StaticResource BotonSecundario}" />
+                    <Button Grid.Column="1"
+                            Text="Entrar"
+                            Command="{Binding ConfirmarClaveCommand}"
+                            IsEnabled="{Binding PuedeAlternarSesion}" />
+                </Grid>
+            </VerticalStackLayout>
+        </Border>
+        <BoxView Grid.Row="4"
                  HeightRequest="1"
                  Color="{StaticResource Line}" />
     </Grid>

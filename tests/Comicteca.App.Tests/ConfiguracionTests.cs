@@ -10,21 +10,17 @@ public sealed class ConfiguracionTests
 
     private const string Completa = """
         {
-          "Autenticacion": {
-            "Authority": "https://login.example.test/tenant/v2.0",
-            "ClientId": "00000000-0000-0000-0000-000000000001",
-            "ApiScope": "api://comicteca-api/acceso"
-          },
           "Api": { "BaseUrl": "https://api.example.test" }
         }
         """;
 
     [Fact]
-    public void Cargar_sin_valores_nombra_las_cuatro_claves()
+    public void Cargar_sin_valores_nombra_la_direccion_de_la_api()
     {
         var cargada = ConfiguracionApp.Cargar(Json("{}"));
 
-        Assert.Equal(ConfiguracionApp.ClavesObligatorias, cargada.Faltan);
+        Assert.Equal([ConfiguracionApp.ClaveApiBase], cargada.Faltan);
+        Assert.Equal([ConfiguracionApp.ClaveApiBase], ConfiguracionApp.ClavesObligatorias);
     }
 
     [Fact]
@@ -33,7 +29,7 @@ public sealed class ConfiguracionTests
         var cargada = ConfiguracionApp.Cargar(Json(Completa));
 
         Assert.Empty(cargada.Faltan);
-        Assert.Equal("api://comicteca-api/acceso", cargada.Configuracion[ConfiguracionApp.ClaveApiScope]);
+        Assert.Equal("https://api.example.test", cargada.Configuracion[ConfiguracionApp.ClaveApiBase]);
     }
 
     [Fact]
@@ -49,101 +45,42 @@ public sealed class ConfiguracionTests
     }
 
     [Fact]
-    public void Desde_deriva_la_redireccion_del_client_id()
+    public void Desde_lee_api_y_otlp()
     {
-        var configuracion = ConfiguracionApp.Desde(ConfiguracionApp.Cargar(Json(Completa)).Configuracion);
-
-        Assert.Equal("msal00000000-0000-0000-0000-000000000001://auth", configuracion.Redireccion);
-        Assert.Null(configuracion.OtlpEndpoint);
-        Assert.True(configuracion.ValidarAuthority);
-    }
-
-    [Fact]
-    public void Desde_permite_desactivar_la_validacion_solo_en_authority_local()
-    {
-        var json = Completa
-            .Replace("https://login.example.test/tenant/v2.0", "https://127.0.0.1:5195/comicteca/v2.0", StringComparison.Ordinal)
-            .Replace(
-                "\"ApiScope\": \"api://comicteca-api/acceso\"",
-                "\"ApiScope\": \"api://comicteca-api/acceso\", \"ValidarAuthority\": false",
-                StringComparison.Ordinal);
+        var json = """
+            {
+              "Api": { "BaseUrl": "http://192.168.1.50:5077" },
+              "Telemetria": { "OtlpEndpoint": "http://colector.local:4317" }
+            }
+            """;
 
         var configuracion = ConfiguracionApp.Desde(ConfiguracionApp.Cargar(Json(json)).Configuracion);
 
-        Assert.False(configuracion.ValidarAuthority);
-    }
-
-    [Fact]
-    public void Desde_rechaza_desactivar_la_validacion_fuera_de_loopback()
-    {
-        var json = Completa.Replace(
-            "\"ApiScope\": \"api://comicteca-api/acceso\"",
-            "\"ApiScope\": \"api://comicteca-api/acceso\", \"ValidarAuthority\": false",
-            StringComparison.Ordinal);
-
-        var excepcion = Assert.Throws<ConfiguracionInvalidaException>(
-            () => ConfiguracionApp.Desde(ConfiguracionApp.Cargar(Json(json)).Configuracion));
-
-        Assert.Contains(ConfiguracionApp.ClaveValidarAuthority, excepcion.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Desde_rechaza_un_valor_no_booleano_de_validar_authority()
-    {
-        var json = Completa.Replace(
-            "\"ApiScope\": \"api://comicteca-api/acceso\"",
-            "\"ApiScope\": \"api://comicteca-api/acceso\", \"ValidarAuthority\": \"no\"",
-            StringComparison.Ordinal);
-
-        Assert.Throws<ConfiguracionInvalidaException>(
-            () => ConfiguracionApp.Desde(ConfiguracionApp.Cargar(Json(json)).Configuracion));
-    }
-
-    [Fact]
-    public void Desde_exige_authority_https()
-    {
-        var json = Completa.Replace(
-            "https://login.example.test/tenant/v2.0",
-            "http://login.example.test/tenant/v2.0",
-            StringComparison.Ordinal);
-
-        var excepcion = Assert.Throws<ConfiguracionInvalidaException>(
-            () => ConfiguracionApp.Desde(ConfiguracionApp.Cargar(Json(json)).Configuracion));
-
-        Assert.Contains(ConfiguracionApp.ClaveAuthority, excepcion.Message, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public void Desde_exige_un_client_id_con_forma_de_guid()
-    {
-        var json = Completa.Replace(
-            "00000000-0000-0000-0000-000000000001",
-            "no-es-un-guid",
-            StringComparison.Ordinal);
-
-        var excepcion = Assert.Throws<ConfiguracionInvalidaException>(
-            () => ConfiguracionApp.Desde(ConfiguracionApp.Cargar(Json(json)).Configuracion));
-
-        Assert.Contains(ConfiguracionApp.ClaveClientId, excepcion.Message, StringComparison.Ordinal);
+        Assert.Equal("http://192.168.1.50:5077", configuracion.ApiBaseUrl);
+        Assert.Equal("http://colector.local:4317", configuracion.OtlpEndpoint);
     }
 
     [Theory]
-    [InlineData("http://api.example.test")]
     [InlineData("no-es-una-url")]
     [InlineData("ftp://api.example.test")]
-    public void Desde_rechaza_bases_inseguras(string baseApi)
+    [InlineData("http://")]
+    public void Desde_rechaza_direcciones_invalidas(string baseApi)
     {
         var json = Completa.Replace("https://api.example.test", baseApi, StringComparison.Ordinal);
 
-        Assert.Throws<ConfiguracionInvalidaException>(
+        var excepcion = Assert.Throws<ConfiguracionInvalidaException>(
             () => ConfiguracionApp.Desde(ConfiguracionApp.Cargar(Json(json)).Configuracion));
+
+        Assert.Contains(ConfiguracionApp.ClaveApiBase, excepcion.Message, StringComparison.Ordinal);
     }
 
     [Theory]
     [InlineData("http://localhost:5094")]
     [InlineData("http://127.0.0.1:5094")]
     [InlineData("http://10.0.2.2:5094")]
-    public void Desde_admite_http_solo_en_desarrollo_local(string baseApi)
+    [InlineData("http://192.168.1.50:5077")]
+    [InlineData("https://api.example.test")]
+    public void Desde_admite_http_en_la_red_de_casa_y_https(string baseApi)
     {
         var json = Completa.Replace("https://api.example.test", baseApi, StringComparison.Ordinal);
 
@@ -183,13 +120,10 @@ public sealed class ConfiguracionTests
         var configuracion = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                [ConfiguracionApp.ClaveAuthority] = "   ",
-                [ConfiguracionApp.ClaveClientId] = "00000000-0000-0000-0000-000000000001",
-                [ConfiguracionApp.ClaveApiScope] = "api://comicteca-api/acceso",
-                [ConfiguracionApp.ClaveApiBase] = "https://api.example.test",
+                [ConfiguracionApp.ClaveApiBase] = "   ",
             })
             .Build();
 
-        Assert.Equal([ConfiguracionApp.ClaveAuthority], ConfiguracionApp.ClavesQueFaltan(configuracion));
+        Assert.Equal([ConfiguracionApp.ClaveApiBase], ConfiguracionApp.ClavesQueFaltan(configuracion));
     }
 }

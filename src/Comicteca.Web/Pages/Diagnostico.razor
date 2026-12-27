@@ -4,7 +4,7 @@
 @inject IConfiguration Configuracion
 @inject HttpClient Http
 @inject AuthenticationStateProvider Estado
-@inject IAccessTokenProvider Tokens
+@inject ProveedorDeEstadoLocal Sesion
 
 <PageTitle>Diagnóstico — Comicteca</PageTitle>
 
@@ -20,7 +20,7 @@
     <dd>@Version</dd>
 
     <dt>API</dt>
-    <dd>@(Configuracion["ApiBaseUrl"] ?? "la misma dirección de la web")</dd>
+    <dd>@ApiBase</dd>
 
     <dt>Estado de la API</dt>
     <dd><span class="ui-badge @ClaseEstado">@_estado</span></dd>
@@ -31,7 +31,7 @@
     <dt>Cuenta</dt>
     <dd>@_cuenta</dd>
 
-    <dt>Token</dt>
+    <dt>Clave local</dt>
     <dd>@_token</dd>
 </dl>
 
@@ -48,6 +48,11 @@
 
     private static string Version =>
         typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "sin versión";
+
+    private string ApiBase =>
+        string.IsNullOrWhiteSpace(Configuracion["ApiBaseUrl"])
+            ? "la misma dirección de la web"
+            : Configuracion["ApiBaseUrl"]!;
 
     private string ClaseEstado => _estado.StartsWith("correcto", StringComparison.Ordinal)
         ? "ui-badge-ok"
@@ -71,17 +76,15 @@
 
             if (!autenticado)
             {
-                _token = "sin token";
+                _token = "sin clave local";
                 _estado = "sin sesión";
                 _latencia = "—";
                 return;
             }
 
-            var resultado = await Tokens.RequestAccessToken();
-            _token = resultado.TryGetToken(out var token)
-                ? $"caduca el {token.Expires.ToLocalTime():yyyy-MM-dd HH:mm} " +
-                  $"(en {Math.Max(0, (token.Expires - DateTimeOffset.UtcNow).TotalMinutes):0} min)"
-                : "sin token disponible";
+            _token = await Sesion.ObtenerClaveAsync() is { Length: > 0 }
+                ? "guardada en este navegador (sin caducidad)"
+                : "sin clave local";
 
             var reloj = Stopwatch.StartNew();
             using var respuesta = await Http.GetAsync(ApiRutas.Salud);
