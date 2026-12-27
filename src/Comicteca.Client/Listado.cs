@@ -40,7 +40,7 @@ public static class Listado
     {
         if (total <= 0)
         {
-            return "0 series";
+            return "0 fichas";
         }
 
         var cantidad = porPagina > 0 ? porPagina : PorPagina;

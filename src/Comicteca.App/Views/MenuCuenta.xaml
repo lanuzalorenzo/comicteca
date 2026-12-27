@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:Comicteca.App.Core;assembly=Comicteca.App.Core"
+             x:Class="Comicteca.App.Views.MenuCuenta"
+             x:DataType="vm:SesionPagina"
+             IsVisible="{Binding MenuAbierto}">
+
+    <Grid>
+        <BoxView Color="{StaticResource Scrim}">
+            <BoxView.GestureRecognizers>
+                <TapGestureRecognizer Tapped="AlPulsarFondo" />
+            </BoxView.GestureRecognizers>
+        </BoxView>
+
+        <Border HorizontalOptions="End"
+                VerticalOptions="Start"
+                WidthRequest="288"
+                Margin="16,64,16,16"
+                Style="{StaticResource PanelFlotante}">
+            <VerticalStackLayout Spacing="4">
+                <Label Text="Sesión iniciada como"
+                       Style="{StaticResource Etiqueta}" />
+                <Label Text="{Binding NombreCuenta}"
+                       FontSize="15"
+                       TextColor="{StaticResource Ink}"
+                       LineBreakMode="TailTruncation"
+                       Margin="0,0,0,8" />
+                <BoxView HeightRequest="1"
+                         Color="{StaticResource Line}"
+                         Margin="0,0,0,4" />
+
+                <Button Text="Catálogo"
+                        Clicked="AlPulsarCatalogo"
+                        Style="{StaticResource BotonMenu}" />
+                <Button Text="Cuarentena"
+                        Clicked="AlPulsarCuarentena"
+                        Style="{StaticResource BotonMenu}" />
+                <Button Text="Diagnóstico"
+                        Clicked="AlPulsarDiagnostico"
+                        Style="{StaticResource BotonMenu}" />
+                <Button Text="Privacidad"
+                        Clicked="AlPulsarPrivacidad"
+                        Style="{StaticResource BotonMenu}" />
+
+                <BoxView HeightRequest="1"
+                         Color="{StaticResource Line}"
+                         Margin="0,8,0,4" />
+                <Button Text="Cerrar sesión"
+                        Command="{Binding AlternarSesionCommand}"
+                        IsEnabled="{Binding PuedeAlternarSesion}"
+                        Clicked="AlPulsarCerrarSesion"
+                        Style="{StaticResource BotonMenu}" />
+            </VerticalStackLayout>
+        </Border>
+    </Grid>
+</ContentView>

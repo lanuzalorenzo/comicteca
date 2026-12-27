@@ -38,14 +38,23 @@
         }
         else if (Actual is null)
         {
-            <p class="aviso">@MiColeccion.ObraNoExiste</p>
-            <a class="boton boton-secundario" href="/">@MiColeccion.Volver</a>
+            <div class="vacio">
+                <p class="vacio-etiqueta">Obra</p>
+                <p class="vacio-titulo">Ficha no disponible</p>
+                <p>@MiColeccion.ObraNoExiste</p>
+                <a class="boton boton-secundario" href="/">@MiColeccion.Volver</a>
+            </div>
         }
         else
         {
             <header class="detalle-cabecera">
                 <h1>@Actual.Titulo</h1>
                 <p class="editorial">@LineaCabecera</p>
+                <p class="recuentos-obra">
+                    <span class="insignia insignia-tengo">@MiColeccion.Tengo @TotalTengo</span>
+                    <span class="insignia insignia-leido">@MiColeccion.Leido @TotalLeido</span>
+                    <span class="insignia insignia-total">Total @Actual.Fichas.Length</span>
+                </p>
             </header>
 
             @if (Mensaje is not null)
@@ -67,7 +76,7 @@
                         </div>
                         <div class="estados-ficha">
                             <button type="button"
-                                    class="estado-toggle @(ficha.Tengo ? "activo" : "")"
+                                    class="estado-toggle estado-tengo @(ficha.Tengo ? "activo" : "")"
                                     aria-pressed="@(ficha.Tengo ? "true" : "false")"
                                     disabled="@Operando"
                                     aria-label="@($"{MiColeccion.Tengo}: {MiColeccion.EtiquetaFicha(ficha)}")"
@@ -75,7 +84,7 @@
                                 @MiColeccion.Tengo
                             </button>
                             <button type="button"
-                                    class="estado-toggle @(ficha.Leido ? "activo" : "")"
+                                    class="estado-toggle estado-leido @(ficha.Leido ? "activo" : "")"
                                     aria-pressed="@(ficha.Leido ? "true" : "false")"
                                     disabled="@Operando"
                                     aria-label="@($"{MiColeccion.Leido}: {MiColeccion.EtiquetaFicha(ficha)}")"
@@ -103,6 +112,10 @@
 
     [SupplyParameterFromQuery(Name = "editorial")]
     public string? Editorial { get; set; }
+
+    private int TotalTengo => Actual?.Fichas.Count(ficha => ficha.Tengo) ?? 0;
+
+    private int TotalLeido => Actual?.Fichas.Count(ficha => ficha.Leido) ?? 0;
 
     private string LineaCabecera
     {

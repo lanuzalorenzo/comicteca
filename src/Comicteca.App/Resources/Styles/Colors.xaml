@@ -2,10 +2,15 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
                     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
 
-    <!-- Misma paleta que la web. Un solo acento; el color de estado no se usa
-         como superficie ni como adorno. -->
+    <!-- Misma paleta que la web (identidad 2.3.0). Un solo acento; el color de
+         estado solo se usa como texto, punto, borde de aviso, fondo de insignia
+         teñido o relleno sólido de un control de estado con texto Paper. -->
     <Color x:Key="Paper">#07131e</Color>
     <Color x:Key="PaperDeep">#0e2a47</Color>
+    <Color x:Key="Surface">#0c243c</Color>
+    <Color x:Key="SurfaceDeep">#061019</Color>
+    <Color x:Key="SurfaceHover">#10334f</Color>
+    <Color x:Key="SurfaceSelected">#14405e</Color>
     <Color x:Key="Ink">#f8fafc</Color>
     <Color x:Key="Muted">#a3b8c9</Color>
     <Color x:Key="Accent">#38bdf8</Color>
@@ -13,8 +18,14 @@
     <Color x:Key="AccentDark">#0369a1</Color>
     <Color x:Key="Line">#154263</Color>
     <Color x:Key="LineStrong">#2782b1</Color>
-    <Color x:Key="Surface">#0c243c</Color>
+    <Color x:Key="Ok">#6ee7b7</Color>
     <Color x:Key="Warning">#fde68a</Color>
-    <Color x:Key="WarningBright">#fef3c7</Color>
+    <Color x:Key="Info">#93c5fd</Color>
+    <Color x:Key="Neutral">#cbd5e1</Color>
+    <Color x:Key="OkTint">#1e4752</Color>
+    <Color x:Key="WarningTint">#37474a</Color>
+    <Color x:Key="InfoTint">#24415f</Color>
+    <Color x:Key="NeutralTint">#2e445a</Color>
+    <Color x:Key="Scrim">#c7061019</Color>
 
 </ResourceDictionary>

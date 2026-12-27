@@ -6,8 +6,35 @@
 
 <RemoteAuthenticatorView Action="@Accion">
     <LogOutSucceeded>
-        <p class="aviso">Has cerrado la sesión.</p>
+        <section class="entrada" aria-labelledby="titulo-sesion">
+            <div class="entrada-marca">
+                <p class="entrada-etiqueta">Sesión</p>
+                <h1 id="titulo-sesion">Has cerrado la sesión</h1>
+                <p>Vuelve a entrar cuando quieras para consultar tu colección.</p>
+                <a class="boton boton-entrada" href="/">Volver a Mi colección</a>
+            </div>
+        </section>
     </LogOutSucceeded>
+    <LogOutFailed>
+        <section class="entrada" aria-labelledby="titulo-sesion-fallo">
+            <div class="entrada-marca">
+                <p class="entrada-etiqueta">Sesión</p>
+                <h1 id="titulo-sesion-fallo">No se pudo cerrar la sesión</h1>
+                <p>Vuelve a intentarlo desde el menú de la cuenta.</p>
+                <a class="boton boton-entrada" href="/">Volver a Mi colección</a>
+            </div>
+        </section>
+    </LogOutFailed>
+    <LogInFailed>
+        <section class="entrada" aria-labelledby="titulo-sesion-fallo">
+            <div class="entrada-marca">
+                <p class="entrada-etiqueta">Sesión</p>
+                <h1 id="titulo-sesion-fallo">No se pudo iniciar la sesión</h1>
+                <p>Vuelve a intentarlo desde Mi colección.</p>
+                <a class="boton boton-entrada" href="/">Volver a Mi colección</a>
+            </div>
+        </section>
+    </LogInFailed>
 </RemoteAuthenticatorView>
 
 @code {

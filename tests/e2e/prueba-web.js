@@ -482,6 +482,9 @@ async function leerAlmacenamiento(pagina) {
     await abrirMenuCuenta();
     const clicCuarentena = pagina.locator('.cuenta-menu')
       .getByRole('link', { name: 'Cuarentena' }).click();
+    await clicCuarentena;
+    check(await pagina.locator('details.cuenta').evaluate((menu) => !menu.open),
+      'elegir una entrada del menú de la cuenta lo cierra al navegar');
     await peticionCuarentena;
     await pagina.getByText('Cargando la cuarentena…').waitFor({ timeout: 10000 });
     check(await pagina.getByRole('heading', { name: 'Cuarentena' }).isVisible(),
@@ -663,6 +666,23 @@ async function leerAlmacenamiento(pagina) {
     check((await pagina.locator('.biblioteca-falta').innerText()).includes(
       `El código ${codigoBiblioteca} no está en el catálogo. Incorpóralo como ficha desde administración.`),
     'el Catálogo explica que el código no existe y se mantiene desde administración');
+    // Los formularios de código y de filtros son independientes: un número
+    // inválido en los filtros no bloquea la búsqueda por código.
+    await pagina.locator('#biblioteca-numero').fill('abc');
+    await pagina.locator('#biblioteca-codigo').fill(codigoBiblioteca);
+    const respuestaCodigoConNumeroInvalido = pagina.waitForResponse((respuesta) => {
+      const url = new URL(respuesta.url());
+      return url.pathname.endsWith('/api/biblioteca/fichas')
+        && url.searchParams.get('codigo') === codigoBiblioteca;
+    }, { timeout: 5000 });
+    await pagina.getByRole('button', { name: 'Buscar en el catálogo' }).click();
+    const respuestaCodigoInvalido = await respuestaCodigoConNumeroInvalido;
+    const urlCodigoInvalido = new URL(respuestaCodigoInvalido.url());
+    check(urlCodigoInvalido.searchParams.get('numero') === null,
+      'la búsqueda por código no envía el número inválido del formulario de filtros');
+    check(await pagina.locator('.biblioteca-filtros .campo-error').count() === 0,
+      'un número inválido en los filtros no bloquea la búsqueda por código');
+    await pagina.locator('#biblioteca-numero').fill('');
     const cabeceraCatalogo = await pagina.locator('.biblioteca-cabecera').innerText();
     check(cabeceraCatalogo.includes('separado') && cabeceraCatalogo.includes('administración'),
       'la cabecera del Catálogo declara su separación de los estados de cuenta');
@@ -681,6 +701,16 @@ async function leerAlmacenamiento(pagina) {
 
     await pagina.getByRole('button', { name: 'Crear ficha con este código' }).click();
     await pagina.locator('#dialogo-ficha').waitFor({ state: 'visible', timeout: 30000 });
+    await pagina.evaluate(() => {
+      const controles = [...document.querySelectorAll('#dialogo-ficha input, #dialogo-ficha button')]
+        .filter((elemento) => !elemento.disabled && elemento.getClientRects().length > 0);
+      controles[controles.length - 1]?.focus();
+    });
+    await pagina.keyboard.press('Tab');
+    check(await pagina.evaluate(() => {
+      const dialogo = document.querySelector('#dialogo-ficha');
+      return dialogo?.contains(document.activeElement) === true;
+    }), 'el foco de teclado no sale del diálogo modal');
     check(await pagina.locator('#ficha-codigo').inputValue() === codigoBiblioteca,
       'el Catálogo abre el alta con el código ausente precargado');
     await pagina.locator('#dialogo-ficha').getByRole('button', { name: 'Guardar ficha' }).click();
@@ -733,6 +763,28 @@ async function leerAlmacenamiento(pagina) {
       .waitFor({ timeout: 30000 });
     check(await pagina.locator('.biblioteca-ficha', { hasText: tituloFicha }).count() === 1,
       'el Catálogo localiza la ficha por su código');
+
+    // Aplicar filtros no revalida ni reenvía el código escrito en el otro formulario.
+    await pagina.locator('#biblioteca-codigo').fill('123');
+    await pagina.locator('#biblioteca-titulo').fill(tituloFicha);
+    await pagina.locator('#biblioteca-numero').fill('1');
+    const respuestaAplicarFiltros = pagina.waitForResponse((respuesta) => {
+      const url = new URL(respuesta.url());
+      return url.pathname.endsWith('/api/biblioteca/fichas')
+        && url.searchParams.get('titulo') === tituloFicha;
+    }, { timeout: 5000 });
+    await pagina.getByRole('button', { name: 'Aplicar filtros' }).click();
+    const respuestaFiltros = await respuestaAplicarFiltros;
+    const urlFiltros = new URL(respuestaFiltros.url());
+    check(respuestaFiltros.ok()
+      && urlFiltros.searchParams.get('codigo') === null
+      && urlFiltros.searchParams.get('numero') === '1',
+    'Aplicar filtros busca por los campos de filtros sin reenviar el código escrito');
+    check(await pagina.locator('.busqueda-codigo .campo-error').count() === 0
+      && await pagina.locator('#biblioteca-codigo').inputValue() === '',
+    'Aplicar filtros limpia la búsqueda por código sin mostrar su error');
+    await pagina.locator('.biblioteca-filtros').getByRole('button', { name: 'Limpiar filtros' }).click();
+    await pagina.locator('.biblioteca-resumen').waitFor({ timeout: 30000 });
 
     const tituloImportada = `Ficha Importada E2E ${Date.now()}`;
     await pagina.getByRole('button', { name: 'Importar CSV' }).click();

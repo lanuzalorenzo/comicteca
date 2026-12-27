@@ -73,6 +73,7 @@ public static class Biblioteca
     public const string Importar = "Importar CSV";
     public const string Escanear = "Escanear código";
     public const string Buscar = "Buscar en el catálogo";
+    public const string AplicarFiltros = "Aplicar filtros";
 
     public static string Etiqueta(FichaBibliotecaDto ficha)
     {

@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:views="clr-namespace:Comicteca.App.Views"
+             x:Class="Comicteca.App.Pages.PrivacidadPage"
+             Title="Privacidad"
+             NavigationPage.HasNavigationBar="False">
+
+    <Grid RowDefinitions="Auto,*">
+        <views:CabeceraApp x:Name="Cabecera" Grid.Row="0" />
+
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="16" Spacing="16">
+                <Button Text="← Volver"
+                        Clicked="AlVolver"
+                        Style="{StaticResource BotonVolver}" />
+
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Privacidad"
+                           Style="{StaticResource TituloPagina}" />
+                    <Label Text="Qué datos guarda esta aplicación y para qué."
+                           Style="{StaticResource Meta}" />
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Qué se guarda"
+                           Style="{StaticResource TituloSeccion}" />
+                    <Label Text="Comicteca es una aplicación personal del propietario, no un servicio abierto. Guarda la colección de cómics: título de la serie, editorial, número de tomo y edición. No guarda fechas de compra o lectura, datos de pago, contactos ni identificadores de terceros." />
+                    <Label Text="Cada alta y cada baja deja un registro con la fecha, la operación y el identificador de la cuenta que la hizo. Ese registro existe para poder reconstruir qué cambió y cuándo." />
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="La sesión"
+                           Style="{StaticResource TituloSeccion}" />
+                    <Label Text="El inicio de sesión lo gestiona Microsoft Entra ID. La aplicación no ve ni guarda la contraseña. Mientras la sesión está abierta, el token de acceso se guarda cifrado en el dispositivo; al cerrar sesión se borra. El token no se envía a ningún sitio que no sea la API de la propia aplicación." />
+                    <Label Text="Solo la cuenta autorizada puede entrar. Cualquier otra cuenta recibe un rechazo, aunque haya iniciado sesión correctamente en Microsoft." />
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Terceros y seguimiento"
+                           Style="{StaticResource TituloSeccion}" />
+                    <Label Text="No hay analítica, publicidad, píxeles de seguimiento ni scripts de terceros. La única conexión externa es la de Microsoft para iniciar sesión. La colección vive en una base de datos de Azure del propietario; no se comparte ni se publica." />
+                </VerticalStackLayout>
+
+                <VerticalStackLayout Spacing="8">
+                    <Label Text="Contacto"
+                           Style="{StaticResource TituloSeccion}" />
+                    <Label Text="Para avisar de un problema de seguridad, usa el aviso privado de vulnerabilidades. No incluyas datos de la colección en el aviso." />
+                    <Button Text="Abrir aviso privado de vulnerabilidades"
+                            Clicked="AlAbrirAviso"
+                            Style="{StaticResource BotonSecundario}" />
+                </VerticalStackLayout>
+            </VerticalStackLayout>
+        </ScrollView>
+
+        <views:MenuCuenta x:Name="Menu"
+                          Grid.RowSpan="2"
+                          NavegarSolicitada="AlNavegarMenu" />
+    </Grid>
+</ContentPage>

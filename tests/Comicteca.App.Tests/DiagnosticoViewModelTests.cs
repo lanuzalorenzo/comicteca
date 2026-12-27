@@ -70,6 +70,9 @@ public sealed class DiagnosticoViewModelTests
         Assert.Equal("Comicteca 0.1.0", contexto.Vm.Version);
         Assert.Equal("https://api.example.test", contexto.Vm.ApiBase);
         Assert.Equal("Sana", contexto.Vm.EstadoApi);
+        Assert.True(contexto.Vm.EstadoSano);
+        Assert.False(contexto.Vm.EstadoConProblemas);
+        Assert.False(contexto.Vm.EstadoSinComprobar);
         Assert.Contains("ms", contexto.Vm.Latencia, StringComparison.Ordinal);
         Assert.Equal("La API responde", contexto.Vm.Conectividad);
         Assert.NotEqual("—", contexto.Vm.Comprobado);
@@ -120,6 +123,9 @@ public sealed class DiagnosticoViewModelTests
         await contexto.Vm.CargarAsync();
 
         Assert.Equal("Con problemas", contexto.Vm.EstadoApi);
+        Assert.False(contexto.Vm.EstadoSano);
+        Assert.True(contexto.Vm.EstadoConProblemas);
+        Assert.False(contexto.Vm.EstadoSinComprobar);
         Assert.Contains("503", contexto.Vm.Conectividad, StringComparison.Ordinal);
     }
 
@@ -142,6 +148,9 @@ public sealed class DiagnosticoViewModelTests
         await contexto.Vm.CargarAsync();
 
         Assert.Equal("Sin comprobar", contexto.Vm.EstadoApi);
+        Assert.False(contexto.Vm.EstadoSano);
+        Assert.False(contexto.Vm.EstadoConProblemas);
+        Assert.True(contexto.Vm.EstadoSinComprobar);
         Assert.Contains("No se pudo comprobar", contexto.Vm.Conectividad, StringComparison.Ordinal);
     }
 }

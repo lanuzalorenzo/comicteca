@@ -66,6 +66,7 @@ public static class MauiProgram
         builder.Services.AddTransient<BibliotecaPage>();
         builder.Services.AddTransient<CuarentenaPage>();
         builder.Services.AddTransient<DiagnosticoPage>();
+        builder.Services.AddTransient<PrivacidadPage>();
 
         if (configuracion.OtlpEndpoint is not null)
         {

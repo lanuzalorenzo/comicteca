@@ -8,62 +8,74 @@
              Title="Diagnóstico"
              NavigationPage.HasNavigationBar="False">
 
-    <Grid RowDefinitions="Auto,*,Auto">
+    <Grid RowDefinitions="Auto,*">
         <views:CabeceraApp x:Name="Cabecera" Grid.Row="0" />
+
         <ScrollView Grid.Row="1">
-        <VerticalStackLayout Padding="16" Spacing="12">
-            <Button Text="← Volver"
-                    Clicked="AlVolver"
-                    Style="{StaticResource BotonSecundario}"
-                    HorizontalOptions="Start" />
-            <Label Text="Diagnóstico"
-                   FontSize="22"
-                   FontAttributes="Bold" />
-            <Label Text="Datos locales para comprobar la conexión. No incluye tokens, cuentas ni datos de la colección."
-                   TextColor="{StaticResource Muted}"
-                   FontSize="13" />
+            <VerticalStackLayout Padding="16" Spacing="16">
+                <Button Text="← Volver"
+                        Clicked="AlVolver"
+                        Style="{StaticResource BotonVolver}" />
 
-            <Border Style="{StaticResource Tarjeta}">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="{Binding Version}" FontAttributes="Bold" />
-                    <Label Text="{Binding ApiBase}"
-                           TextColor="{StaticResource AccentHover}"
-                           FontSize="13" />
-
-                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12" RowSpacing="6">
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <Label Grid.Row="0" Grid.Column="0" Text="Estado" TextColor="{StaticResource Muted}" FontSize="13" />
-                        <Label Grid.Row="0" Grid.Column="1" Text="{Binding EstadoApi}" FontSize="13" />
-
-                        <Label Grid.Row="1" Grid.Column="0" Text="Latencia" TextColor="{StaticResource Muted}" FontSize="13" />
-                        <Label Grid.Row="1" Grid.Column="1" Text="{Binding Latencia}" FontSize="13" />
-
-                        <Label Grid.Row="2" Grid.Column="0" Text="Conectividad" TextColor="{StaticResource Muted}" FontSize="13" />
-                        <Label Grid.Row="2" Grid.Column="1" Text="{Binding Conectividad}" FontSize="13" />
-
-                        <Label Grid.Row="3" Grid.Column="0" Text="Token" TextColor="{StaticResource Muted}" FontSize="13" />
-                        <Label Grid.Row="3" Grid.Column="1" Text="{Binding CaducidadToken}" FontSize="13" />
-
-                        <Label Grid.Row="4" Grid.Column="0" Text="Comprobado" TextColor="{StaticResource Muted}" FontSize="13" />
-                        <Label Grid.Row="4" Grid.Column="1" Text="{Binding Comprobado}" FontSize="13" />
-                    </Grid>
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Diagnóstico"
+                           Style="{StaticResource TituloPagina}" />
+                    <Label Text="Datos locales para comprobar la conexión. No incluye tokens, cuentas ni datos de la colección."
+                           Style="{StaticResource Meta}" />
                 </VerticalStackLayout>
-            </Border>
 
-            <Button Text="Comprobar ahora"
-                    Command="{Binding ComprobarCommand}"
-                    IsEnabled="{Binding PuedeComprobar}" />
-            <Button Text="Copiar diagnóstico"
-                    Command="{Binding CopiarCommand}"
-                    Style="{StaticResource BotonSecundario}" />
-        </VerticalStackLayout>
+                <Border Style="{StaticResource Tarjeta}">
+                    <VerticalStackLayout Spacing="12">
+                        <VerticalStackLayout Spacing="2">
+                            <Label Text="{Binding Version}"
+                                   Style="{StaticResource TituloSeccion}" />
+                            <Label Text="{Binding ApiBase}"
+                                   TextColor="{StaticResource AccentHover}"
+                                   Style="{StaticResource Meta}" />
+                        </VerticalStackLayout>
+
+                        <BoxView HeightRequest="1" Color="{StaticResource Line}" />
+
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="16" RowSpacing="10">
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+
+                            <Label Grid.Row="0" Grid.Column="0" Text="Estado" Style="{StaticResource Etiqueta}" VerticalOptions="Center" />
+                            <Label Grid.Row="0" Grid.Column="1" Text="{Binding EstadoApi}" Style="{StaticResource TextoExito}" IsVisible="{Binding EstadoSano}" VerticalOptions="Center" />
+                            <Label Grid.Row="0" Grid.Column="1" Text="{Binding EstadoApi}" Style="{StaticResource TextoError}" IsVisible="{Binding EstadoConProblemas}" VerticalOptions="Center" />
+                            <Label Grid.Row="0" Grid.Column="1" Text="{Binding EstadoApi}" Style="{StaticResource TextoNeutral}" IsVisible="{Binding EstadoSinComprobar}" VerticalOptions="Center" />
+
+                            <Label Grid.Row="1" Grid.Column="0" Text="Latencia" Style="{StaticResource Etiqueta}" VerticalOptions="Center" />
+                            <Label Grid.Row="1" Grid.Column="1" Text="{Binding Latencia}" Style="{StaticResource Meta}" VerticalOptions="Center" />
+
+                            <Label Grid.Row="2" Grid.Column="0" Text="Conectividad" Style="{StaticResource Etiqueta}" VerticalOptions="Center" />
+                            <Label Grid.Row="2" Grid.Column="1" Text="{Binding Conectividad}" Style="{StaticResource Meta}" VerticalOptions="Center" />
+
+                            <Label Grid.Row="3" Grid.Column="0" Text="Token" Style="{StaticResource Etiqueta}" VerticalOptions="Center" />
+                            <Label Grid.Row="3" Grid.Column="1" Text="{Binding CaducidadToken}" Style="{StaticResource Meta}" VerticalOptions="Center" />
+
+                            <Label Grid.Row="4" Grid.Column="0" Text="Comprobado" Style="{StaticResource Etiqueta}" VerticalOptions="Center" />
+                            <Label Grid.Row="4" Grid.Column="1" Text="{Binding Comprobado}" Style="{StaticResource Meta}" VerticalOptions="Center" />
+                        </Grid>
+                    </VerticalStackLayout>
+                </Border>
+
+                <Button Text="Comprobar ahora"
+                        Command="{Binding ComprobarCommand}"
+                        IsEnabled="{Binding PuedeComprobar}" />
+                <Button Text="Copiar diagnóstico"
+                        Command="{Binding CopiarCommand}"
+                        Style="{StaticResource BotonSecundario}" />
+            </VerticalStackLayout>
         </ScrollView>
-        <views:PieApp Grid.Row="2" />
+
+        <views:MenuCuenta x:Name="Menu"
+                          Grid.RowSpan="2"
+                          NavegarSolicitada="AlNavegarMenu" />
     </Grid>
 </ContentPage>

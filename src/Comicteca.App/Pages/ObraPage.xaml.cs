@@ -1,4 +1,5 @@
 using Comicteca.App.Core;
+using Comicteca.App.Servicios;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Comicteca.App.Pages;
@@ -17,6 +18,7 @@ public partial class ObraPage : ContentPage, IInteraccion
         _servicios = servicios;
         BindingContext = vm;
         Cabecera.BindingContext = vm.Sesion;
+        Menu.BindingContext = vm.Sesion;
         vm.Interaccion = this;
     }
 
@@ -36,7 +38,19 @@ public partial class ObraPage : ContentPage, IInteraccion
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
+        _vm.Sesion.CerrarMenu();
         _vm.Desactivar();
+    }
+
+    protected override bool OnBackButtonPressed()
+    {
+        if (_vm.Sesion.MenuAbierto)
+        {
+            _vm.Sesion.CerrarMenu();
+            return true;
+        }
+
+        return base.OnBackButtonPressed();
     }
 
     private async void AlVolver(object? sender, EventArgs e)
@@ -46,6 +60,9 @@ public partial class ObraPage : ContentPage, IInteraccion
             await Navigation.PopAsync();
         }
     }
+
+    private async void AlNavegarMenu(object? sender, string destino) =>
+        await NavegacionApp.IrAsync(Navigation, _servicios, destino, GetType());
 
     Task<bool> IInteraccion.ConfirmarAsync(string titulo, string mensaje, string aceptar, string cancelar) =>
         DisplayAlertAsync(titulo, mensaje, aceptar, cancelar);
