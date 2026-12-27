@@ -186,6 +186,65 @@ function pulsarDesc(descripcion, timeout = 30000) {
   pulsar(esperarDesc(descripcion, timeout));
 }
 
+function nodoDeCuenta(nodos) {
+  return nodos.find((nodo) => nodo.text === emisor.usuario
+    || nodo.desc === `Cuenta de ${emisor.usuario}`);
+}
+
+function esperarCuentaEnCabecera(timeout = 30000) {
+  return esperar(
+    (nodos) => nodoDeCuenta(nodos),
+    `la cuenta ${emisor.usuario} en la cabecera`,
+    timeout,
+  );
+}
+
+// El menú de cuenta es un panel superpuesto: se abre con el botón de la
+// cabecera y se cierra con atrás. Sin sesión no existe el botón.
+function abrirMenuCuenta() {
+  if (nodoConTexto(volcar(), 'Cerrar sesión')) return;
+  const boton = esperar((nodos) => {
+    const nodo = nodoDeCuenta(nodos);
+    return nodo && nodo.enabled ? nodo : null;
+  }, 'el botón de la cuenta en la cabecera');
+  pulsar(boton);
+  esperarTexto('Cerrar sesión', 15000);
+}
+
+function cerrarMenuCuenta() {
+  adb('shell', 'input', 'keyevent', '4');
+  esperarSinTexto('Cerrar sesión', 15000);
+}
+
+// En Mi colección los filtros viven en un panel plegable tras el botón
+// «Filtros»; una vez abierto se conserva en la página al volver de un detalle.
+let filtrosAbiertos = false;
+
+function abrirPanelFiltros() {
+  if (filtrosAbiertos) return;
+  const boton = buscarDesplazando(
+    (nodos) => nodoConTexto(nodos, 'Filtros'),
+    'el botón Filtros',
+    8,
+  );
+  pulsar(boton);
+  filtrosAbiertos = true;
+  buscarDesplazando(
+    (nodos) => nodoConDesc(nodos, 'Buscar por título o editorial'),
+    'el campo de filtro por título o editorial',
+    10,
+  );
+}
+
+function asegurarCampoFiltro() {
+  abrirPanelFiltros();
+  buscarDesplazando(
+    (nodos) => nodoConDesc(nodos, 'Buscar por título o editorial'),
+    'el campo de filtro por título o editorial',
+    10,
+  );
+}
+
 function dimensiones() {
   const salida = sh('wm size');
   const coincidencia = /(\d+)x(\d+)/.exec(salida);
@@ -445,7 +504,8 @@ async function iniciarSesion() {
   const fin = Date.now() + 120000;
   while (Date.now() < fin) {
     const nodos = volcar();
-    if (nodos.some((nodo) => nodo.package === PAQUETE && nodo.text === emisor.usuario)) {
+    if (nodos.some((nodo) => nodo.package === PAQUETE
+      && (nodo.text === emisor.usuario || nodo.desc === `Cuenta de ${emisor.usuario}`))) {
       return;
     }
     const error = nodos.find((nodo) => nodo.text.startsWith('No se pudo iniciar sesión'));
@@ -485,8 +545,18 @@ async function main() {
 
   // 2. Inicio de sesión con el emisor OIDC de prueba.
   await iniciarSesion();
-  await esperarTexto('Cerrar sesión', 30000);
-  check(nodoConTexto(volcar(), emisor.usuario), 'la cabecera muestra la cuenta de prueba');
+  await esperarCuentaEnCabecera(30000);
+  check(Boolean(nodoDeCuenta(volcar())), 'la cabecera muestra la cuenta de prueba');
+  abrirMenuCuenta();
+  const nodosMenu = volcar();
+  check(Boolean(nodoConTexto(nodosMenu, 'Cerrar sesión')),
+    'el menú de la cuenta ofrece cerrar sesión');
+  check(Boolean(nodoConTexto(nodosMenu, 'Catálogo'))
+    && Boolean(nodoConTexto(nodosMenu, 'Cuarentena'))
+    && Boolean(nodoConTexto(nodosMenu, 'Diagnóstico'))
+    && Boolean(nodoConTexto(nodosMenu, 'Privacidad')),
+  'el menú de la cuenta reúne Catálogo, Cuarentena, Diagnóstico y Privacidad');
+  cerrarMenuCuenta();
   await buscarDesplazando(
     (nodos) => nodoConTexto(nodos, 'Tengo: 30 · Leído: 0'),
     'el resumen de los estados de la cuenta',
@@ -508,7 +578,7 @@ async function main() {
     'el botón Escanear código',
     5,
   );
-  check(nodoConTexto(nodosConEscaner, 'Escanear código')?.enabled === true,
+  check(nodosConEscaner?.enabled === true,
     'el botón Escanear código está visible y habilitado');
   subirAlPrincipio();
 
@@ -542,13 +612,14 @@ async function main() {
   check(!nodoConTexto(volcar(), 'Zeta E2E 01'), 'la página 2 ya no muestra la primera obra');
   pulsar(await buscarDesplazando((nodos) => nodoConTexto(nodos, 'Anterior'), 'Anterior en la página 2'));
   await buscarDesplazando((nodos) => nodoConTexto(nodos, 'Página 1 de 2', false), 'el pie de la página 1');
-  anterior = await esperarTexto('Anterior');
-  siguiente = await esperarTexto('Siguiente');
+  anterior = await buscarDesplazando((nodos) => nodoConTexto(nodos, 'Anterior'), 'Anterior en la página 1');
+  siguiente = await buscarDesplazando((nodos) => nodoConTexto(nodos, 'Siguiente'), 'Siguiente en la página 1');
   check(!anterior.enabled, 'al volver a la página 1 Anterior se deshabilita');
   check(siguiente.enabled, 'al volver a la página 1 Siguiente se habilita');
   subirAlPrincipio();
 
   // 4. Búsqueda y filtro por editorial.
+  asegurarCampoFiltro();
   await escribirEn('Buscar por título o editorial', 'Zeta E2E 01');
   await buscarDesplazando((nodos) => nodoConTexto(nodos, '1–1 de 1', false),
     'el pie con un solo resultado', 8);
@@ -666,6 +737,7 @@ async function main() {
     'la API devuelve la obra de demostración con su editorial');
 
   subirAlPrincipio();
+  asegurarCampoFiltro();
   await escribirEn('Buscar por título o editorial', 'Zeta E2E 01');
   await buscarDesplazando((nodos) => nodoConTexto(nodos, '1–1 de 1', false),
     'el pie con una sola obra', 14);
@@ -677,7 +749,8 @@ async function main() {
   await esperarTexto('Zeta E2E 01', 30000);
   const nodosObra = volcar();
   check(nodoConTexto(nodosObra, 'Zeta E2E 01'), 'el detalle muestra el título de la obra');
-  check(nodoConTexto(nodosObra, 'Editorial E2E Alfa'), 'el detalle muestra la editorial de la obra');
+  check(Boolean(nodoConTexto(nodosObra, 'Editorial E2E Alfa', false)),
+    'el detalle muestra la editorial de la obra');
   check(nodoConTexto(nodosObra, 'Tomo 1 · Rústica'),
     'el detalle etiqueta la ficha con su número y edición');
   check(!nodoConTexto(volcar(), 'Nueva serie', false),
@@ -708,7 +781,7 @@ async function main() {
 
   pulsarTexto('← Mi colección');
   await esperarSinTexto('← Mi colección', 30000);
-  await esperarTexto('Cerrar sesión', 30000);
+  await esperarCuentaEnCabecera(30000);
   subirAlPrincipio();
   await buscarDesplazando(
     (nodos) => nodoConTexto(nodos, 'Tengo: 30 · Leído: 0'),
@@ -719,12 +792,8 @@ async function main() {
 
   // 7. Catálogo separado de los estados de cuenta.
   subirAlPrincipio();
-  const nodoCatalogo = await buscarDesplazando(
-    (nodos) => nodoConTexto(nodos, 'Catálogo'),
-    'el botón Catálogo',
-    10,
-  );
-  pulsar(nodoCatalogo);
+  abrirMenuCuenta();
+  pulsarTexto('Catálogo');
   await esperarTextoQueContenga('separado de los estados de cada cuenta', 30000);
   const nodosCatalogo = volcar();
   check(nodoConTexto(nodosCatalogo, 'Catálogo'), 'el Catálogo se abre desde Mi colección');
@@ -738,16 +807,12 @@ async function main() {
     'el Catálogo no ofrece asociar fichas desde administración');
   pulsarTexto('← Mi colección');
   await esperarSinTexto('← Mi colección', 30000);
-  await esperarTexto('Cerrar sesión', 30000);
+  await esperarCuentaEnCabecera(30000);
 
   // 8. Diagnóstico local.
   subirAlPrincipio();
-  const nodoDiagnostico = await buscarDesplazando(
-    (nodos) => nodoConTexto(nodos, 'Diagnóstico'),
-    'el botón Diagnóstico',
-    12,
-  );
-  pulsar(nodoDiagnostico);
+  abrirMenuCuenta();
+  pulsarTexto('Diagnóstico');
   await esperarTexto('La API responde', 30000);
   const nodosDiagnostico = volcar();
   check(nodoConTexto(nodosDiagnostico, 'Diagnóstico'), 'el diagnóstico se abre desde el listado');
@@ -768,10 +833,38 @@ async function main() {
   check(nodoConTexto(volcar(), 'Sana'), 'Comprobar ahora mantiene la API sana');
   pulsarTexto('← Volver');
   await esperarSinTexto('← Volver', 30000);
-  await esperarTexto('Cerrar sesión', 30000);
+  await esperarCuentaEnCabecera(30000);
   subirAlPrincipio();
   await esperarTexto('Buscar por EAN/ISBN', 30000);
   check(true, 'el diagnóstico vuelve a Mi colección con la sesión abierta');
+
+  // 8 bis. Privacidad desde el menú, con la misma sesión.
+  subirAlPrincipio();
+  abrirMenuCuenta();
+  pulsarTexto('Privacidad');
+  await esperarTextoQueContenga('Qué datos guarda esta aplicación', 30000);
+  const nodosPrivacidad = volcar();
+  check(nodoConTexto(nodosPrivacidad, 'Privacidad'),
+    'la privacidad se abre desde el menú de la cuenta');
+  check(nodoConTexto(nodosPrivacidad, 'Qué se guarda'),
+    'la privacidad explica qué datos se guardan');
+  check(nodoConTexto(nodosPrivacidad, 'Terceros y seguimiento'),
+    'la privacidad declara terceros y seguimiento');
+  check(!nodoConTexto(nodosPrivacidad, 'Cerrar sesión'),
+    'el menú de la cuenta queda cerrado al abrir la privacidad');
+  const nodoAviso = buscarDesplazando(
+    (nodos) => nodoConTexto(nodos, 'Abrir aviso privado de vulnerabilidades'),
+    'el botón del aviso privado de vulnerabilidades',
+    6,
+  );
+  check(Boolean(nodoAviso), 'la privacidad ofrece el aviso privado de vulnerabilidades');
+  subirAlPrincipio();
+  pulsarTexto('← Volver');
+  await esperarSinTexto('← Volver', 30000);
+  await esperarCuentaEnCabecera(30000);
+  subirAlPrincipio();
+  await esperarTexto('Buscar por EAN/ISBN', 30000);
+  check(true, 'la privacidad vuelve a Mi colección con la sesión abierta');
 
   // 9. Cuarentena: se siembra una fila sin conciliar por la API.
   const rutaRetirada = await peticionHttps({
@@ -811,12 +904,8 @@ async function main() {
     : `${filasApi.length} filas sin conciliar`;
 
   subirAlPrincipio();
-  const nodoCuarentena = await buscarDesplazando(
-    (nodos) => nodoConTexto(nodos, 'Cuarentena'),
-    'el botón Cuarentena',
-    12,
-  );
-  pulsar(nodoCuarentena);
+  abrirMenuCuenta();
+  pulsarTexto('Cuarentena');
   await esperarTexto(resumenCuarentena, 30000);
   const nodosCuarentena = volcar();
   check(nodoConTexto(nodosCuarentena, 'Cuarentena'), 'la cuarentena se abre desde Mi colección');
@@ -835,7 +924,7 @@ async function main() {
   'la cuarentena no ofrece acciones de escritura');
   pulsarTexto('← Colección');
   await esperarSinTexto('← Colección', 30000);
-  await esperarTexto('Cerrar sesión', 30000);
+  await esperarCuentaEnCabecera(30000);
   subirAlPrincipio();
   await buscarDesplazando(
     (nodos) => nodoConTexto(nodos, 'Tengo: 30 · Leído: 0'),
@@ -846,6 +935,7 @@ async function main() {
 
   // 10. Cierre de sesión.
   subirAlPrincipio();
+  abrirMenuCuenta();
   pulsarTexto('Cerrar sesión');
   await esperarTexto('Inicia sesión para ver tu colección.', 30000);
   const nodosFinal = volcar();

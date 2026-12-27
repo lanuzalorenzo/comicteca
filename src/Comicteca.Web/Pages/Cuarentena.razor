@@ -45,7 +45,11 @@
         }
         else if (Filas.Length == 0)
         {
-            <p class="aviso">@Mensajes.TextoVacio</p>
+            <div class="vacio">
+                <p class="vacio-etiqueta">@Mensajes.Titulo</p>
+                <p class="vacio-titulo">Sin filas pendientes</p>
+                <p>@Mensajes.TextoVacio Las filas que no se puedan conciliar aparecerán aquí para su revisión.</p>
+            </div>
         }
         else
         {

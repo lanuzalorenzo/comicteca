@@ -163,6 +163,44 @@ public sealed class InicioBusquedaCodigoTests
     }
 
     [Fact]
+    public async Task Codigo_encontrado_avisa_de_permisos_y_habilita_abrir_obra_tras_la_busqueda()
+    {
+        var contexto = Crear();
+        await contexto.Vm.IniciarAsync();
+        var cambios = new List<string?>();
+        contexto.Vm.PropertyChanged += (_, evento) => cambios.Add(evento.PropertyName);
+        var elevaciones = 0;
+        contexto.Vm.CambiarTengoEncontradaCommand.CanExecuteChanged += (_, _) => elevaciones += 1;
+        contexto.Vm.CambiarLeidoEncontradaCommand.CanExecuteChanged += (_, _) => elevaciones += 1;
+        contexto.Vm.AbrirObraEncontradaCommand.CanExecuteChanged += (_, _) => elevaciones += 1;
+        contexto.Vm.CodigoBusqueda = Codigo;
+
+        await contexto.Vm.BuscarPorCodigoAsync();
+
+        Assert.True(contexto.Vm.PuedeCambiarEstado);
+        Assert.Contains(nameof(InicioViewModel.PuedeCambiarEstado), cambios);
+        Assert.True(contexto.Vm.CambiarTengoEncontradaCommand.CanExecute(null));
+        Assert.True(contexto.Vm.CambiarLeidoEncontradaCommand.CanExecute(null));
+        Assert.True(contexto.Vm.AbrirObraEncontradaCommand.CanExecute(null));
+        Assert.True(elevaciones >= 3);
+    }
+
+    [Fact]
+    public async Task Codigo_inexistente_avisa_de_permiso_para_abrir_el_catalogo()
+    {
+        var contexto = Crear(api: ApiDeInicio(estadoCatalogo: 404));
+        await contexto.Vm.IniciarAsync();
+        var elevaciones = 0;
+        contexto.Vm.AbrirCatalogoCodigoCommand.CanExecuteChanged += (_, _) => elevaciones += 1;
+        contexto.Vm.CodigoBusqueda = Codigo;
+
+        await contexto.Vm.BuscarPorCodigoAsync();
+
+        Assert.True(contexto.Vm.AbrirCatalogoCodigoCommand.CanExecute(null));
+        Assert.True(elevaciones > 0);
+    }
+
+    [Fact]
     public async Task Codigo_inexistente_avisa_y_permite_abrir_el_catalogo()
     {
         var contexto = Crear(api: ApiDeInicio(estadoCatalogo: 404));

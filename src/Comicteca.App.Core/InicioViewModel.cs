@@ -317,6 +317,7 @@ public sealed class InicioViewModel : INotifyPropertyChanged
             if (Set(ref _codigoFaltante, value))
             {
                 OnPropertyChanged(nameof(HayFaltaEnCatalogo));
+                (AbrirCatalogoCodigoCommand as ComandoAsync)?.Elevar();
             }
         }
     }
@@ -988,17 +989,20 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(CodigoEncontrada));
         OnPropertyChanged(nameof(TengoEncontrada));
         OnPropertyChanged(nameof(LeidoEncontrada));
+        (AbrirObraEncontradaCommand as ComandoAsync)?.Elevar();
         NotificarPermisosEstado();
     }
 
-    private void NotificarPermisosCodigo()
+    private void NotificarPermisosCodigo() => NotificarPermisos();
+
+    private void NotificarPermisosEstado() => NotificarPermisos();
+
+    private void NotificarPermisos()
     {
         OnPropertyChanged(nameof(PuedeBuscarCodigo));
-    }
-
-    private void NotificarPermisosEstado()
-    {
         OnPropertyChanged(nameof(PuedeCambiarEstado));
+        (BuscarCodigoCommand as ComandoAsync)?.Elevar();
+        (EscanearCodigoCommand as ComandoAsync)?.Elevar();
         (CambiarTengoEncontradaCommand as ComandoAsync)?.Elevar();
         (CambiarLeidoEncontradaCommand as ComandoAsync)?.Elevar();
     }

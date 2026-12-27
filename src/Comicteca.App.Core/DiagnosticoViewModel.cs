@@ -73,8 +73,22 @@ public sealed class DiagnosticoViewModel : INotifyPropertyChanged
     public string EstadoApi
     {
         get => _estadoApi;
-        private set => Set(ref _estadoApi, value);
+        private set
+        {
+            if (Set(ref _estadoApi, value))
+            {
+                OnPropertyChanged(nameof(EstadoSano));
+                OnPropertyChanged(nameof(EstadoConProblemas));
+                OnPropertyChanged(nameof(EstadoSinComprobar));
+            }
+        }
     }
+
+    public bool EstadoSano => EstadoApi == "Sana";
+
+    public bool EstadoConProblemas => EstadoApi == "Con problemas";
+
+    public bool EstadoSinComprobar => EstadoApi == "Sin comprobar";
 
     public string Latencia
     {

@@ -5,37 +5,46 @@
              x:Class="Comicteca.App.Pages.PantallaSinConfiguracionPage"
              Title="Comicteca">
 
-    <Grid RowDefinitions="Auto,*,Auto">
-        <VerticalStackLayout Grid.Row="0" Padding="16,10" Spacing="4">
+    <Grid RowDefinitions="Auto,*">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Padding="16,10">
             <HorizontalStackLayout Spacing="8">
-                <Image Source="marca_tile.png" WidthRequest="40" HeightRequest="40" />
-                <Label Text="Comicteca" FontSize="20" FontAttributes="Bold" VerticalOptions="Center" />
+                <Image Source="marca_tile.png"
+                       WidthRequest="40"
+                       HeightRequest="40"
+                       SemanticProperties.Description="Comicteca" />
+                <Label Text="Comicteca"
+                       FontSize="20"
+                       FontAttributes="Bold"
+                       VerticalOptions="Center" />
             </HorizontalStackLayout>
-        </VerticalStackLayout>
-        <ScrollView Grid.Row="1">
-        <VerticalStackLayout Padding="16" Spacing="12">
-            <Label Text="Falta configurar la sesión"
-                   FontSize="24"
-                   FontAttributes="Bold" />
-            <Label Text="La aplicación no puede mostrar la colección sin los valores de Entra ID y la dirección de la API."
-                   TextColor="{StaticResource Muted}" />
+            <BoxView Grid.Row="0"
+                     Grid.ColumnSpan="2"
+                     HeightRequest="1"
+                     Color="{StaticResource Line}"
+                     VerticalOptions="End" />
+        </Grid>
 
-            <Border Style="{StaticResource Tarjeta}">
-                <VerticalStackLayout Spacing="8">
-                    <Label Text="Faltan estos valores"
-                           FontSize="16"
-                           FontAttributes="Bold" />
-                    <VerticalStackLayout x:Name="Claves" Spacing="4" />
-                    <Label Text="En local se escriben en src/Comicteca.App/appsettings.Local.json, que Git ignora, y el client ID también en Android.props. Los valores del registro están en docs/android.md."
-                           TextColor="{StaticResource Muted}"
-                           FontSize="13" />
-                    <Label Text="Después de escribirlos hay que volver a compilar: el archivo se incrusta en el binario."
-                           TextColor="{StaticResource Muted}"
-                           FontSize="13" />
+        <ScrollView Grid.Row="1">
+            <VerticalStackLayout Padding="16" Spacing="16">
+                <VerticalStackLayout Spacing="4">
+                    <Label Text="Falta configurar la sesión"
+                           Style="{StaticResource TituloPagina}" />
+                    <Label Text="La aplicación no puede mostrar la colección sin los valores de Entra ID y la dirección de la API."
+                           Style="{StaticResource Meta}" />
                 </VerticalStackLayout>
-            </Border>
-        </VerticalStackLayout>
+
+                <Border Style="{StaticResource Tarjeta}">
+                    <VerticalStackLayout Spacing="10">
+                        <Label Text="Faltan estos valores"
+                               Style="{StaticResource TituloSeccion}" />
+                        <VerticalStackLayout x:Name="Claves" Spacing="4" />
+                        <Label Text="En local se escriben en src/Comicteca.App/appsettings.Local.json, que Git ignora, y el client ID también en Android.props. Los valores del registro están en docs/android.md."
+                               Style="{StaticResource Meta}" />
+                        <Label Text="Después de escribirlos hay que volver a compilar: el archivo se incrusta en el binario."
+                               Style="{StaticResource Meta}" />
+                    </VerticalStackLayout>
+                </Border>
+            </VerticalStackLayout>
         </ScrollView>
-        <views:PieApp Grid.Row="2" />
     </Grid>
 </ContentPage>

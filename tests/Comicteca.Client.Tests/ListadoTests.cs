@@ -42,7 +42,7 @@ public sealed class ListadoTests
     [Fact]
     public void El_texto_de_mostrando_cuenta_el_rango()
     {
-        Assert.Equal("0 series", Listado.Mostrando(0, 1));
+        Assert.Equal("0 fichas", Listado.Mostrando(0, 1));
         Assert.Equal("1–24 de 25", Listado.Mostrando(25, 1));
         Assert.Equal("25–25 de 25", Listado.Mostrando(25, 2));
         Assert.Equal("25–25 de 25", Listado.Mostrando(25, 99));

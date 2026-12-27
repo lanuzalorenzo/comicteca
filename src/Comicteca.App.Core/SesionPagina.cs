@@ -16,6 +16,7 @@ public sealed class SesionPagina : INotifyPropertyChanged
 
     private bool _haySesion;
     private bool _operando;
+    private bool _menuAbierto;
     private string? _nombreCuenta;
     private string? _errorSesion;
     private string? _avisoSesion;
@@ -49,11 +50,22 @@ public sealed class SesionPagina : INotifyPropertyChanged
             {
                 OnPropertyChanged(nameof(SinSesion));
                 OnPropertyChanged(nameof(TextoBotonSesion));
+                if (!value)
+                {
+                    MenuAbierto = false;
+                }
             }
         }
     }
 
     public bool SinSesion => !HaySesion;
+
+    /// <summary>Panel de cuenta superpuesto en Android; se cierra al salir.</summary>
+    public bool MenuAbierto
+    {
+        get => _menuAbierto;
+        private set => Set(ref _menuAbierto, value);
+    }
 
     /// <summary>Caducidad del token en vigor; el diagnóstico la muestra.</summary>
     public DateTimeOffset? CaducidadToken => _sesion.CaducidadToken;
@@ -73,8 +85,23 @@ public sealed class SesionPagina : INotifyPropertyChanged
     public string? NombreCuenta
     {
         get => _nombreCuenta;
-        private set => Set(ref _nombreCuenta, value);
+        private set
+        {
+            if (Set(ref _nombreCuenta, value))
+            {
+                OnPropertyChanged(nameof(DescripcionCuenta));
+            }
+        }
     }
+
+    /// <summary>Nombre accesible del botón de cuenta de la cabecera.</summary>
+    public string DescripcionCuenta => string.IsNullOrWhiteSpace(NombreCuenta)
+        ? "Cuenta"
+        : $"Cuenta de {NombreCuenta}";
+
+    public void AbrirMenu() => MenuAbierto = true;
+
+    public void CerrarMenu() => MenuAbierto = false;
 
     public string? ErrorSesion
     {

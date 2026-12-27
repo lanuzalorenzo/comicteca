@@ -9,33 +9,47 @@
              Title="Obra"
              NavigationPage.HasNavigationBar="False">
 
-    <Grid RowDefinitions="Auto,*,Auto">
+    <Grid RowDefinitions="Auto,*">
 
         <views:CabeceraApp x:Name="Cabecera" Grid.Row="0" />
 
         <Grid Grid.Row="1">
 
             <VerticalStackLayout IsVisible="{Binding Cargando}"
-                                 VerticalOptions="Center"
-                                 HorizontalOptions="Center"
+                                 Padding="16"
                                  Spacing="12">
-                <ActivityIndicator IsRunning="{Binding Cargando}"
-                                   Color="{StaticResource Accent}" />
-                <Label Text="{Binding TextoCargando}"
-                       TextColor="{StaticResource Muted}" />
+                <BoxView Style="{StaticResource Esqueleto}"
+                         HeightRequest="28"
+                         WidthRequest="180"
+                         HorizontalOptions="Start" />
+                <BoxView Style="{StaticResource Esqueleto}"
+                         HeightRequest="20"
+                         WidthRequest="120"
+                         HorizontalOptions="Start" />
+                <BoxView Style="{StaticResource Esqueleto}"
+                         HeightRequest="96" />
+                <BoxView Style="{StaticResource Esqueleto}"
+                         HeightRequest="96" />
             </VerticalStackLayout>
 
             <VerticalStackLayout IsVisible="{Binding SinSesion}"
                                  Padding="24"
                                  Spacing="8">
                 <Label Text="Inicia sesión para ver los estados de esta obra."
-                       FontSize="16" />
+                       Style="{StaticResource TituloSeccion}" />
+                <Label Text="Los estados Tengo y Leído se guardan en tu cuenta."
+                       Style="{StaticResource Meta}" />
             </VerticalStackLayout>
 
             <ScrollView IsVisible="{Binding HayError}">
-                <VerticalStackLayout Padding="24" Spacing="12">
-                    <Label Text="{Binding Error}"
-                           TextColor="{StaticResource Warning}" />
+                <VerticalStackLayout Padding="16" Spacing="12">
+                    <Border Style="{StaticResource Aviso}">
+                        <VerticalStackLayout Spacing="8">
+                            <Label Text="Error" Style="{StaticResource Etiqueta}" />
+                            <Label Text="{Binding Error}"
+                                   Style="{StaticResource TextoError}" />
+                        </VerticalStackLayout>
+                    </Border>
                     <Button Text="Reintentar"
                             Command="{Binding ReintentarCommand}"
                             Style="{StaticResource BotonSecundario}" />
@@ -43,86 +57,104 @@
             </ScrollView>
 
             <ScrollView IsVisible="{Binding HayNoExiste}">
-                <VerticalStackLayout Padding="24" Spacing="12">
+                <VerticalStackLayout Padding="16" Spacing="12">
                     <Label Text="{Binding TextoNoExiste}"
-                           TextColor="{StaticResource Muted}" />
+                           Style="{StaticResource TituloSeccion}" />
                     <Button Text="{Binding TextoVolver}"
                             Clicked="AlVolver"
-                            Style="{StaticResource BotonSecundario}"
-                            HorizontalOptions="Start" />
+                            Style="{StaticResource BotonSecundario}" />
                 </VerticalStackLayout>
             </ScrollView>
 
             <ScrollView IsVisible="{Binding MostrarDetalle}">
-                <VerticalStackLayout Padding="16,4,16,16" Spacing="12">
+                <VerticalStackLayout Padding="16" Spacing="12">
 
                     <Button Text="{Binding TextoVolver}"
                             Clicked="AlVolver"
-                            Style="{StaticResource BotonSecundario}"
-                            HorizontalOptions="Start" />
+                            Style="{StaticResource BotonVolver}" />
 
                     <Label Text="{Binding Titulo}"
-                           FontSize="24"
-                           FontAttributes="Bold" />
+                           Style="{StaticResource TituloDetalle}" />
                     <Label Text="{Binding Resumen}"
-                           TextColor="{StaticResource Muted}"
-                           FontSize="13" />
+                           Style="{StaticResource Meta}" />
 
+                    <Border Style="{StaticResource Aviso}"
+                            IsVisible="{Binding HayErrorAccion}">
+                        <Label Text="{Binding ErrorAccion}"
+                               Style="{StaticResource TextoError}" />
+                    </Border>
                     <Label Text="{Binding Mensaje}"
                            IsVisible="{Binding HayMensaje}"
-                           TextColor="{StaticResource AccentHover}" />
-                    <Label Text="{Binding ErrorAccion}"
-                           IsVisible="{Binding HayErrorAccion}"
-                           TextColor="{StaticResource Warning}" />
+                           Style="{StaticResource TextoExito}" />
 
                     <Label Text="No hay fichas de esta obra en el catálogo."
                            IsVisible="{Binding SinFichas}"
-                           TextColor="{StaticResource Muted}" />
+                           Style="{StaticResource Meta}" />
 
                     <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fichas}"
                                          IsVisible="{Binding HayObra}"
-                                         Spacing="8">
+                                         Spacing="12">
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="modelos:FichaObraVista">
-                                <Border Style="{StaticResource Tarjeta}">
-                                    <VerticalStackLayout Spacing="8">
+                                <Border Style="{StaticResource FilaTomo}">
+                                    <VerticalStackLayout Spacing="10">
                                         <Label Text="{Binding Etiqueta}"
-                                               FontSize="16"
-                                               FontAttributes="Bold" />
+                                               Style="{StaticResource TituloTarjeta}" />
                                         <Label Text="{Binding Codigo}"
-                                               FontSize="12"
-                                               TextColor="{StaticResource Muted}" />
+                                               Style="{StaticResource Etiqueta}" />
 
-                                        <HorizontalStackLayout Spacing="8">
-                                            <Button Text="{Binding TextoTengo}"
-                                                    Command="{Binding CambiarTengoCommand}"
-                                                    SemanticProperties.Description="{Binding DescripcionTengo}"
-                                                    Style="{StaticResource BotonSecundario}">
-                                                <Button.Triggers>
-                                                    <DataTrigger TargetType="Button"
-                                                                 Binding="{Binding Tengo}"
-                                                                 Value="True">
-                                                        <Setter Property="BackgroundColor" Value="{StaticResource Accent}" />
-                                                        <Setter Property="TextColor" Value="{StaticResource Paper}" />
-                                                        <Setter Property="BorderColor" Value="{StaticResource Accent}" />
-                                                    </DataTrigger>
-                                                </Button.Triggers>
-                                            </Button>
-                                            <Button Text="{Binding TextoLeido}"
-                                                    Command="{Binding CambiarLeidoCommand}"
-                                                    SemanticProperties.Description="{Binding DescripcionLeido}"
-                                                    Style="{StaticResource BotonSecundario}">
-                                                <Button.Triggers>
-                                                    <DataTrigger TargetType="Button"
-                                                                 Binding="{Binding Leido}"
-                                                                 Value="True">
-                                                        <Setter Property="BackgroundColor" Value="{StaticResource Accent}" />
-                                                        <Setter Property="TextColor" Value="{StaticResource Paper}" />
-                                                        <Setter Property="BorderColor" Value="{StaticResource Accent}" />
-                                                    </DataTrigger>
-                                                </Button.Triggers>
-                                            </Button>
-                                        </HorizontalStackLayout>
+                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                            <Grid>
+                                                <Button Text="{Binding TextoTengo}"
+                                                        Command="{Binding CambiarTengoCommand}"
+                                                        SemanticProperties.Description="{Binding DescripcionTengo}"
+                                                        Style="{StaticResource BotonSecundario}">
+                                                    <Button.Triggers>
+                                                        <DataTrigger TargetType="Button"
+                                                                     Binding="{Binding Tengo}"
+                                                                     Value="True">
+                                                            <Setter Property="BackgroundColor" Value="{StaticResource Accent}" />
+                                                            <Setter Property="TextColor" Value="{StaticResource Paper}" />
+                                                            <Setter Property="BorderColor" Value="{StaticResource Accent}" />
+                                                        </DataTrigger>
+                                                    </Button.Triggers>
+                                                </Button>
+                                                <Label Text="✓"
+                                                       IsVisible="{Binding Tengo}"
+                                                       InputTransparent="True"
+                                                       TextColor="{StaticResource Paper}"
+                                                       FontSize="13"
+                                                       FontAttributes="Bold"
+                                                       HorizontalOptions="End"
+                                                       VerticalOptions="Center"
+                                                       Margin="0,0,12,0" />
+                                            </Grid>
+                                            <Grid Grid.Column="1">
+                                                <Button Text="{Binding TextoLeido}"
+                                                        Command="{Binding CambiarLeidoCommand}"
+                                                        SemanticProperties.Description="{Binding DescripcionLeido}"
+                                                        Style="{StaticResource BotonSecundario}">
+                                                    <Button.Triggers>
+                                                        <DataTrigger TargetType="Button"
+                                                                     Binding="{Binding Leido}"
+                                                                     Value="True">
+                                                            <Setter Property="BackgroundColor" Value="{StaticResource Ok}" />
+                                                            <Setter Property="TextColor" Value="{StaticResource Paper}" />
+                                                            <Setter Property="BorderColor" Value="{StaticResource Ok}" />
+                                                        </DataTrigger>
+                                                    </Button.Triggers>
+                                                </Button>
+                                                <Label Text="✓"
+                                                       IsVisible="{Binding Leido}"
+                                                       InputTransparent="True"
+                                                       TextColor="{StaticResource Paper}"
+                                                       FontSize="13"
+                                                       FontAttributes="Bold"
+                                                       HorizontalOptions="End"
+                                                       VerticalOptions="Center"
+                                                       Margin="0,0,12,0" />
+                                            </Grid>
+                                        </Grid>
                                     </VerticalStackLayout>
                                 </Border>
                             </DataTemplate>
@@ -132,6 +164,8 @@
             </ScrollView>
         </Grid>
 
-        <views:PieApp Grid.Row="2" />
+        <views:MenuCuenta x:Name="Menu"
+                          Grid.RowSpan="2"
+                          NavegarSolicitada="AlNavegarMenu" />
     </Grid>
 </ContentPage>

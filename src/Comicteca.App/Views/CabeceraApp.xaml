@@ -5,8 +5,8 @@
              x:Class="Comicteca.App.Views.CabeceraApp"
              x:DataType="vm:SesionPagina">
 
-    <VerticalStackLayout Spacing="4" Padding="16,10">
-        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+    <Grid RowDefinitions="Auto,Auto,Auto,Auto" BackgroundColor="{StaticResource Paper}">
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto" ColumnSpacing="12" Padding="16,10">
             <HorizontalStackLayout Spacing="8" VerticalOptions="Center">
                 <Image Source="marca_tile.png"
                        WidthRequest="40"
@@ -15,29 +15,43 @@
                 <Label Text="Comicteca"
                        FontSize="20"
                        FontAttributes="Bold"
+                       CharacterSpacing="-0.5"
                        VerticalOptions="Center" />
             </HorizontalStackLayout>
 
-            <HorizontalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Center">
-                <Label Text="{Binding NombreCuenta}"
-                       IsVisible="{Binding HaySesion}"
-                       TextColor="{StaticResource Muted}"
-                       FontSize="12"
-                       VerticalOptions="Center" />
-                <Button Text="{Binding TextoBotonSesion}"
-                        Command="{Binding AlternarSesionCommand}"
-                        IsEnabled="{Binding PuedeAlternarSesion}"
-                        Style="{StaticResource BotonSecundario}" />
-            </HorizontalStackLayout>
+            <Button Grid.Column="1"
+                    Text="Iniciar sesión"
+                    Command="{Binding AlternarSesionCommand}"
+                    IsVisible="{Binding SinSesion}"
+                    IsEnabled="{Binding PuedeAlternarSesion}"
+                    VerticalOptions="Center" />
+
+            <Button Grid.Column="1"
+                    x:Name="BotonCuenta"
+                    Text="{Binding NombreCuenta}"
+                    IsVisible="{Binding HaySesion}"
+                    SemanticProperties.Description="{Binding DescripcionCuenta}"
+                    Clicked="AlPulsarCuenta"
+                    Style="{StaticResource BotonSecundario}"
+                    FontSize="12"
+                    Padding="12,0"
+                    MaximumWidthRequest="150"
+                    LineBreakMode="TailTruncation"
+                    VerticalOptions="Center" />
         </Grid>
 
-        <Label Text="{Binding ErrorSesion}"
+        <Label Grid.Row="1"
+               Text="{Binding ErrorSesion}"
                IsVisible="{Binding HayErrorSesion}"
-               TextColor="{StaticResource Warning}"
-               FontSize="12" />
-        <Label Text="{Binding AvisoSesion}"
+               Style="{StaticResource TextoError}"
+               Margin="16,0,16,6" />
+        <Label Grid.Row="2"
+               Text="{Binding AvisoSesion}"
                IsVisible="{Binding HayAvisoSesion}"
-               TextColor="{StaticResource AccentHover}"
-               FontSize="12" />
-    </VerticalStackLayout>
+               Style="{StaticResource TextoInfo}"
+               Margin="16,0,16,6" />
+        <BoxView Grid.Row="3"
+                 HeightRequest="1"
+                 Color="{StaticResource Line}" />
+    </Grid>
 </ContentView>

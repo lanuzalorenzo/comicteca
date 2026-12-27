@@ -23,7 +23,7 @@
     <dd>@(Configuracion["ApiBaseUrl"] ?? "la misma dirección de la web")</dd>
 
     <dt>Estado de la API</dt>
-    <dd>@_estado</dd>
+    <dd><span class="ui-badge @ClaseEstado">@_estado</span></dd>
 
     <dt>Latencia</dt>
     <dd>@_latencia</dd>
@@ -48,6 +48,12 @@
 
     private static string Version =>
         typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "sin versión";
+
+    private string ClaseEstado => _estado.StartsWith("correcto", StringComparison.Ordinal)
+        ? "ui-badge-ok"
+        : _estado.StartsWith("error", StringComparison.Ordinal) || _estado.StartsWith("sin respuesta", StringComparison.Ordinal)
+            ? "ui-badge-warn"
+            : "ui-badge-neutral";
 
     protected override async Task OnInitializedAsync() => await MedirAsync();
 

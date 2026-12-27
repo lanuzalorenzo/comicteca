@@ -87,6 +87,34 @@ public sealed class SesionPaginaTests
     }
 
     [Fact]
+    public async Task Menu_abre_y_cierra_y_se_cierra_al_perder_sesion()
+    {
+        var contexto = Crear();
+        await contexto.Pagina.IniciarSesionAsync();
+
+        contexto.Pagina.AbrirMenu();
+        Assert.True(contexto.Pagina.MenuAbierto);
+
+        contexto.Pagina.CerrarMenu();
+        Assert.False(contexto.Pagina.MenuAbierto);
+
+        contexto.Pagina.AbrirMenu();
+        await contexto.Pagina.AlternarSesionAsync();
+        Assert.False(contexto.Pagina.MenuAbierto);
+    }
+
+    [Fact]
+    public async Task Descripcion_de_cuenta_para_el_boton_de_la_cabecera()
+    {
+        var contexto = Crear();
+        Assert.Equal("Cuenta", contexto.Pagina.DescripcionCuenta);
+
+        await contexto.Pagina.IniciarSesionAsync();
+
+        Assert.Equal("Cuenta de Cuenta", contexto.Pagina.DescripcionCuenta);
+    }
+
+    [Fact]
     public async Task Restaurar_recupera_la_cuenta()
     {
         var contexto = Crear();

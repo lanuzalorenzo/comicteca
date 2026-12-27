@@ -50,6 +50,30 @@
         }
         else
         {
+            <form class="busqueda-codigo busqueda-destacada" @onsubmit="BuscarCodigoAsync" @onsubmit:preventDefault>
+                <div class="campo">
+                    <label for="biblioteca-codigo">Código EAN/ISBN</label>
+                    <div class="campo-codigo">
+                        <input id="biblioteca-codigo"
+                               type="text"
+                               inputmode="numeric"
+                               autocomplete="off"
+                               placeholder="EAN-13 o ISBN"
+                               @bind="FiltroCodigo"
+                               @bind:event="oninput" />
+                        <button type="submit" class="boton"
+                                disabled="@(Actualizando || GuardandoFicha)">@Mensajes.Buscar</button>
+                        <button type="button" class="boton boton-secundario"
+                                disabled="@(Actualizando || GuardandoFicha)"
+                                @onclick="EscanearFiltroAsync">@Mensajes.Escanear</button>
+                    </div>
+                    @if (ErrorCodigo is not null)
+                    {
+                        <p class="aviso error campo-error" role="alert">@ErrorCodigo</p>
+                    }
+                </div>
+            </form>
+
             <div class="barra-coleccion">
                 <p class="resumen biblioteca-resumen">@Mensajes.Resumen(_pagina.Total)</p>
                 <div class="barra-acciones">
@@ -80,28 +104,9 @@
                 }
             </p>
 
-            <form class="biblioteca-filtros" @onsubmit="BuscarDesdeFormularioAsync" @onsubmit:preventDefault>
-                <h2 class="panel-titulo">Buscar fichas</h2>
+            <form class="biblioteca-filtros" @onsubmit="BuscarFiltrosAsync" @onsubmit:preventDefault>
+                <h2 class="panel-titulo">Filtrar fichas</h2>
                 <div class="biblioteca-filtros-campos">
-                    <div class="campo">
-                        <label for="biblioteca-codigo">Código EAN/ISBN</label>
-                        <div class="campo-codigo">
-                            <input id="biblioteca-codigo"
-                                   type="text"
-                                   inputmode="numeric"
-                                   autocomplete="off"
-                                   placeholder="EAN-13 o ISBN"
-                                   @bind="FiltroCodigo"
-                                   @bind:event="oninput" />
-                            <button type="button" class="boton boton-secundario"
-                                    disabled="@(Actualizando || GuardandoFicha)"
-                                    @onclick="EscanearFiltroAsync">@Mensajes.Escanear</button>
-                        </div>
-                        @if (ErrorCodigo is not null)
-                        {
-                            <p class="aviso error campo-error" role="alert">@ErrorCodigo</p>
-                        }
-                    </div>
                     <div class="campo">
                         <label for="biblioteca-titulo">Título</label>
                         <input id="biblioteca-titulo" type="search" autocomplete="off"
@@ -128,7 +133,7 @@
                     <p class="aviso error campo-error" role="alert">@ErrorFiltros</p>
                 }
                 <div class="acciones">
-                    <button type="submit" class="boton" disabled="@Actualizando">@Mensajes.Buscar</button>
+                    <button type="submit" class="boton" disabled="@Actualizando">@Mensajes.AplicarFiltros</button>
                     <button type="button" class="boton boton-secundario" disabled="@Actualizando" @onclick="LimpiarFiltrosAsync">
                         Limpiar filtros
                     </button>
@@ -153,7 +158,16 @@
                 {
                     @if (CodigoFaltante is null)
                     {
-                        <p class="aviso">@Mensajes.TextoVacio</p>
+                        <div class="vacio">
+                            <p class="vacio-etiqueta">@Mensajes.Titulo</p>
+                            <p class="vacio-titulo">Sin resultados</p>
+                            <p>@Mensajes.TextoVacio</p>
+                            @if (HayFiltrosActivos)
+                            {
+                                <button type="button" class="boton boton-secundario" disabled="@Actualizando"
+                                        @onclick="LimpiarFiltrosAsync">Quitar filtros</button>
+                            }
+                        </div>
                     }
                 }
                 else
@@ -598,6 +612,15 @@
     private string? CodigoFaltante { get; set; }
     private string? CodigoEncontrado { get; set; }
 
+    private bool HayFiltrosActivos =>
+        !string.IsNullOrWhiteSpace(FiltroCodigo) ||
+        !string.IsNullOrWhiteSpace(FiltroTitulo) ||
+        !string.IsNullOrWhiteSpace(FiltroColeccion) ||
+        !string.IsNullOrWhiteSpace(FiltroEditorial) ||
+        !string.IsNullOrWhiteSpace(FiltroNumero) ||
+        ConsultaCodigo is not null ||
+        ConsultaNumero is not null;
+
     private bool Operando { get; set; }
     private Guid? FichaEditandoId { get; set; }
     private string TituloDialogoFicha { get; set; } = "Nueva ficha";
@@ -761,12 +784,11 @@
         await CargarAsync(1, esInicial: true);
     }
 
-    private async Task BuscarDesdeFormularioAsync()
+    private async Task BuscarCodigoAsync()
     {
         ErrorAccion = null;
         Mensaje = null;
         ErrorCodigo = null;
-        ErrorFiltros = null;
         CodigoFaltante = null;
         CodigoEncontrado = null;
 
@@ -786,6 +808,17 @@
         {
             ConsultaCodigo = null;
         }
+
+        await CargarAsync(1);
+    }
+
+    private async Task BuscarFiltrosAsync()
+    {
+        ErrorAccion = null;
+        Mensaje = null;
+        ErrorFiltros = null;
+        CodigoFaltante = null;
+        CodigoEncontrado = null;
 
         if (!string.IsNullOrWhiteSpace(FiltroNumero))
         {
@@ -810,6 +843,9 @@
             return;
         }
 
+        FiltroCodigo = string.Empty;
+        ConsultaCodigo = null;
+        ErrorCodigo = null;
         await CargarAsync(1);
     }
 
@@ -980,7 +1016,7 @@
         }
 
         FiltroCodigo = leido.Codigo;
-        await BuscarDesdeFormularioAsync();
+        await BuscarCodigoAsync();
     }
 
     private async Task EscanearFichaAsync()

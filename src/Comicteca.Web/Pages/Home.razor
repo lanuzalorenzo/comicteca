@@ -34,7 +34,7 @@
             <h1>@MiColeccion.Titulo</h1>
             @if (!Cargando && Error is null)
             {
-                <p class="editorial">@ResumenEstados</p>
+                <p class="editorial resumen-estados"><span class="resumen-tengo">@MiColeccion.Tengo: @_coleccion.TotalTengo</span><span class="resumen-separador"> · </span><span class="resumen-leido">@MiColeccion.Leido: @_coleccion.TotalLeido</span></p>
             }
         </header>
 
@@ -49,10 +49,10 @@
                            placeholder="EAN-13 o ISBN"
                            @bind="Codigo"
                            @bind:event="oninput" />
+                    <button type="submit" class="boton" disabled="@BuscandoCodigo">Buscar</button>
                     <button type="button" class="boton boton-secundario"
                             disabled="@BuscandoCodigo"
                             @onclick="EscanearCodigoAsync">@MiColeccion.Escanear</button>
-                    <button type="submit" class="boton" disabled="@BuscandoCodigo">Buscar</button>
                 </div>
             </div>
         </form>
@@ -77,15 +77,17 @@
                 <p class="biblioteca-codigo">@MiColeccion.Codigo(FichaEncontrada)</p>
                 <div class="estados-ficha">
                     <button type="button"
-                            class="estado-toggle @(FichaEncontrada.Tengo ? "activo" : "")"
+                            class="estado-toggle estado-tengo @(FichaEncontrada.Tengo ? "activo" : "")"
                             aria-pressed="@(FichaEncontrada.Tengo ? "true" : "false")"
+                            aria-label="@MiColeccion.Tengo"
                             disabled="@GuardandoEstado"
                             @onclick="() => CambiarEstadoEncontradaAsync(!FichaEncontrada.Tengo, FichaEncontrada.Leido)">
                         @MiColeccion.Tengo
                     </button>
                     <button type="button"
-                            class="estado-toggle @(FichaEncontrada.Leido ? "activo" : "")"
+                            class="estado-toggle estado-leido @(FichaEncontrada.Leido ? "activo" : "")"
                             aria-pressed="@(FichaEncontrada.Leido ? "true" : "false")"
+                            aria-label="@MiColeccion.Leido"
                             disabled="@GuardandoEstado"
                             @onclick="() => CambiarEstadoEncontradaAsync(FichaEncontrada.Tengo, !FichaEncontrada.Leido)">
                         @MiColeccion.Leido
@@ -138,7 +140,7 @@
                        inert="@(FiltrosVisibles ? null : "inert")">
                     <h2 class="panel-titulo" id="titulo-filtros">Filtros</h2>
                     <label class="campo" for="filtro-texto">
-                        Buscar por título o editorial
+                        <span class="campo-etiqueta">Buscar por título o editorial</span>
                         <input id="filtro-texto"
                                class="buscador"
                                type="search"
@@ -148,7 +150,7 @@
                                @bind:after="FiltrarAsync" />
                     </label>
                     <label class="campo" for="filtro-editorial">
-                        Filtrar por editorial
+                        <span class="campo-etiqueta">Filtrar por editorial</span>
                         <select id="filtro-editorial" class="filtro" @bind="EditorialFiltro" @bind:after="FiltrarAsync">
                             <option value="">Todas las editoriales</option>
                             @foreach (var editorial in Editoriales)
@@ -213,7 +215,19 @@
 
                         @if (!HayGrupos)
                         {
-                            <p class="aviso">@TextoVacio</p>
+                            <div class="vacio">
+                                <p class="vacio-etiqueta">@MiColeccion.Titulo</p>
+                                <p class="vacio-titulo">@(HayFiltrosActivos ? "Sin coincidencias" : "Colección vacía")</p>
+                                <p>@TextoVacio</p>
+                                @if (HayFiltrosActivos)
+                                {
+                                    <button type="button" class="boton boton-secundario" @onclick="LimpiarFiltrosAsync">Quitar filtros</button>
+                                }
+                                else
+                                {
+                                    <a class="boton boton-secundario" href="biblioteca">@MiColeccion.AbrirCatalogo</a>
+                                }
+                            </div>
                         }
                     </div>
                 </div>
@@ -243,8 +257,9 @@
     private string? ErrorEstado { get; set; }
     private string? MensajeEstado { get; set; }
 
-    private string ResumenEstados =>
-        $"{MiColeccion.Tengo}: {_coleccion.TotalTengo} · {MiColeccion.Leido}: {_coleccion.TotalLeido}";
+    private bool HayFiltrosActivos =>
+        !string.IsNullOrWhiteSpace(Filtro) ||
+        !string.IsNullOrWhiteSpace(Listado.EditorialParaConsulta(EditorialFiltro));
 
     private List<string> Editoriales => Listado.Editoriales(_coleccion.Editoriales);
 
@@ -289,6 +304,15 @@
 
     protected override async Task OnInitializedAsync()
     {
+        try
+        {
+            FiltrosVisibles = await JS.InvokeAsync<bool>("comictecaEsEscritorio");
+        }
+        catch (JSException)
+        {
+            FiltrosVisibles = false;
+        }
+
         var estado = await EstadoDeAutenticacion.GetAuthenticationStateAsync();
         if (estado.User.Identity?.IsAuthenticated == true)
         {

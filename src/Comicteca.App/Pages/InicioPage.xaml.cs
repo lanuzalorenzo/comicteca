@@ -1,4 +1,5 @@
 using Comicteca.App.Core;
+using Comicteca.App.Servicios;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Comicteca.App.Pages;
@@ -15,6 +16,7 @@ public partial class InicioPage : ContentPage, IInteraccion
         _servicios = servicios;
         BindingContext = vm;
         Cabecera.BindingContext = vm.Sesion;
+        Menu.BindingContext = vm.Sesion;
         vm.Interaccion = this;
     }
 
@@ -28,24 +30,26 @@ public partial class InicioPage : ContentPage, IInteraccion
     protected override void OnDisappearing()
     {
         base.OnDisappearing();
+        _vm.Sesion.CerrarMenu();
         _vm.Desactivar();
     }
 
-    private async void AlAbrirDiagnostico(object? sender, EventArgs e)
+    protected override bool OnBackButtonPressed()
     {
-        await Navigation.PushAsync(_servicios.GetRequiredService<DiagnosticoPage>());
+        if (_vm.Sesion.MenuAbierto)
+        {
+            _vm.Sesion.CerrarMenu();
+            return true;
+        }
+
+        return base.OnBackButtonPressed();
     }
 
-    private async void AlAbrirCuarentena(object? sender, EventArgs e)
-    {
-        await Navigation.PushAsync(_servicios.GetRequiredService<CuarentenaPage>());
-    }
+    private void AlAlternarFiltros(object? sender, EventArgs e) =>
+        PanelFiltros.IsVisible = !PanelFiltros.IsVisible;
 
-    private async void AlAbrirBiblioteca(object? sender, EventArgs e)
-    {
-        var pagina = _servicios.GetRequiredService<BibliotecaPage>();
-        await Navigation.PushAsync(pagina);
-    }
+    private async void AlNavegarMenu(object? sender, string destino) =>
+        await NavegacionApp.IrAsync(Navigation, _servicios, destino, GetType());
 
     private void AlEnfocar(object? sender, FocusEventArgs e)
     {
