@@ -55,6 +55,13 @@ body {
     outline: none;
 }
 
+/* FocusOnNavigate enfoca el titular al cambiar de página; el salto de
+   contexto no debe dibujar un recuadro sobre un encabezado no interactivo. */
+.contenido h1:focus,
+.contenido h2:focus {
+    outline: none;
+}
+
 .entrada {
     display: grid;
     flex: 1;
@@ -336,7 +343,7 @@ body {
 }
 
 .barra-coleccion .barra-acciones {
-    margin: 0;
+    margin: 0 0 0 auto;
 }
 
 .filtro {
@@ -360,7 +367,6 @@ body {
     display: flex;
     align-items: center;
     gap: 0.5rem;
-    min-height: 2rem;
     margin: 0;
     color: var(--muted);
     font-size: 12px;
@@ -1167,7 +1173,136 @@ body {
 }
 
 .biblioteca-acciones-ficha .boton {
-    flex: 1 1 auto;
+    flex: 0 0 auto;
+    white-space: nowrap;
+}
+
+/* Fuentes externas: sección secundaria del Catálogo. */
+.biblioteca-fuentes {
+    display: grid;
+    gap: 16px;
+    margin-top: 48px;
+    padding-top: 24px;
+    border-top: 1px solid var(--line);
+}
+
+.biblioteca-fuentes-cabecera {
+    display: grid;
+    gap: 8px;
+    max-width: 68ch;
+}
+
+.biblioteca-seccion-titulo {
+    margin: 0;
+    font-size: clamp(1.25rem, 2.5vw, 1.5rem);
+    font-weight: 720;
+    letter-spacing: -0.05em;
+    line-height: 1.3;
+}
+
+.biblioteca-fuentes-cabecera .biblioteca-ayuda {
+    margin: 0;
+}
+
+.biblioteca-fuentes-vacio {
+    display: grid;
+    gap: 4px;
+    padding: 16px 24px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+}
+
+.biblioteca-fuentes-lista,
+.biblioteca-subseccion .biblioteca-lista {
+    grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
+}
+
+.biblioteca-fuente,
+.biblioteca-conflicto,
+.biblioteca-ejecucion {
+    display: grid;
+    align-content: start;
+    gap: 0.4rem;
+    padding: clamp(16px, 1.6vw, 24px);
+    background: var(--surface);
+    border: 1px solid var(--line);
+}
+
+.biblioteca-etiqueta {
+    margin: 0;
+    color: var(--accent-hover);
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: .14em;
+    line-height: 1.5;
+    text-transform: uppercase;
+    overflow-wrap: anywhere;
+}
+
+.biblioteca-fuentes-vacio .aviso,
+.biblioteca-subseccion > .aviso {
+    margin: 0;
+    padding: 0;
+}
+
+.biblioteca-subseccion {
+    display: grid;
+    gap: 12px;
+    padding-top: 24px;
+    border-top: 1px solid var(--line);
+}
+
+.biblioteca-subtitulo {
+    margin: 0;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 750;
+    letter-spacing: .15em;
+    text-transform: uppercase;
+}
+
+.biblioteca-candidatos,
+.biblioteca-mapeos {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 0.5rem;
+    font-size: 12px;
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
+.biblioteca-candidatos {
+    margin-top: 0.25rem;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--line);
+}
+
+.biblioteca-candidatos li,
+.biblioteca-mapeos li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+}
+
+.biblioteca-mapeos li {
+    padding: 0.5rem 0.75rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+}
+
+.biblioteca-mapeos li span {
+    flex: 1 1 12rem;
+    min-width: 0;
+}
+
+.biblioteca-candidatos .boton,
+.biblioteca-mapeos .boton {
+    min-height: 44px;
+    padding: 0 0.75rem;
 }
 
 .dialogo-ancho {

@@ -219,6 +219,41 @@ public sealed class TransaccionesEnUnaConexionTests : IDisposable
     }
 
     [Fact]
+    public async Task Recuperar_tomos_heredados_usa_una_conexion_y_confirma_la_transaccion()
+    {
+        var ruta = RutaNueva();
+        await using (var db = await CrearBaseAsync(ruta))
+        {
+            var serie = new Serie(Guid.NewGuid(), "Serie heredada", "Editorial X");
+            db.Series.Add(serie);
+            await db.SaveChangesAsync();
+            var tomoId = Guid.NewGuid();
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT INTO "Tomos" ("Id", "SerieId", "FichaBibliotecaId", "NumeroHeredado", "EdicionHeredada", "Codigo")
+                VALUES ({tomoId}, {serie.Id}, NULL, {1}, {"Rústica"}, {EanUno});
+                """);
+        }
+
+        var conexiones = new ContadorDeConexiones();
+        var comandos = new ContadorDeComandos();
+        var transacciones = new ContadorDeTransacciones();
+
+        await using (var db = Abrir(ruta, conexiones, comandos, transacciones))
+        {
+            Reiniciar(conexiones, comandos, transacciones);
+            Assert.Equal(1, await RecuperacionDeColeccionHeredada.RecuperarAsync(db));
+            ExigirComprometida("recuperación de tomos heredados", conexiones, comandos, transacciones, 5);
+        }
+
+        await using (var db = Abrir(ruta, conexiones, comandos, transacciones))
+        {
+            Reiniciar(conexiones, comandos, transacciones);
+            Assert.Equal(0, await RecuperacionDeColeccionHeredada.RecuperarAsync(db));
+            ExigirRevertida("recuperación sin pendientes", conexiones, comandos, transacciones, 1);
+        }
+    }
+
+    [Fact]
     public async Task Un_fallo_al_guardar_revierte_la_importacion_y_cierra_la_conexion()
     {
         var ruta = RutaNueva();

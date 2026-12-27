@@ -84,7 +84,12 @@ public static class Fuentes
     public const string Titulo = "Fuentes y sincronización";
     public const string Cargando = "Cargando fuentes…";
     public const string Error = "No se pudieron consultar las fuentes. Inténtalo de nuevo.";
+    public const string Reintentar = "Reintentar fuentes";
+    public const string Explicacion =
+        "Las fuentes externas son conectores con catálogos editoriales que se configuran fuera de la aplicación para traer datos al Catálogo local. No recuperan la colección personal.";
     public const string SinFuentes = "No hay fuentes externas configuradas.";
+    public const string SinFuentesAyuda =
+        "El Catálogo se mantiene a mano o con la importación CSV. Configura una fuente solo si quieres sincronizar novedades editoriales.";
     public const string SinConfigurada = "No configurada";
     public const string Sincronizar = "Sincronizar fuentes";
     public const string SincronizarFuente = "Sincronizar";
@@ -109,6 +114,7 @@ public static class Fuentes
     public const string ErrorSincronizar = "No se pudo completar la sincronización.";
     public const string ErrorResolver = "No se pudo resolver el conflicto.";
     public const string ErrorRetirarMapeo = "No se pudo retirar el mapeo.";
+    public const string CargandoProcedencia = "Cargando procedencia…";
     public const string ErrorProcedencia = "No se pudo consultar la procedencia de la ficha.";
     public const string SinFuentesActivas = "No hay fuentes activas que sincronizar.";
     public const string FuenteNoEncontrada = "La fuente externa no está configurada.";

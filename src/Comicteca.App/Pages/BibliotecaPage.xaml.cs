@@ -25,8 +25,15 @@ public partial class BibliotecaPage : ContentPage, IInteraccion
     {
         base.OnAppearing();
         _vm.Activar();
-        await _vm.IniciarAsync();
-        await _vm.CargarFuentesAsync();
+        try
+        {
+            await _vm.IniciarAsync(conFuentes: true);
+        }
+        catch (Exception)
+        {
+            // Los ViewModels ya registran y muestran sus errores; aquí solo se
+            // evita que una excepción en un evento async void tumbe la página.
+        }
     }
 
     protected override void OnDisappearing()
