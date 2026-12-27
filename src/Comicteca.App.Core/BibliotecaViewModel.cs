@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Microsoft.Extensions.Logging;
+using MensajesFuentes = Comicteca.Client.Fuentes;
 
 namespace Comicteca.App.Core;
 
@@ -67,6 +68,154 @@ public sealed class ErrorImportacionVista(ErrorImportacionBibliotecaDto error)
 }
 
 /// <summary>
+/// Base de las vistas de fuentes y conflictos con una habilitación que se
+/// actualiza cuando cambia el estado de la pantalla.
+/// </summary>
+public abstract class VistaOperable : INotifyPropertyChanged
+{
+    private bool _habilitado = true;
+
+    public bool Habilitado
+    {
+        get => _habilitado;
+        internal set
+        {
+            if (_habilitado == value)
+            {
+                return;
+            }
+
+            _habilitado = value;
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(Habilitado)));
+        }
+    }
+
+    public event PropertyChangedEventHandler? PropertyChanged;
+}
+
+/// <summary>Fuente externa con su estado y comando de sincronización manual.</summary>
+public sealed class FuenteExternaVista(FuenteExternaDto dto) : VistaOperable
+{
+    public FuenteExternaDto Dto { get; } = dto;
+
+    public string Alias { get; } = dto.Alias;
+
+    public string Formato { get; } = Fuentes.FormatoFuente(dto.Formato);
+
+    public string EstadoVisible { get; } = Fuentes.EstadoVisible(dto);
+
+    public bool Configurada { get; } = dto.Configurada;
+
+    public bool Activa { get; } = dto.Activa;
+
+    public string? UltimoError { get; } = string.IsNullOrWhiteSpace(dto.UltimoError) ? null : dto.UltimoError;
+
+    public bool HayError => UltimoError is not null;
+
+    public string TextoTipo => $"{Formato} · {(Activa ? Fuentes.Activa : Fuentes.Inactiva)}";
+
+    public string TextoSincronizar { get; } = Fuentes.SincronizarFuente;
+
+    public ICommand SincronizarCommand { get; internal set; } = null!;
+}
+
+/// <summary>Ficha candidata a la que se puede vincular un posible duplicado.</summary>
+public sealed class CandidatoConflictoVista(Guid id, string texto) : VistaOperable
+{
+    public Guid Id { get; } = id;
+
+    public string Texto { get; } = texto;
+
+    public string TextoVincular { get; } = Fuentes.Vincular;
+
+    public ICommand VincularCommand { get; internal set; } = null!;
+}
+
+/// <summary>Conflicto pendiente con las acciones que admite su tipo.</summary>
+public sealed class ConflictoVista(ConflictoSincronizacionDto dto) : VistaOperable
+{
+    public ConflictoSincronizacionDto Dto { get; } = dto;
+
+    public Guid Id { get; } = dto.Id;
+
+    public string AliasFuente { get; } = dto.AliasFuente;
+
+    public string IdentificadorExterno { get; } = dto.IdentificadorExterno;
+
+    public string TipoTexto { get; } = Fuentes.TipoConflicto(dto.Tipo);
+
+    public string EstadoTexto { get; } = Fuentes.EstadoConflicto(dto.Estado);
+
+    public string Detalle { get; } = Fuentes.DetalleConflicto(dto);
+
+    public string? UrlOrigen { get; } = string.IsNullOrWhiteSpace(dto.UrlOrigen) ? null : dto.UrlOrigen;
+
+    public bool HayUrlOrigen => UrlOrigen is not null;
+
+    public bool Pendiente { get; } = string.Equals(dto.Estado, "pendiente", StringComparison.OrdinalIgnoreCase);
+
+    public bool PuedeAplicar { get; } = string.Equals(dto.Estado, "pendiente", StringComparison.OrdinalIgnoreCase)
+        && dto.FichaBibliotecaId is not null;
+
+    public bool PuedeCrear { get; } = string.Equals(dto.Estado, "pendiente", StringComparison.OrdinalIgnoreCase)
+        && string.Equals(dto.Tipo, "posibleDuplicado", StringComparison.OrdinalIgnoreCase);
+
+    public CandidatoConflictoVista[] Candidatos { get; } = dto.CandidatosIds
+        .Select(id => new CandidatoConflictoVista(id, $"Ficha {id:D}"))
+        .ToArray();
+
+    public bool HayCandidatos => Candidatos.Length > 0;
+
+    public string TextoAplicar { get; } = Fuentes.Aplicar;
+
+    public string TextoDescartar { get; } = Fuentes.Descartar;
+
+    public string TextoCrear { get; } = Fuentes.Crear;
+
+    public ICommand AplicarCommand { get; internal set; } = null!;
+
+    public ICommand DescartarCommand { get; internal set; } = null!;
+
+    public ICommand CrearCommand { get; internal set; } = null!;
+}
+
+/// <summary>Ejecución de sincronización preparada para el listado.</summary>
+public sealed class EjecucionVista(EjecucionSincronizacionDto dto)
+{
+    public EjecucionSincronizacionDto Dto { get; } = dto;
+
+    public string Titulo { get; } = $"{dto.AliasFuente} · {Fuentes.EstadoEjecucion(dto.Estado)}";
+
+    public string FechaTexto { get; } = Fuentes.Fecha(dto.FechaInicioUtc);
+
+    public string Resumen { get; } = Fuentes.ResumenEjecucion(dto);
+
+    public string? MensajeError { get; } = string.IsNullOrWhiteSpace(dto.MensajeError) ? null : dto.MensajeError;
+
+    public bool HayError => MensajeError is not null;
+}
+
+/// <summary>Mapeo externo de una ficha con la acción de retirarlo.</summary>
+public sealed class MapeoVista(MapeoExternoDto dto) : VistaOperable
+{
+    public MapeoExternoDto Dto { get; } = dto;
+
+    public Guid Id { get; } = dto.Id;
+
+    public string AliasFuente { get; } = dto.AliasFuente;
+
+    public string IdentificadorExterno { get; } = dto.IdentificadorExterno;
+
+    public string Detalle { get; } = Fuentes.DetalleMapeo(dto);
+
+    public bool Obsoleta { get; } = dto.Obsoleta;
+
+    public string TextoRetirar { get; } = Fuentes.RetirarMapeo;
+
+    public ICommand RetirarCommand { get; internal set; } = null!;
+}
+
+/// <summary>
 /// Catálogo canónico de fichas: listado y búsqueda paginada de 24, detalle,
 /// alta, edición, baja e importación CSV. Se mantiene desde administración y
 /// es independiente de los estados de cada cuenta.
@@ -127,6 +276,17 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
     private string _formularioCodigo = string.Empty;
     private string _csvImportacion = string.Empty;
 
+    private bool _cargandoFuentes;
+    private bool _sincronizando;
+    private string? _errorFuentes;
+    private string? _mensajeFuentes;
+    private string? _errorConflictos;
+    private string? _errorProcedencia;
+    private string? _mensajeProcedencia;
+    private bool _procedenciaCargada;
+    private bool _cargandoProcedencia;
+    private string? _camposCorregidos;
+
     public BibliotecaViewModel(
         ClienteApi api,
         SesionPagina sesion,
@@ -161,6 +321,9 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
         ImportarCsvCommand = new ComandoAsync(ImportarCsvAsync, () => !Importando && !Operando);
         EscanearFiltroCommand = new ComandoAsync(EscanearFiltroAsync, () => PuedeBuscar);
         EscanearFormularioCommand = new ComandoAsync(EscanearFormularioAsync, () => PuedeGuardar && FormularioVisible);
+        SincronizarFuentesCommand = new ComandoAsync(
+            () => SincronizarFuentesAsync(null),
+            () => PuedeSincronizar);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -199,9 +362,21 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
 
     public ICommand EscanearFormularioCommand { get; }
 
+    public ICommand SincronizarFuentesCommand { get; }
+
     public ObservableCollection<FichaBibliotecaVista> Fichas { get; } = [];
 
     public ObservableCollection<ErrorImportacionVista> ErroresImportacion { get; } = [];
+
+    public ObservableCollection<FuenteExternaVista> Fuentes { get; } = [];
+
+    public ObservableCollection<ConflictoVista> Conflictos { get; } = [];
+
+    public ObservableCollection<EjecucionVista> Ejecuciones { get; } = [];
+
+    public ObservableCollection<MapeoVista> Mapeos { get; } = [];
+
+    public ObservableCollection<string> CamposCorregidos { get; } = [];
 
     public bool HaySesion => Sesion.HaySesion;
 
@@ -615,6 +790,577 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
         }
     }
 
+    public string TextoFuentesTitulo => MensajesFuentes.Titulo;
+
+    public string TextoFuentesCargando => MensajesFuentes.Cargando;
+
+    public string TextoFuentesSinFuentes => MensajesFuentes.SinFuentes;
+
+    public string TextoFuentesSincronizar => MensajesFuentes.Sincronizar;
+
+    public string TextoFuentesSincronizarFuente => MensajesFuentes.SincronizarFuente;
+
+    public string TextoFuentesSincronizando => MensajesFuentes.Sincronizando;
+
+    public string TextoFuentesConflictos => MensajesFuentes.Conflictos;
+
+    public string TextoFuentesSinConflictos => MensajesFuentes.SinConflictos;
+
+    public string TextoFuentesEjecuciones => MensajesFuentes.Ejecuciones;
+
+    public string TextoFuentesSinEjecuciones => MensajesFuentes.SinEjecuciones;
+
+    public string TextoFuentesProcedencia => MensajesFuentes.Procedencia;
+
+    public string TextoFuentesMapeos => MensajesFuentes.Mapeos;
+
+    public string TextoFuentesSinMapeos => MensajesFuentes.SinMapeos;
+
+    public string TextoFuentesCorregidos => MensajesFuentes.Corregidos;
+
+    public string TextoFuentesSinCorrecciones => MensajesFuentes.SinCorrecciones;
+
+    public string TextoFuentesAplicar => MensajesFuentes.Aplicar;
+
+    public string TextoFuentesDescartar => MensajesFuentes.Descartar;
+
+    public string TextoFuentesVincular => MensajesFuentes.Vincular;
+
+    public string TextoFuentesCrear => MensajesFuentes.Crear;
+
+    public string TextoFuentesRetirarMapeo => MensajesFuentes.RetirarMapeo;
+
+    public bool CargandoFuentes
+    {
+        get => _cargandoFuentes;
+        private set
+        {
+            if (Set(ref _cargandoFuentes, value))
+            {
+                NotificarFuentes();
+                NotificarPermisos();
+            }
+        }
+    }
+
+    public bool Sincronizando
+    {
+        get => _sincronizando;
+        private set
+        {
+            if (Set(ref _sincronizando, value))
+            {
+                NotificarPermisos();
+            }
+        }
+    }
+
+    public string? ErrorFuentes
+    {
+        get => _errorFuentes;
+        private set
+        {
+            if (Set(ref _errorFuentes, value))
+            {
+                OnPropertyChanged(nameof(HayErrorFuentes));
+            }
+        }
+    }
+
+    public bool HayErrorFuentes => !string.IsNullOrWhiteSpace(ErrorFuentes);
+
+    public string? MensajeFuentes
+    {
+        get => _mensajeFuentes;
+        private set
+        {
+            if (Set(ref _mensajeFuentes, value))
+            {
+                OnPropertyChanged(nameof(HayMensajeFuentes));
+            }
+        }
+    }
+
+    public bool HayMensajeFuentes => !string.IsNullOrWhiteSpace(MensajeFuentes);
+
+    public string? ErrorConflictos
+    {
+        get => _errorConflictos;
+        private set
+        {
+            if (Set(ref _errorConflictos, value))
+            {
+                OnPropertyChanged(nameof(HayErrorConflictos));
+            }
+        }
+    }
+
+    public bool HayErrorConflictos => !string.IsNullOrWhiteSpace(ErrorConflictos);
+
+    public string? ErrorProcedencia
+    {
+        get => _errorProcedencia;
+        private set
+        {
+            if (Set(ref _errorProcedencia, value))
+            {
+                OnPropertyChanged(nameof(HayErrorProcedencia));
+            }
+        }
+    }
+
+    public bool HayErrorProcedencia => !string.IsNullOrWhiteSpace(ErrorProcedencia);
+
+    public string? MensajeProcedencia
+    {
+        get => _mensajeProcedencia;
+        private set
+        {
+            if (Set(ref _mensajeProcedencia, value))
+            {
+                OnPropertyChanged(nameof(HayMensajeProcedencia));
+            }
+        }
+    }
+
+    public bool HayMensajeProcedencia => !string.IsNullOrWhiteSpace(MensajeProcedencia);
+
+    public bool CargandoProcedencia
+    {
+        get => _cargandoProcedencia;
+        private set
+        {
+            if (Set(ref _cargandoProcedencia, value))
+            {
+                OnPropertyChanged(nameof(MostrarSinMapeos));
+                OnPropertyChanged(nameof(MostrarSinCorrecciones));
+            }
+        }
+    }
+
+    public bool ProcedenciaCargada
+    {
+        get => _procedenciaCargada;
+        private set
+        {
+            if (Set(ref _procedenciaCargada, value))
+            {
+                OnPropertyChanged(nameof(MostrarSinMapeos));
+                OnPropertyChanged(nameof(MostrarSinCorrecciones));
+            }
+        }
+    }
+
+    public string CamposCorregidosTexto
+    {
+        get => _camposCorregidos ?? string.Empty;
+        private set => Set(ref _camposCorregidos, value);
+    }
+
+    public bool HayFuentes => Fuentes.Count > 0;
+
+    public bool MostrarSinFuentes => HaySesion && !CargandoFuentes && !HayErrorFuentes && !HayFuentes;
+
+    public bool HayConflictos => Conflictos.Count > 0;
+
+    public bool MostrarSinConflictos => HaySesion && !CargandoFuentes && !HayErrorFuentes && !HayConflictos;
+
+    public bool HayEjecuciones => Ejecuciones.Count > 0;
+
+    public bool MostrarSinEjecuciones => HaySesion && !CargandoFuentes && !HayErrorFuentes && !HayEjecuciones;
+
+    public bool HayMapeos => Mapeos.Count > 0;
+
+    public bool MostrarSinMapeos => ProcedenciaCargada && !CargandoProcedencia && !HayErrorProcedencia && !HayMapeos;
+
+    public bool HayCamposCorregidos => CamposCorregidos.Count > 0;
+
+    public bool MostrarSinCorrecciones => ProcedenciaCargada && !CargandoProcedencia
+        && !HayErrorProcedencia && !HayCamposCorregidos;
+
+    public bool PuedeSincronizar => HaySesion && !Sincronizando && !Operando && !Guardando
+        && !Importando && !CargandoFuentes;
+
+    public bool PuedeResolver => HaySesion && !Sincronizando && !Operando && !Guardando && !Importando;
+
+    /// <summary>
+    /// Carga fuentes, conflictos pendientes y últimas ejecuciones sin tumbar el
+    /// catálogo si la administración de fuentes no está disponible.
+    /// </summary>
+    public async Task CargarFuentesAsync(CancellationToken ct = default)
+    {
+        if (!HaySesion)
+        {
+            return;
+        }
+
+        CargandoFuentes = true;
+        ErrorFuentes = null;
+        ErrorConflictos = null;
+
+        try
+        {
+            await RecargarFuentesAsync(ct);
+        }
+        catch (SesionCaducadaException)
+        {
+            await Sesion.CaducarAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is ErrorApiException or HttpRequestException)
+        {
+            ErrorFuentes = MensajesFuentes.Error;
+        }
+        finally
+        {
+            CargandoFuentes = false;
+        }
+    }
+
+    /// <summary>Sincroniza todas las fuentes activas o solo la indicada.</summary>
+    public async Task SincronizarFuentesAsync(string? alias = null, CancellationToken ct = default)
+    {
+        if (!HaySesion || !PuedeSincronizar)
+        {
+            return;
+        }
+
+        Sincronizando = true;
+        ErrorFuentes = null;
+        MensajeFuentes = null;
+        ErrorConflictos = null;
+
+        try
+        {
+            var resultado = await _api.SincronizarFuentesAsync(alias, ct);
+            MensajeFuentes = MensajesFuentes.SincronizacionCompletada(resultado.Ejecuciones.Length);
+            await RecargarFuentesAsync(ct);
+            _listaCargada = false;
+            if (ViendoDetalle && FichaActual is not null)
+            {
+                await RecargarFichaActualAsync(ct);
+            }
+            else if (!FormularioVisible && !HayError)
+            {
+                await CargarConFiltrosAsync(Pagina, ct);
+            }
+        }
+        catch (SesionCaducadaException)
+        {
+            await Sesion.CaducarAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (ErrorApiException ex) when (ex.Estado == 404)
+        {
+            ErrorFuentes = MensajesFuentes.FuenteNoEncontrada;
+        }
+        catch (ErrorApiException ex)
+        {
+            ErrorFuentes = string.IsNullOrWhiteSpace(ex.Message)
+                ? MensajesFuentes.ErrorSincronizar
+                : $"{MensajesFuentes.ErrorSincronizar} {ex.Message}";
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException)
+        {
+            ErrorFuentes = MensajesFuentes.ErrorSincronizar;
+        }
+        finally
+        {
+            Sincronizando = false;
+        }
+    }
+
+    /// <summary>Resuelve un conflicto pendiente con aplicar, descartar, vincular o crear.</summary>
+    public async Task ResolverConflictoAsync(
+        Guid conflictoId,
+        string accion,
+        Guid? fichaId = null,
+        CancellationToken ct = default)
+    {
+        if (!HaySesion || !PuedeResolver)
+        {
+            return;
+        }
+
+        Operando = true;
+        ErrorConflictos = null;
+        MensajeFuentes = null;
+        MensajeProcedencia = null;
+
+        try
+        {
+            await _api.ResolverConflictoFuenteAsync(conflictoId, accion, fichaId, ct);
+            MensajeFuentes = MensajesFuentes.ConflictoResuelto;
+            await RecargarFuentesAsync(ct);
+            _listaCargada = false;
+            if (ViendoDetalle && FichaActual is not null)
+            {
+                await RecargarFichaActualAsync(ct);
+            }
+            else if (!FormularioVisible && !HayError)
+            {
+                await CargarConFiltrosAsync(Pagina, ct);
+            }
+        }
+        catch (SesionCaducadaException)
+        {
+            await Sesion.CaducarAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (ErrorApiException ex)
+        {
+            ErrorConflictos = string.IsNullOrWhiteSpace(ex.Message)
+                ? MensajesFuentes.ErrorResolver
+                : ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException)
+        {
+            ErrorConflictos = MensajesFuentes.ErrorResolver;
+        }
+        finally
+        {
+            Operando = false;
+        }
+    }
+
+    /// <summary>Retira un mapeo externo tras confirmarlo y recarga la procedencia.</summary>
+    public async Task RetirarMapeoAsync(Guid mapeoId, CancellationToken ct = default)
+    {
+        if (!HaySesion || !PuedeResolver)
+        {
+            return;
+        }
+
+        if (Interaccion is not null && !await Interaccion.ConfirmarAsync(
+                MensajesFuentes.RetirarMapeo,
+                "El mapeo externo dejará de relacionar esta ficha con su identificador de origen.",
+                "Sí, retirar",
+                "Cancelar"))
+        {
+            return;
+        }
+
+        Operando = true;
+        ErrorProcedencia = null;
+        MensajeProcedencia = null;
+
+        try
+        {
+            await _api.RetirarMapeoFuenteAsync(mapeoId, ct);
+            if (FichaActual is not null)
+            {
+                await CargarProcedenciaAsync(FichaActual.Id, ct);
+            }
+
+            if (!HayErrorProcedencia)
+            {
+                MensajeProcedencia = MensajesFuentes.MapeoRetirado;
+            }
+        }
+        catch (SesionCaducadaException)
+        {
+            await Sesion.CaducarAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (ErrorApiException ex)
+        {
+            ErrorProcedencia = string.IsNullOrWhiteSpace(ex.Message)
+                ? MensajesFuentes.ErrorRetirarMapeo
+                : ex.Message;
+        }
+        catch (Exception ex) when (ex is HttpRequestException or IOException)
+        {
+            ErrorProcedencia = MensajesFuentes.ErrorRetirarMapeo;
+        }
+        finally
+        {
+            Operando = false;
+        }
+    }
+
+    private async Task RecargarFuentesAsync(CancellationToken ct)
+    {
+        var tareaFuentes = _api.ListarFuentesAsync(ct);
+        var tareaConflictos = _api.ListarConflictosFuentesAsync(null, ct);
+        var tareaEjecuciones = _api.ListarEjecucionesFuentesAsync(limite: 20, ct: ct);
+        await Task.WhenAll(tareaFuentes, tareaConflictos, tareaEjecuciones);
+        AplicarFuentes(
+            await tareaFuentes,
+            await tareaConflictos,
+            await tareaEjecuciones);
+    }
+
+    private void AplicarFuentes(
+        FuenteExternaDto[] fuentes,
+        ConflictoSincronizacionDto[] conflictos,
+        EjecucionSincronizacionDto[] ejecuciones)
+    {
+        Fuentes.Clear();
+        foreach (var fuente in fuentes)
+        {
+            var vista = new FuenteExternaVista(fuente)
+            {
+                SincronizarCommand = new ComandoAsync(
+                    () => SincronizarFuentesAsync(fuente.Alias),
+                    () => PuedeSincronizar),
+            };
+            Fuentes.Add(vista);
+        }
+
+        Conflictos.Clear();
+        foreach (var conflicto in conflictos)
+        {
+            var vista = new ConflictoVista(conflicto)
+            {
+                AplicarCommand = new ComandoAsync(
+                    () => ResolverConflictoAsync(conflicto.Id, "aplicar", conflicto.FichaBibliotecaId),
+                    () => PuedeResolver),
+                DescartarCommand = new ComandoAsync(
+                    () => ResolverConflictoAsync(conflicto.Id, "descartar"),
+                    () => PuedeResolver),
+                CrearCommand = new ComandoAsync(
+                    () => ResolverConflictoAsync(conflicto.Id, "crear"),
+                    () => PuedeResolver),
+            };
+            foreach (var candidato in vista.Candidatos)
+            {
+                candidato.VincularCommand = new ComandoAsync(
+                    () => ResolverConflictoAsync(conflicto.Id, "vincular", candidato.Id),
+                    () => PuedeResolver);
+            }
+
+            Conflictos.Add(vista);
+        }
+
+        Ejecuciones.Clear();
+        foreach (var ejecucion in ejecuciones)
+        {
+            Ejecuciones.Add(new EjecucionVista(ejecucion));
+        }
+
+        NotificarFuentes();
+        ActualizarHabilitacionFuentes();
+    }
+
+    private async Task CargarProcedenciaAsync(Guid fichaId, CancellationToken ct)
+    {
+        LimpiarProcedencia();
+        CargandoProcedencia = true;
+
+        try
+        {
+            var procedencia = await _api.ObtenerProcedenciaAsync(fichaId, ct);
+            if (procedencia is null)
+            {
+                ErrorProcedencia = MensajesFuentes.ErrorProcedencia;
+                return;
+            }
+
+            foreach (var mapeo in procedencia.Mapeos)
+            {
+                var vista = new MapeoVista(mapeo)
+                {
+                    RetirarCommand = new ComandoAsync(
+                        () => RetirarMapeoAsync(mapeo.Id),
+                        () => PuedeResolver),
+                };
+                Mapeos.Add(vista);
+            }
+
+            foreach (var campo in procedencia.CamposCorregidos)
+            {
+                CamposCorregidos.Add(campo);
+            }
+
+            CamposCorregidosTexto = procedencia.CamposCorregidos.Length == 0
+                ? string.Empty
+                : string.Join(", ", procedencia.CamposCorregidos);
+            ProcedenciaCargada = true;
+            NotificarProcedencia();
+        }
+        catch (SesionCaducadaException)
+        {
+            await Sesion.CaducarAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex) when (ex is ErrorApiException or HttpRequestException or System.Text.Json.JsonException)
+        {
+            ErrorProcedencia = MensajesFuentes.ErrorProcedencia;
+        }
+        finally
+        {
+            CargandoProcedencia = false;
+        }
+    }
+
+    private void LimpiarProcedencia()
+    {
+        Mapeos.Clear();
+        CamposCorregidos.Clear();
+        CamposCorregidosTexto = string.Empty;
+        ErrorProcedencia = null;
+        MensajeProcedencia = null;
+        ProcedenciaCargada = false;
+        NotificarProcedencia();
+    }
+
+    private void NotificarProcedencia()
+    {
+        OnPropertyChanged(nameof(HayMapeos));
+        OnPropertyChanged(nameof(MostrarSinMapeos));
+        OnPropertyChanged(nameof(HayCamposCorregidos));
+        OnPropertyChanged(nameof(MostrarSinCorrecciones));
+    }
+
+    private void NotificarFuentes()
+    {
+        OnPropertyChanged(nameof(HayFuentes));
+        OnPropertyChanged(nameof(MostrarSinFuentes));
+        OnPropertyChanged(nameof(HayConflictos));
+        OnPropertyChanged(nameof(MostrarSinConflictos));
+        OnPropertyChanged(nameof(HayEjecuciones));
+        OnPropertyChanged(nameof(MostrarSinEjecuciones));
+    }
+
+    private void ActualizarHabilitacionFuentes()
+    {
+        var puedeSincronizar = PuedeSincronizar;
+        var puedeResolver = PuedeResolver;
+        foreach (var fuente in Fuentes)
+        {
+            fuente.Habilitado = puedeSincronizar;
+        }
+
+        foreach (var conflicto in Conflictos)
+        {
+            conflicto.Habilitado = puedeResolver;
+            foreach (var candidato in conflicto.Candidatos)
+            {
+                candidato.Habilitado = puedeResolver;
+            }
+        }
+
+        foreach (var mapeo in Mapeos)
+        {
+            mapeo.Habilitado = puedeResolver;
+        }
+    }
+
     /// <summary>
     /// Configura la apertura de la pantalla: una ficha concreta, un código
     /// filtrado o el formulario de alta con el código ya puesto.
@@ -832,6 +1578,7 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
             FichaActual = new FichaBibliotecaVista(actualizada);
             FormularioVisible = false;
             ViendoDetalle = true;
+            await CargarProcedenciaAsync(actualizada.Id, ct);
         }
         catch (SesionCaducadaException)
         {
@@ -914,6 +1661,7 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
         FormularioVisible = false;
         ViendoDetalle = false;
         FichaActual = null;
+        LimpiarProcedencia();
 
         if (!_listaCargada)
         {
@@ -979,6 +1727,7 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
             ViendoDetalle = true;
             Mensaje = eraNueva ? "Ficha creada." : "Ficha guardada.";
             _listaCargada = false;
+            await CargarProcedenciaAsync(guardada.Id, ct);
         }
         catch (SesionCaducadaException)
         {
@@ -1032,6 +1781,7 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
         {
             await _api.BorrarFichaBibliotecaAsync(ficha.Id, ct);
             FichaActual = null;
+            LimpiarProcedencia();
             ViendoDetalle = false;
             Mensaje = "Ficha borrada.";
             _listaCargada = false;
@@ -1191,6 +1941,7 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
         ErrorAccion = null;
         Mensaje = null;
         FichaActual = null;
+        LimpiarProcedencia();
         ViendoDetalle = false;
         FormularioVisible = true;
         OnPropertyChanged(nameof(EsNuevaFicha));
@@ -1213,6 +1964,7 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
             FichaActual = new FichaBibliotecaVista(ficha);
             FormularioVisible = false;
             ViendoDetalle = true;
+            await CargarProcedenciaAsync(ficha.Id, ct);
         }
         catch (SesionCaducadaException)
         {
@@ -1246,6 +1998,7 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
             if (ficha is null)
             {
                 FichaActual = null;
+                LimpiarProcedencia();
                 ViendoDetalle = false;
                 ErrorAccion = "La ficha ya no existe en el catálogo.";
                 await CargarConFiltrosAsync(1, ct);
@@ -1253,6 +2006,7 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
             }
 
             FichaActual = new FichaBibliotecaVista(ficha);
+            await CargarProcedenciaAsync(ficha.Id, ct);
         }
         catch (SesionCaducadaException)
         {
@@ -1516,6 +2270,7 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
         _pagina = new PaginaDeFichasBibliotecaDto([], 1, Listado.PorPagina, 0);
         Fichas.Clear();
         FichaActual = null;
+        LimpiarProcedencia();
         ViendoDetalle = false;
         FormularioVisible = false;
         MostrarImportacion = false;
@@ -1527,6 +2282,14 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
         MensajeImportacion = null;
         ErrorImportacion = null;
         ErroresImportacion.Clear();
+        Fuentes.Clear();
+        Conflictos.Clear();
+        Ejecuciones.Clear();
+        ErrorFuentes = null;
+        MensajeFuentes = null;
+        ErrorConflictos = null;
+        CargandoFuentes = false;
+        Sincronizando = false;
         OnPropertyChanged(nameof(HayErroresImportacion));
         OnPropertyChanged(nameof(HayFichas));
         OnPropertyChanged(nameof(MostrarVacio));
@@ -1588,6 +2351,9 @@ public sealed class BibliotecaViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(PuedeBuscar));
         OnPropertyChanged(nameof(PuedeGuardar));
         OnPropertyChanged(nameof(PuedeOperar));
+        OnPropertyChanged(nameof(PuedeSincronizar));
+        OnPropertyChanged(nameof(PuedeResolver));
+        ActualizarHabilitacionFuentes();
         NotificarPaginacion();
     }
 

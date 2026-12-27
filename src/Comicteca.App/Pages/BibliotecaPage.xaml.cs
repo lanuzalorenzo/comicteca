@@ -26,6 +26,7 @@ public partial class BibliotecaPage : ContentPage, IInteraccion
         base.OnAppearing();
         _vm.Activar();
         await _vm.IniciarAsync();
+        await _vm.CargarFuentesAsync();
     }
 
     protected override void OnDisappearing()

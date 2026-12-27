@@ -27,6 +27,16 @@ public sealed class ComictecaDbContext(DbContextOptions<ComictecaDbContext> opti
 
     public DbSet<AsociacionCuenta> AsociacionesCuenta => Set<AsociacionCuenta>();
 
+    public DbSet<FuenteCatalogo> FuentesCatalogo => Set<FuenteCatalogo>();
+
+    public DbSet<MapeoExterno> MapeosExternos => Set<MapeoExterno>();
+
+    public DbSet<CorreccionLocal> CorreccionesLocales => Set<CorreccionLocal>();
+
+    public DbSet<EjecucionSincronizacion> EjecucionesSincronizacion => Set<EjecucionSincronizacion>();
+
+    public DbSet<ConflictoSincronizacion> ConflictosSincronizacion => Set<ConflictoSincronizacion>();
+
     public override int SaveChanges(bool acceptAllChangesOnSuccess)
     {
         NormalizarFichas();
@@ -163,6 +173,106 @@ public sealed class ComictecaDbContext(DbContextOptions<ComictecaDbContext> opti
             var codigo = entidad.Property(fila => fila.Codigo).HasMaxLength(CodigoEan.Longitud);
             codigo.HasConversion(conversionCodigo);
             codigo.Metadata.SetValueComparer(comparadorCodigo);
+        });
+
+        modelBuilder.Entity<FuenteCatalogo>(entidad =>
+        {
+            entidad.ToTable("FuentesCatalogo");
+            entidad.HasKey(fuente => fuente.Id);
+            entidad.Property(fuente => fuente.Alias).IsRequired().HasMaxLength(FuenteCatalogo.AliasMaximo);
+            entidad.Property(fuente => fuente.UltimoError).HasMaxLength(FuenteCatalogo.ErrorMaximo);
+            entidad.HasIndex(fuente => fuente.Alias).IsUnique();
+        });
+
+        modelBuilder.Entity<MapeoExterno>(entidad =>
+        {
+            entidad.ToTable("MapeosExternos");
+            entidad.HasKey(mapeo => mapeo.Id);
+            entidad.Property(mapeo => mapeo.AliasFuente).IsRequired().HasMaxLength(MapeoExterno.AliasMaximo);
+            entidad.Property(mapeo => mapeo.IdentificadorExterno)
+                .IsRequired()
+                .HasMaxLength(MapeoExterno.IdentificadorMaximo);
+            entidad.Property(mapeo => mapeo.UrlOrigen).HasMaxLength(MapeoExterno.UrlMaxima);
+            entidad.Property(mapeo => mapeo.Huella).IsRequired().HasMaxLength(MapeoExterno.HuellaMaxima);
+            entidad.HasIndex(mapeo => new { mapeo.AliasFuente, mapeo.IdentificadorExterno }).IsUnique();
+            entidad.HasIndex(mapeo => mapeo.FichaBibliotecaId);
+            entidad.HasOne<FichaBiblioteca>()
+                .WithMany()
+                .HasForeignKey(mapeo => mapeo.FichaBibliotecaId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<CorreccionLocal>(entidad =>
+        {
+            entidad.ToTable("CorreccionesLocales");
+            entidad.HasKey(correccion => correccion.Id);
+            entidad.Property(correccion => correccion.Titulo).HasMaxLength(ObraBiblioteca.TituloMaximo);
+            entidad.Property(correccion => correccion.Coleccion).HasMaxLength(ColeccionBiblioteca.NombreMaximo);
+            entidad.Property(correccion => correccion.Editorial).HasMaxLength(FichaBiblioteca.EditorialMaxima);
+            entidad.Property(correccion => correccion.Edicion).HasMaxLength(FichaBiblioteca.EdicionMaxima);
+            var codigoCorreccion = entidad.Property(correccion => correccion.CodigoEan)
+                .HasMaxLength(CodigoEan.Longitud);
+            codigoCorreccion.HasConversion(conversionCodigo);
+            codigoCorreccion.Metadata.SetValueComparer(comparadorCodigo);
+            entidad.HasIndex(correccion => correccion.FichaBibliotecaId).IsUnique();
+            entidad.HasOne<FichaBiblioteca>()
+                .WithMany()
+                .HasForeignKey(correccion => correccion.FichaBibliotecaId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<EjecucionSincronizacion>(entidad =>
+        {
+            entidad.ToTable("EjecucionesSincronizacion");
+            entidad.HasKey(ejecucion => ejecucion.Id);
+            entidad.Property(ejecucion => ejecucion.AliasFuente)
+                .IsRequired()
+                .HasMaxLength(EjecucionSincronizacion.AliasMaximo);
+            entidad.Property(ejecucion => ejecucion.MensajeError)
+                .HasMaxLength(EjecucionSincronizacion.MensajeMaximo);
+            entidad.HasIndex(ejecucion => new { ejecucion.AliasFuente, ejecucion.FechaInicioUtc });
+        });
+
+        modelBuilder.Entity<ConflictoSincronizacion>(entidad =>
+        {
+            entidad.ToTable("ConflictosSincronizacion");
+            entidad.HasKey(conflicto => conflicto.Id);
+            entidad.Property(conflicto => conflicto.AliasFuente)
+                .IsRequired()
+                .HasMaxLength(ConflictoSincronizacion.AliasMaximo);
+            entidad.Property(conflicto => conflicto.IdentificadorExterno)
+                .IsRequired()
+                .HasMaxLength(ConflictoSincronizacion.IdentificadorMaximo);
+            entidad.Property(conflicto => conflicto.UrlOrigen)
+                .HasMaxLength(ConflictoSincronizacion.UrlMaxima);
+            entidad.Property(conflicto => conflicto.CandidatosIds)
+                .HasMaxLength(ConflictoSincronizacion.CandidatosMaximo);
+            entidad.Property(conflicto => conflicto.Coleccion)
+                .IsRequired()
+                .HasMaxLength(ColeccionBiblioteca.NombreMaximo);
+            entidad.Property(conflicto => conflicto.Titulo)
+                .IsRequired()
+                .HasMaxLength(ObraBiblioteca.TituloMaximo);
+            entidad.Property(conflicto => conflicto.Editorial)
+                .IsRequired()
+                .HasMaxLength(FichaBiblioteca.EditorialMaxima);
+            entidad.Property(conflicto => conflicto.Edicion)
+                .HasMaxLength(FichaBiblioteca.EdicionMaxima);
+            var codigoConflicto = entidad.Property(conflicto => conflicto.CodigoEan)
+                .HasMaxLength(CodigoEan.Longitud);
+            codigoConflicto.HasConversion(conversionCodigo);
+            codigoConflicto.Metadata.SetValueComparer(comparadorCodigo);
+            entidad.Property(conflicto => conflicto.Huella)
+                .IsRequired()
+                .HasMaxLength(ConflictoSincronizacion.HuellaMaxima);
+            entidad.Property(conflicto => conflicto.AccionResolucion).HasMaxLength(40);
+            entidad.HasIndex(conflicto => new { conflicto.AliasFuente, conflicto.IdentificadorExterno, conflicto.Estado });
+            entidad.HasIndex(conflicto => conflicto.FichaBibliotecaId);
+            entidad.HasOne<FichaBiblioteca>()
+                .WithMany()
+                .HasForeignKey(conflicto => conflicto.FichaBibliotecaId)
+                .IsRequired(false)
+                .OnDelete(DeleteBehavior.SetNull);
         });
 
         modelBuilder.Entity<Auditoria>(entidad =>

@@ -36,6 +36,9 @@ public sealed class EfMantenimientoBiblioteca(ComictecaDbContext db) : IMantenim
         var obras = await db.ObrasBiblioteca.ToListAsync(cancellationToken);
         var fichas = await db.FichasBiblioteca.ToListAsync(cancellationToken);
         var tomos = await db.Tomos.AsNoTracking().ToListAsync(cancellationToken);
+        var correcciones = await db.CorreccionesLocales.ToDictionaryAsync(
+            correccion => correccion.FichaBibliotecaId,
+            cancellationToken);
 
         var estado = new EstadoBibliotecaImportacion(
             colecciones
@@ -66,6 +69,19 @@ public sealed class EfMantenimientoBiblioteca(ComictecaDbContext db) : IMantenim
 
         var plan = validacion.Plan;
         var fichasPorId = fichas.ToDictionary(ficha => ficha.Id);
+        var titulosObra = obras.ToDictionary(obra => obra.Id, obra => obra.Titulo);
+        var coleccionDeObra = obras.ToDictionary(obra => obra.Id, obra => obra.ColeccionId);
+        var nombresColeccion = colecciones.ToDictionary(coleccion => coleccion.Id, coleccion => coleccion.Nombre);
+        foreach (var obra in plan.ObrasNuevas)
+        {
+            titulosObra[obra.Id] = obra.Titulo;
+            coleccionDeObra[obra.Id] = obra.ColeccionId;
+        }
+
+        foreach (var coleccion in plan.ColeccionesNuevas)
+        {
+            nombresColeccion[coleccion.Id] = coleccion.Nombre;
+        }
 
         try
         {
@@ -88,6 +104,15 @@ public sealed class EfMantenimientoBiblioteca(ComictecaDbContext db) : IMantenim
                     ficha.Numero,
                     ficha.Edicion,
                     ficha.CodigoEan is null ? null : new CodigoEan(ficha.CodigoEan)));
+                var correccionLocal = new CorreccionLocal(Guid.NewGuid(), ficha.Id);
+                correccionLocal.Marcar(
+                    titulosObra.GetValueOrDefault(ficha.ObraId),
+                    nombresColeccion.GetValueOrDefault(coleccionDeObra.GetValueOrDefault(ficha.ObraId)),
+                    ficha.Editorial,
+                    ficha.Numero,
+                    ficha.Edicion,
+                    ficha.CodigoEan is null ? null : new CodigoEan(ficha.CodigoEan));
+                db.CorreccionesLocales.Add(correccionLocal);
             }
 
             if (plan.FichasCorregidas.Count > 0)
@@ -124,6 +149,21 @@ public sealed class EfMantenimientoBiblioteca(ComictecaDbContext db) : IMantenim
                     entrada.Property(otra => otra.Edicion).IsModified = true;
                     entrada.Property(otra => otra.CodigoEan).CurrentValue = codigo;
                     entrada.Property(otra => otra.CodigoEan).IsModified = true;
+
+                    if (!correcciones.TryGetValue(ficha.Id, out var correccionLocal))
+                    {
+                        correccionLocal = new CorreccionLocal(Guid.NewGuid(), ficha.Id);
+                        correcciones[ficha.Id] = correccionLocal;
+                        db.CorreccionesLocales.Add(correccionLocal);
+                    }
+
+                    correccionLocal.Marcar(
+                        titulosObra.GetValueOrDefault(correccion.ObraId),
+                        nombresColeccion.GetValueOrDefault(coleccionDeObra.GetValueOrDefault(correccion.ObraId)),
+                        correccion.Editorial,
+                        correccion.Numero,
+                        correccion.Edicion,
+                        codigo);
 
                     foreach (var tomo in tomosEnlazados.Where(tomo => tomo.FichaBibliotecaId == correccion.Id))
                     {
@@ -231,6 +271,15 @@ public sealed class EfMantenimientoBiblioteca(ComictecaDbContext db) : IMantenim
             }
 
             db.FichasBiblioteca.Add(nueva);
+            var correccionLocal = new CorreccionLocal(Guid.NewGuid(), nueva.Id);
+            correccionLocal.Marcar(
+                titulo: obra.Titulo,
+                coleccion: coleccion.Nombre,
+                editorial: datos.Editorial,
+                numero: datos.Numero,
+                edicion: datos.Edicion,
+                codigoEan: datos.CodigoEan is null ? null : new CodigoEan(datos.CodigoEan));
+            db.CorreccionesLocales.Add(correccionLocal);
             await db.SaveChangesAsync(cancellationToken);
             await transaccion.CommitAsync(cancellationToken);
         }
@@ -270,6 +319,8 @@ public sealed class EfMantenimientoBiblioteca(ComictecaDbContext db) : IMantenim
         var obras = await db.ObrasBiblioteca.ToListAsync(cancellationToken);
         var fichas = await db.FichasBiblioteca.ToListAsync(cancellationToken);
         var tomos = await db.Tomos.ToListAsync(cancellationToken);
+        var correccionLocal = await db.CorreccionesLocales
+            .SingleOrDefaultAsync(correccion => correccion.FichaBibliotecaId == id, cancellationToken);
 
         if (datos.CodigoEan is not null &&
             fichas.Any(otra => otra.Id != id && otra.CodigoEan?.Valor == datos.CodigoEan))
@@ -337,6 +388,20 @@ public sealed class EfMantenimientoBiblioteca(ComictecaDbContext db) : IMantenim
                 entradaTomo.Property(otro => otro.Codigo).IsModified = true;
             }
 
+            if (correccionLocal is null)
+            {
+                correccionLocal = new CorreccionLocal(Guid.NewGuid(), id);
+                db.CorreccionesLocales.Add(correccionLocal);
+            }
+
+            correccionLocal.Marcar(
+                titulo: obra.Titulo,
+                coleccion: coleccion.Nombre,
+                editorial: datos.Editorial,
+                numero: datos.Numero,
+                edicion: datos.Edicion,
+                codigoEan: codigo);
+
             if (obraAnterior is not null
                 && obraAnterior.Id != obra.Id
                 && !fichas.Any(otra => otra.Id != id && otra.ObraId == obraAnterior.Id))
@@ -395,6 +460,21 @@ public sealed class EfMantenimientoBiblioteca(ComictecaDbContext db) : IMantenim
         if (asociaciones.Count > 0)
         {
             db.AsociacionesCuenta.RemoveRange(asociaciones);
+        }
+
+        var mapeos = await db.MapeosExternos
+            .Where(mapeo => mapeo.FichaBibliotecaId == id)
+            .ToListAsync(cancellationToken);
+        if (mapeos.Count > 0)
+        {
+            db.MapeosExternos.RemoveRange(mapeos);
+        }
+
+        var correccionLocal = await db.CorreccionesLocales
+            .SingleOrDefaultAsync(correccion => correccion.FichaBibliotecaId == id, cancellationToken);
+        if (correccionLocal is not null)
+        {
+            db.CorreccionesLocales.Remove(correccionLocal);
         }
 
         var obra = await db.ObrasBiblioteca.SingleOrDefaultAsync(otra => otra.Id == ficha.ObraId, cancellationToken);

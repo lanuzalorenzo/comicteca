@@ -195,6 +195,118 @@ public sealed class ClienteApi(HttpClient http)
             ct) ?? new ResultadoImportacionBibliotecaDto(false, 0, 0, []);
     }
 
+    /// <summary>Fuentes externas configuradas con su estado persistido.</summary>
+    public async Task<FuenteExternaDto[]> ListarFuentesAsync(CancellationToken ct = default)
+    {
+        using var respuesta = await EnviarAsync(HttpMethod.Get, ApiRutas.Fuentes, null, ct);
+        return await respuesta.Content.ReadFromJsonAsync(
+            ContextoJson.Default.FuenteExternaDtoArray,
+            ct) ?? [];
+    }
+
+    /// <summary>Lanza la sincronización manual de una fuente o de todas las activas.</summary>
+    public async Task<ResultadoSincronizacionDto> SincronizarFuentesAsync(
+        string? alias = null,
+        CancellationToken ct = default)
+    {
+        using var contenido = JsonContent.Create(
+            new PeticionSincronizarFuente(alias),
+            ContextoJson.Default.PeticionSincronizarFuente,
+            TipoJson);
+        using var respuesta = await EnviarAsync(
+            HttpMethod.Post,
+            ApiRutas.FuentesSincronizar,
+            contenido,
+            ct);
+        return await respuesta.Content.ReadFromJsonAsync(
+            ContextoJson.Default.ResultadoSincronizacionDto,
+            ct) ?? new ResultadoSincronizacionDto([]);
+    }
+
+    /// <summary>Últimas ejecuciones de sincronización, opcionalmente por alias.</summary>
+    public async Task<EjecucionSincronizacionDto[]> ListarEjecucionesFuentesAsync(
+        string? alias = null,
+        int? limite = null,
+        CancellationToken ct = default)
+    {
+        using var respuesta = await EnviarAsync(
+            HttpMethod.Get,
+            ApiRutas.FuentesEjecuciones(alias, limite),
+            null,
+            ct);
+        return await respuesta.Content.ReadFromJsonAsync(
+            ContextoJson.Default.EjecucionSincronizacionDtoArray,
+            ct) ?? [];
+    }
+
+    /// <summary>Conflictos de sincronización; por defecto, los pendientes.</summary>
+    public async Task<ConflictoSincronizacionDto[]> ListarConflictosFuentesAsync(
+        string? estado = null,
+        CancellationToken ct = default)
+    {
+        using var respuesta = await EnviarAsync(
+            HttpMethod.Get,
+            ApiRutas.FuentesConflictos(estado),
+            null,
+            ct);
+        return await respuesta.Content.ReadFromJsonAsync(
+            ContextoJson.Default.ConflictoSincronizacionDtoArray,
+            ct) ?? [];
+    }
+
+    /// <summary>Resuelve un conflicto pendiente con la acción indicada.</summary>
+    public async Task<ConflictoSincronizacionDto> ResolverConflictoFuenteAsync(
+        Guid id,
+        string accion,
+        Guid? fichaId = null,
+        CancellationToken ct = default)
+    {
+        using var contenido = JsonContent.Create(
+            new PeticionResolverConflicto(accion, fichaId),
+            ContextoJson.Default.PeticionResolverConflicto,
+            TipoJson);
+        using var respuesta = await EnviarAsync(
+            HttpMethod.Post,
+            ApiRutas.FuentesResolverConflicto(id),
+            contenido,
+            ct);
+        return await respuesta.Content.ReadFromJsonAsync(
+            ContextoJson.Default.ConflictoSincronizacionDto,
+            ct) ?? throw new ErrorApiException(500, "La API no devolvió el conflicto resuelto.");
+    }
+
+    /// <summary>Retira un mapeo externo de una ficha.</summary>
+    public async Task RetirarMapeoFuenteAsync(Guid id, CancellationToken ct = default)
+    {
+        using var respuesta = await EnviarAsync(
+            HttpMethod.Delete,
+            ApiRutas.FuentesMapeo(id),
+            null,
+            ct);
+    }
+
+    /// <summary>Procedencia de una ficha; <c>null</c> si la ficha no existe.</summary>
+    public async Task<ProcedenciaFichaDto?> ObtenerProcedenciaAsync(
+        Guid fichaId,
+        CancellationToken ct = default)
+    {
+        try
+        {
+            using var respuesta = await EnviarAsync(
+                HttpMethod.Get,
+                ApiRutas.BibliotecaProcedencia(fichaId),
+                null,
+                ct);
+            return await respuesta.Content.ReadFromJsonAsync(
+                ContextoJson.Default.ProcedenciaFichaDto,
+                ct);
+        }
+        catch (ErrorApiException ex) when (ex.Estado == 404)
+        {
+            return null;
+        }
+    }
+
     private static async Task<FichaBibliotecaDto> LeerFichaAsync(
         HttpResponseMessage respuesta,
         CancellationToken ct) =>

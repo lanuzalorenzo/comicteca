@@ -1,5 +1,6 @@
 using Comicteca.Api;
 using Comicteca.Application;
+using Comicteca.Domain;
 using Comicteca.Infrastructure;
 using Cliente = Comicteca.Client;
 using Comicteca.Infrastructure.SqlServer;
@@ -64,6 +65,30 @@ builder.Services.AddScoped<IMantenimientoBiblioteca, EfMantenimientoBiblioteca>(
 builder.Services.AddScoped<IAuditoriaReader, EfAuditoriaReader>();
 builder.Services.AddScoped<IConciliacionColeccion, EfConciliacionColeccion>();
 builder.Services.AddScoped<ICuarentenaReader, EfCuarentenaReader>();
+builder.Services.AddScoped<IFuentesAdminReader, EfFuentesAdminReader>();
+builder.Services.AddScoped<ISincronizacionCatalogo, EfCatalogoSincronizacion>();
+builder.Services.AddSingleton<INormalizadorCodigo, NormalizadorCodigoApi>();
+builder.Services.AddSingleton<IConfiguracionFuentes>(_ =>
+    ConfiguracionFuentesApi.Cargar(builder.Configuration));
+builder.Services.AddSingleton<IAdaptadorFuente, ApiJsonAdaptadorFuente>();
+builder.Services.AddSingleton<IAdaptadorFuente, FeedJsonAdaptadorFuente>();
+builder.Services.AddSingleton<IAdaptadorFuente, SitemapProductoAdaptadorFuente>();
+builder.Services.AddSingleton<IAdaptadorFuente, CalendarioHtmlAdaptadorFuente>();
+builder.Services.AddSingleton<IDescargadorFuente>(_ =>
+{
+    var manejador = new SocketsHttpHandler
+    {
+        AllowAutoRedirect = false,
+        AutomaticDecompression = System.Net.DecompressionMethods.All,
+        UseCookies = false,
+        ConnectTimeout = TimeSpan.FromSeconds(15),
+    };
+    var cliente = new HttpClient(manejador)
+    {
+        Timeout = TimeSpan.FromSeconds(30),
+    };
+    return new HttpDescargadorFuente(cliente);
+});
 builder.Services.AddScoped<RegistroDeEscrituras>();
 
 builder.Services.AddOpenApi();
@@ -371,6 +396,151 @@ app.MapPost("/api/conciliacion", async Task<Results<Ok<ResultadoConciliacion>, V
         ? TypedResults.Ok(resultado)
         : ConciliacionApi.AProblema(resultado.Errores);
 }).ProducesValidationProblem();
+
+app.MapGet("/api/fuentes", async (
+    IFuentesAdminReader lector,
+    CancellationToken cancellationToken) =>
+    Results.Ok(await lector.ListarFuentesAsync(cancellationToken)));
+
+app.MapPost("/api/fuentes/sincronizar", async Task<Results<Ok<ResultadoSincronizacionFuentes>, NotFound, ValidationProblem>> (
+    PeticionSincronizarFuente peticion,
+    ISincronizacionCatalogo sincronizacion,
+    CancellationToken cancellationToken) =>
+{
+    var errores = new Dictionary<string, string[]>(StringComparer.Ordinal);
+    if (peticion.CamposExtra is { Count: > 0 })
+    {
+        var campos = string.Join(", ", peticion.CamposExtra.Keys.Order(StringComparer.Ordinal));
+        errores["campos"] = [$"La sincronización solo admite alias; no se admiten: {campos}."];
+    }
+
+    if (errores.Count > 0)
+    {
+        return TypedResults.ValidationProblem(errores);
+    }
+
+    var resultado = await sincronizacion.SincronizarAsync(peticion.Alias, cancellationToken);
+    return resultado.Estado switch
+    {
+        EstadoSolicitudSincronizacion.Ejecutada =>
+            TypedResults.Ok(new ResultadoSincronizacionFuentes(resultado.Ejecuciones.ToArray())),
+        EstadoSolicitudSincronizacion.FuenteNoEncontrada => TypedResults.NotFound(),
+        _ => TypedResults.ValidationProblem(new Dictionary<string, string[]>
+        {
+            ["fuentes"] = ["No hay fuentes externas activas configuradas."],
+        }),
+    };
+})
+.AddEndpointFilter<ValidacionDeArgumentos>()
+.ProducesValidationProblem();
+
+app.MapGet("/api/fuentes/ejecuciones", async (
+    string? alias,
+    int? limite,
+    IFuentesAdminReader lector,
+    CancellationToken cancellationToken) =>
+    Results.Ok(await lector.ListarEjecucionesAsync(alias, limite ?? 20, cancellationToken)));
+
+app.MapGet("/api/fuentes/conflictos", async Task<Results<Ok<IReadOnlyList<ConflictoSincronizacionDto>>, ValidationProblem>> (
+    string? estado,
+    IFuentesAdminReader lector,
+    CancellationToken cancellationToken) =>
+{
+    var texto = estado?.Trim();
+    EstadoConflictoSincronizacion? filtro;
+    if (string.IsNullOrEmpty(texto) ||
+        string.Equals(texto, "pendiente", StringComparison.OrdinalIgnoreCase))
+    {
+        filtro = EstadoConflictoSincronizacion.Pendiente;
+    }
+    else if (string.Equals(texto, "todos", StringComparison.OrdinalIgnoreCase))
+    {
+        filtro = null;
+    }
+    else
+    {
+        filtro = ProcedenciaTextos.ParsearEstadoConflicto(texto);
+        if (filtro is null)
+        {
+            return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+            {
+                ["estado"] = ["El estado debe ser pendiente, aplicado, descartado o todos."],
+            });
+        }
+    }
+
+    return TypedResults.Ok(await lector.ListarConflictosAsync(filtro, cancellationToken));
+}).ProducesValidationProblem();
+
+app.MapPost("/api/fuentes/conflictos/{id:guid}/resolver", async Task<Results<Ok<ConflictoSincronizacionDto>, NotFound, ValidationProblem, Conflict<RespuestaConflicto>>> (
+    Guid id,
+    PeticionResolverConflicto peticion,
+    ISincronizacionCatalogo sincronizacion,
+    CancellationToken cancellationToken) =>
+{
+    var errores = new Dictionary<string, string[]>(StringComparer.Ordinal);
+    if (peticion.CamposExtra is { Count: > 0 })
+    {
+        var campos = string.Join(", ", peticion.CamposExtra.Keys.Order(StringComparer.Ordinal));
+        errores["campos"] = [$"La resolución solo admite accion y fichaId; no se admiten: {campos}."];
+    }
+
+    AccionConflicto? accion = null;
+    if (string.IsNullOrWhiteSpace(peticion.Accion))
+    {
+        errores["accion"] = ["La acción es obligatoria."];
+    }
+    else
+    {
+        accion = ProcedenciaTextos.ParsearAccion(peticion.Accion);
+        if (accion is null)
+        {
+            errores["accion"] = ["La acción debe ser aplicar, descartar, vincular o crear."];
+        }
+    }
+
+    if (errores.Count > 0)
+    {
+        return TypedResults.ValidationProblem(errores);
+    }
+
+    var resultado = await sincronizacion.ResolverConflictoAsync(
+        id,
+        accion!.Value,
+        peticion.FichaId,
+        cancellationToken);
+    return resultado.Estado switch
+    {
+        EstadoResolucionConflicto.Resuelto => TypedResults.Ok(resultado.Conflicto!),
+        EstadoResolucionConflicto.NoEncontrado => TypedResults.NotFound(),
+        EstadoResolucionConflicto.Conflicto => TypedResults.Conflict(
+            new RespuestaConflicto(resultado.Mensaje ?? "El conflicto no se pudo resolver.")),
+        _ => TypedResults.ValidationProblem(new Dictionary<string, string[]>
+        {
+            ["conflicto"] = [resultado.Mensaje ?? "La resolución del conflicto no es válida."],
+        }),
+    };
+})
+.AddEndpointFilter<ValidacionDeArgumentos>()
+.ProducesValidationProblem();
+
+app.MapDelete("/api/fuentes/mapeos/{id:guid}", async Task<Results<NoContent, NotFound>> (
+    Guid id,
+    ISincronizacionCatalogo sincronizacion,
+    CancellationToken cancellationToken) =>
+{
+    var retirado = await sincronizacion.RetirarMapeoAsync(id, cancellationToken);
+    return retirado ? TypedResults.NoContent() : TypedResults.NotFound();
+});
+
+app.MapGet("/api/biblioteca/fichas/{id:guid}/procedencia", async Task<Results<Ok<ProcedenciaFichaDto>, NotFound>> (
+    Guid id,
+    IFuentesAdminReader lector,
+    CancellationToken cancellationToken) =>
+{
+    var procedencia = await lector.ObtenerProcedenciaAsync(id, cancellationToken);
+    return procedencia is null ? TypedResults.NotFound() : TypedResults.Ok(procedencia);
+});
 
 app.MapGet("/api/cuarentena", async (
     ICuarentenaReader lector,

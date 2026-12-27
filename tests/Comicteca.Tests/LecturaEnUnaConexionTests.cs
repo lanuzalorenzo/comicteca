@@ -33,6 +33,10 @@ public sealed class LecturaEnUnaConexionTests : IDisposable
         var series = new EfSerieReader(db);
         var biblioteca = new EfBibliotecaReader(db);
         var miColeccion = new EfMiColeccionReader(db);
+        var fuentes = new EfFuentesAdminReader(db, new ConfiguracionFuentes([]));
+        var fichaId = await db.FichasBiblioteca.AsNoTracking()
+            .Select(ficha => ficha.Id)
+            .SingleAsync();
 
         void ExigirPresupuesto(string caso)
         {
@@ -101,6 +105,12 @@ public sealed class LecturaEnUnaConexionTests : IDisposable
         Assert.NotNull(obra);
         Assert.Single(obra.Fichas);
         ExigirPresupuesto("detalle de obra de Mi colección");
+
+        conexiones.Reiniciar();
+        comandos.Reiniciar();
+        var procedencia = await fuentes.ObtenerProcedenciaAsync(fichaId);
+        Assert.NotNull(procedencia);
+        ExigirPresupuesto("procedencia de ficha");
     }
 
     [Fact]
@@ -148,6 +158,22 @@ public sealed class LecturaEnUnaConexionTests : IDisposable
         var registros = await auditoria.ListarAsync(10);
         Assert.NotEmpty(registros);
         ExigirUna("auditoría");
+
+        var fuentes = new EfFuentesAdminReader(db, new ConfiguracionFuentes([]));
+        conexiones.Reiniciar();
+        comandos.Reiniciar();
+        Assert.Empty(await fuentes.ListarFuentesAsync());
+        ExigirUna("fuentes");
+
+        conexiones.Reiniciar();
+        comandos.Reiniciar();
+        Assert.Empty(await fuentes.ListarEjecucionesAsync(null, 20));
+        ExigirUna("ejecuciones de sincronización");
+
+        conexiones.Reiniciar();
+        comandos.Reiniciar();
+        Assert.Empty(await fuentes.ListarConflictosAsync(null));
+        ExigirUna("conflictos de sincronización");
     }
 
     [Fact]

@@ -224,6 +224,179 @@
                                     Style="{StaticResource BotonSecundario}" />
                         </HorizontalStackLayout>
                     </VerticalStackLayout>
+
+                    <!-- Fuentes externas, conflictos y últimas ejecuciones. -->
+                    <VerticalStackLayout Spacing="8" Padding="0,8,0,0">
+                        <Label Text="{Binding TextoFuentesTitulo}"
+                               FontSize="18"
+                               FontAttributes="Bold" />
+
+                        <Label Text="{Binding TextoFuentesCargando}"
+                               IsVisible="{Binding CargandoFuentes}"
+                               TextColor="{StaticResource Muted}"
+                               FontSize="12" />
+                        <Label Text="{Binding ErrorFuentes}"
+                               IsVisible="{Binding HayErrorFuentes}"
+                               TextColor="{StaticResource Warning}"
+                               FontSize="12" />
+                        <Label Text="{Binding MensajeFuentes}"
+                               IsVisible="{Binding HayMensajeFuentes}"
+                               TextColor="{StaticResource AccentHover}"
+                               FontSize="12" />
+                        <Label Text="{Binding TextoFuentesSincronizando}"
+                               IsVisible="{Binding Sincronizando}"
+                               TextColor="{StaticResource Muted}"
+                               FontSize="12" />
+
+                        <Button Text="{Binding TextoFuentesSincronizar}"
+                                Command="{Binding SincronizarFuentesCommand}"
+                                IsEnabled="{Binding PuedeSincronizar}" />
+
+                        <Label Text="{Binding TextoFuentesSinFuentes}"
+                               IsVisible="{Binding MostrarSinFuentes}"
+                               TextColor="{StaticResource Muted}"
+                               FontSize="12" />
+
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Fuentes}"
+                                             IsVisible="{Binding HayFuentes}"
+                                             Spacing="8">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="modelos:FuenteExternaVista">
+                                    <Border Style="{StaticResource Tarjeta}">
+                                        <VerticalStackLayout Spacing="4">
+                                            <Label Text="{Binding Alias}"
+                                                   FontSize="14"
+                                                   FontAttributes="Bold" />
+                                            <Label Text="{Binding TextoTipo}"
+                                                   TextColor="{StaticResource Muted}"
+                                                   FontSize="12" />
+                                            <Label Text="{Binding EstadoVisible}"
+                                                   TextColor="{StaticResource Muted}"
+                                                   FontSize="12" />
+                                            <Label Text="{Binding UltimoError}"
+                                                   IsVisible="{Binding HayError}"
+                                                   TextColor="{StaticResource Warning}"
+                                                   FontSize="12" />
+                                            <Button Text="{Binding TextoSincronizar}"
+                                                    Command="{Binding SincronizarCommand}"
+                                                    IsEnabled="{Binding Habilitado}"
+                                                    Style="{StaticResource BotonSecundario}" />
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+
+                        <Label Text="{Binding TextoFuentesConflictos}"
+                               FontSize="16"
+                               FontAttributes="Bold" />
+                        <Label Text="{Binding ErrorConflictos}"
+                               IsVisible="{Binding HayErrorConflictos}"
+                               TextColor="{StaticResource Warning}"
+                               FontSize="12" />
+                        <Label Text="{Binding TextoFuentesSinConflictos}"
+                               IsVisible="{Binding MostrarSinConflictos}"
+                               TextColor="{StaticResource Muted}"
+                               FontSize="12" />
+
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Conflictos}"
+                                             IsVisible="{Binding HayConflictos}"
+                                             Spacing="8">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="modelos:ConflictoVista">
+                                    <Border Style="{StaticResource Tarjeta}">
+                                        <VerticalStackLayout Spacing="4">
+                                            <Label Text="{Binding AliasFuente}"
+                                                   TextColor="{StaticResource AccentHover}"
+                                                   FontSize="11"
+                                                   FontAttributes="Bold" />
+                                            <Label Text="{Binding TipoTexto}"
+                                                   FontSize="14"
+                                                   FontAttributes="Bold" />
+                                            <Label Text="{Binding EstadoTexto}"
+                                                   TextColor="{StaticResource Muted}"
+                                                   FontSize="12" />
+                                            <Label Text="{Binding Detalle}"
+                                                   TextColor="{StaticResource Muted}"
+                                                   FontSize="12" />
+                                            <Label Text="{Binding UrlOrigen}"
+                                                   IsVisible="{Binding HayUrlOrigen}"
+                                                   TextColor="{StaticResource Muted}"
+                                                   FontSize="11" />
+                                            <HorizontalStackLayout Spacing="8">
+                                                <Button Text="{Binding TextoAplicar}"
+                                                        Command="{Binding AplicarCommand}"
+                                                        IsVisible="{Binding PuedeAplicar}"
+                                                        IsEnabled="{Binding Habilitado}" />
+                                                <Button Text="{Binding TextoCrear}"
+                                                        Command="{Binding CrearCommand}"
+                                                        IsVisible="{Binding PuedeCrear}"
+                                                        IsEnabled="{Binding Habilitado}" />
+                                                <Button Text="{Binding TextoDescartar}"
+                                                        Command="{Binding DescartarCommand}"
+                                                        IsVisible="{Binding Pendiente}"
+                                                        IsEnabled="{Binding Habilitado}"
+                                                        Style="{StaticResource BotonSecundario}" />
+                                            </HorizontalStackLayout>
+                                            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Candidatos}"
+                                                                 IsVisible="{Binding HayCandidatos}"
+                                                                 Spacing="4">
+                                                <BindableLayout.ItemTemplate>
+                                                    <DataTemplate x:DataType="modelos:CandidatoConflictoVista">
+                                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                                            <Label Text="{Binding Texto}"
+                                                                   TextColor="{StaticResource Muted}"
+                                                                   FontSize="12"
+                                                                   VerticalOptions="Center" />
+                                                            <Button Grid.Column="1"
+                                                                    Text="{Binding TextoVincular}"
+                                                                    Command="{Binding VincularCommand}"
+                                                                    IsEnabled="{Binding Habilitado}"
+                                                                    Style="{StaticResource BotonSecundario}" />
+                                                        </Grid>
+                                                    </DataTemplate>
+                                                </BindableLayout.ItemTemplate>
+                                            </VerticalStackLayout>
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+
+                        <Label Text="{Binding TextoFuentesEjecuciones}"
+                               FontSize="16"
+                               FontAttributes="Bold" />
+                        <Label Text="{Binding TextoFuentesSinEjecuciones}"
+                               IsVisible="{Binding MostrarSinEjecuciones}"
+                               TextColor="{StaticResource Muted}"
+                               FontSize="12" />
+
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Ejecuciones}"
+                                             IsVisible="{Binding HayEjecuciones}"
+                                             Spacing="8">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="modelos:EjecucionVista">
+                                    <Border Style="{StaticResource Tarjeta}">
+                                        <VerticalStackLayout Spacing="2">
+                                            <Label Text="{Binding Titulo}"
+                                                   FontSize="13"
+                                                   FontAttributes="Bold" />
+                                            <Label Text="{Binding FechaTexto}"
+                                                   TextColor="{StaticResource Muted}"
+                                                   FontSize="11" />
+                                            <Label Text="{Binding Resumen}"
+                                                   TextColor="{StaticResource Muted}"
+                                                   FontSize="12" />
+                                            <Label Text="{Binding MensajeError}"
+                                                   IsVisible="{Binding HayError}"
+                                                   TextColor="{StaticResource Warning}"
+                                                   FontSize="12" />
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
             </ScrollView>
 
@@ -270,6 +443,70 @@
                                 IsEnabled="{Binding PuedeOperar}"
                                 Style="{StaticResource BotonPeligro}" />
                     </HorizontalStackLayout>
+
+                    <!-- Procedencia: mapeos externos y correcciones locales. -->
+                    <VerticalStackLayout Spacing="6" Padding="0,8,0,0">
+                        <Label Text="{Binding TextoFuentesProcedencia}"
+                               FontSize="18"
+                               FontAttributes="Bold" />
+                        <Label Text="{Binding TextoFuentesCargando}"
+                               IsVisible="{Binding CargandoProcedencia}"
+                               TextColor="{StaticResource Muted}"
+                               FontSize="12" />
+                        <Label Text="{Binding ErrorProcedencia}"
+                               IsVisible="{Binding HayErrorProcedencia}"
+                               TextColor="{StaticResource Warning}"
+                               FontSize="12" />
+                        <Label Text="{Binding MensajeProcedencia}"
+                               IsVisible="{Binding HayMensajeProcedencia}"
+                               TextColor="{StaticResource AccentHover}"
+                               FontSize="12" />
+
+                        <Label Text="{Binding TextoFuentesMapeos}"
+                               FontSize="14"
+                               FontAttributes="Bold" />
+                        <Label Text="{Binding TextoFuentesSinMapeos}"
+                               IsVisible="{Binding MostrarSinMapeos}"
+                               TextColor="{StaticResource Muted}"
+                               FontSize="12" />
+                        <VerticalStackLayout BindableLayout.ItemsSource="{Binding Mapeos}"
+                                             IsVisible="{Binding HayMapeos}"
+                                             Spacing="6">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="modelos:MapeoVista">
+                                    <Border Style="{StaticResource Tarjeta}">
+                                        <VerticalStackLayout Spacing="4">
+                                            <Label Text="{Binding AliasFuente}"
+                                                   FontSize="13"
+                                                   FontAttributes="Bold" />
+                                            <Label Text="{Binding IdentificadorExterno}"
+                                                   TextColor="{StaticResource Muted}"
+                                                   FontSize="12" />
+                                            <Label Text="{Binding Detalle}"
+                                                   TextColor="{StaticResource Muted}"
+                                                   FontSize="11" />
+                                            <Button Text="{Binding TextoRetirar}"
+                                                    Command="{Binding RetirarCommand}"
+                                                    IsEnabled="{Binding Habilitado}"
+                                                    Style="{StaticResource BotonSecundario}" />
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+
+                        <Label Text="{Binding TextoFuentesCorregidos}"
+                               FontSize="14"
+                               FontAttributes="Bold" />
+                        <Label Text="{Binding CamposCorregidosTexto}"
+                               IsVisible="{Binding HayCamposCorregidos}"
+                               TextColor="{StaticResource Muted}"
+                               FontSize="12" />
+                        <Label Text="{Binding TextoFuentesSinCorrecciones}"
+                               IsVisible="{Binding MostrarSinCorrecciones}"
+                               TextColor="{StaticResource Muted}"
+                               FontSize="12" />
+                    </VerticalStackLayout>
                 </VerticalStackLayout>
             </ScrollView>
 
