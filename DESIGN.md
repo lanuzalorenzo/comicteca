@@ -14,7 +14,7 @@
 > `revisor-visual`: **Apta con observaciones** (27 de diciembre de 2026), sin hallazgos
 > bloqueantes, altos ni medios; las dos bajas de la ronda —padding 16/20 y selectores de
 > medida— quedaron corregidas y remedidas. La etiqueta `identidad-v2.3.0` quedó publicada
-> en `core` el 28 de diciembre de 2026. Android queda **Parcial**: 246
+> en `core` el 28 de diciembre de 2026. Android queda **Parcial**: 217
 > pruebas del núcleo en verde y APK Release compilado sin avisos; la e2e adaptada a la
 > clave local y a los últimos ajustes de paridad queda pendiente de repetir en emulador,
 > sin captura real posible por `FLAG_SECURE` ni medición en tableta o dispositivo físico.
@@ -133,7 +133,7 @@ la tipografía Avenir: se mantienen.
   pública de identidad como versión **2.3.0** (`identidad/VERSION`, con alias compatibles
   hacia atrás), verificada con `verificar.py`, `preview.py --check` y sus pruebas, y
   copiada a Comicteca con `SHA256SUMS` comprobado. La etiqueta pública
-  `identidad-v2.3.0` queda pendiente de publicar en el repositorio de identidad.
+  `identidad-v2.3.0` quedó publicada en el repositorio de identidad el 28 de diciembre de 2026.
 
 ### 2.4 Tokens implementados (capa global `identidad-v2.3.0`)
 
@@ -290,11 +290,11 @@ versión **2.3.0** (los componentes globales `ui-*` están en `identidad.css`).
 
 | Ámbito | Texto o regla vigente | Sustitución si se aprueba | Quién lo cambia |
 |---|---|---|---|
-| Público: `AGENTS.md` §Identidad visual, tabla de 7 valores y frase «no se añaden hex nuevos» | Tabla de 7 filas; solo se nombran los colores base | Tabla cerrada de §2.4 (17 tokens + alias + tintes) o referencia a la etiqueta pública `identidad-v2.3.0` fijada a versión; «los componentes usan tokens, nunca hex literales; los derivados son los de la tabla» | Comicteca; hecho en local con la versión 2.3.0, pendiente la etiqueta pública |
+| Público: `AGENTS.md` §Identidad visual, tabla de 7 valores y frase «no se añaden hex nuevos» | Tabla de 7 filas; solo se nombran los colores base | Tabla cerrada de §2.4 (17 tokens + alias + tintes) o referencia a la etiqueta pública `identidad-v2.3.0` fijada a versión; «los componentes usan tokens, nunca hex literales; los derivados son los de la tabla» | Comicteca; hecho en local con la versión 2.3.0 y la etiqueta pública `identidad-v2.3.0` publicada |
 | Público: `AGENTS.md` §Identidad visual, «Un único acento. El color de estado no se usa como superficie ni como adorno.» | Prohibición absoluta | «Un único acento de marca para acción, selección y foco. La familia semántica de estado solo comunica estado: texto, punto, borde de su aviso, insignia teñida al 18 % o relleno sólido de control de estado con texto `--paper`; nunca fondo de página, sección o tarjeta ni adorno, ni borde lateral» | Comicteca |
 | Público: `AGENTS.md` §Identidad visual, «el pie web copia la versión fijada» | Versión 1.3.0 | Subido a `2.3.0` con copia, `SHA256SUMS` regenerado y huellas verificadas; el CI comprueba las huellas | Propietario/publicación de identidad + Comicteca |
 | Público: `AGENTS.md` §Interfaz | Remite a la identidad y a `docs/` para la especificación de pantalla | Añade: «La especificación de pantalla y componentes vive en `DESIGN.md`»; las reglas de ambos clientes en el mismo lote no cambian | Comicteca |
-| Global: capa pública `identidad` anterior a 2.3.0 (`identidad.css` y piezas) | 7 base + `--line`, `--line-strong`, `--surface`, `--surface-deep` + 4 estados solo para insignias | Añade `--surface-hover`, `--surface-selected`, `--state-*-bg`, `--scrim`, nombres `--state-ok/warn/info/neutral` con alias de los antiguos, tokens de tipografía/espacio/forma/interacción de §2.6; sube versión y regenera huellas. El paquete viejo sigue funcionando por los alias | Hecho en local en el repositorio de identidad; etiqueta `identidad-v2.3.0` pendiente de publicar |
+| Global: capa pública `identidad` anterior a 2.3.0 (`identidad.css` y piezas) | 7 base + `--line`, `--line-strong`, `--surface`, `--surface-deep` + 4 estados solo para insignias | Añade `--surface-hover`, `--surface-selected`, `--state-*-bg`, `--scrim`, nombres `--state-ok/warn/info/neutral` con alias de los antiguos, tokens de tipografía/espacio/forma/interacción de §2.6; sube versión y regenera huellas. El paquete viejo sigue funcionando por los alias | Hecho en el repositorio de identidad; etiqueta `identidad-v2.3.0` publicada el 28 de diciembre de 2026 |
 | Global: regla de marca compartida sobre paleta y color de estados | «No se inventa un hex nuevo»; estados «nunca superficie ni borde»; «un solo acento»; «no se añade un segundo acento por comodidad»; «sin borde lateral de color» | Se mantiene «un solo acento», «sin segundo acento decorativo», «sin borde lateral de color», «sin radio en tarjetas»; se matiza «no se inventa un hex» a «paleta cerrada por tabla» y «estado no es superficie» a los usos acotados de §2.5. Las páginas de portfolio pueden usar insignias teñidas sin perder los alias | Propietario de la especificación de marca |
 | Global: regla de tipografía y forma | Cuerpo 15/1,8, etiqueta 11, radio 4/999/50, foco 2/4, táctil 44 | Sin cambios de fondo; se añaden los pasos tipográficos de §2.6 y `--text-field: 16px`; el suelo 11/12 y el radio se mantienen | Propietario de la especificación de marca + capa pública |
 | Android: `src/Comicteca.App/Resources/Styles/Colors.xaml` | `WarningBright #fef3c7`; sin `Ok`, `Info`, `Neutral`, sin `SurfaceHover`/`SurfaceSelected`, sin tintes ni scrim | Se retira `WarningBright` (hex no autorizado); se añaden `SurfaceHover #10334f`, `SurfaceSelected #14405e`, `Ok #6ee7b7`, `Info #93c5fd`, `Neutral #cbd5e1`, `OkTint #1e4752`, `WarningTint #37474a`, `InfoTint #24415f`, `NeutralTint #2e445a`, `Scrim #c7061019`; claves base sin cambio | Comicteca |
@@ -332,7 +332,7 @@ añaden hex nuevos» por:
 
 Y en el pie web: la frase de versión corresponde al paquete copiado; hoy `identidad`
 2.3.0 fue copiada y verificada por huellas en local, y la etiqueta pública
-`identidad-v2.3.0` queda pendiente de publicar. No se cita ningún documento ni
+`identidad-v2.3.0` está publicada desde el 28 de diciembre de 2026. No se cita ningún documento ni
 repositorio privado.
 
 ### 2.10 Criterios de aceptación de esta revisión
@@ -1205,9 +1205,9 @@ cuenta como aprobado.
   foco en campo 7,35 con anillo detectado (delta 0,0); foco en ficha 8,75 con anillo
   detectado; aviso de error 18,31; vacío del Catálogo con etiqueta 7,69, título 15,05,
   texto 7,69 y borde del botón 3,70; enlace de Privacidad 8,75.
-- 169 comprobaciones de `tests/e2e/prueba-web.js` en verde y 1 observada (la API no
+- 171 comprobaciones de `tests/e2e/prueba-web.js` en verde y 1 observada (la API no
   revoca una clave copiada tras cerrar sesión), y 27 de privacidad, repetidas en pila
-  fresca el 27 de diciembre de 2026 con la clave local y el CSV montado.
+  fresca el 28 de diciembre de 2026 con la clave local y el CSV montado.
 - Huellas de `wwwroot/identidad/SHA256SUMS` verificadas contra el paquete `2.3.0`.
 - Excepciones tipográficas conscientes: los botones de acción y el texto de los toggles
   miden 13 px en caja baja (no 11 px), y el resumen y los recuentos de Mi colección son
@@ -1218,7 +1218,7 @@ cuenta como aprobado.
   16/20 frente al `clamp` anterior y los selectores del script de medidas— quedaron
   corregidas y remedidas en la última pasada.
 
-**Evidencia Android:** 246 pruebas del núcleo (`tests/Comicteca.App.Tests`) en verde y
+**Evidencia Android:** 217 pruebas del núcleo (`tests/Comicteca.App.Tests`) en verde y
 APK Release compilado sin avisos. Los últimos ajustes de paridad separan dos niveles: los
 recuentos planos de `ObraViewModel` están cubiertos por las pruebas del núcleo, mientras
 que la separación del buscador compacto y el panel en `BibliotecaPage`, el `FlexLayout`
@@ -1264,7 +1264,7 @@ ajustes de paridad. Sin capturas por `FLAG_SECURE`, sin tableta ni dispositivo f
 
 | Prioridad | Paso | Archivos o ámbito | Condición |
 |---|---|---|---|
-| 0 | Aprobación del propietario de §2 (revisión de paleta) y publicación de la capa de identidad con la versión nueva y sus huellas | Capa pública de identidad (fuera de este repo) y `AGENTS.md` | Hecho en local: paquete `2.3.0` verificado y copiado con `SHA256SUMS`; etiqueta `identidad-v2.3.0` pendiente de publicar |
+| 0 | Aprobación del propietario de §2 (revisión de paleta) y publicación de la capa de identidad con la versión nueva y sus huellas | Capa pública de identidad (fuera de este repo) y `AGENTS.md` | Hecho: paquete `2.3.0` verificado y copiado con `SHA256SUMS`; etiqueta `identidad-v2.3.0` publicada el 28 de diciembre de 2026 |
 | 1 | Tokens y paleta en ambos clientes | `src/Comicteca.Web/wwwroot/css/app.css` (`:root` y base), `src/Comicteca.App/Resources/Styles/Colors.xaml` (retirar `WarningBright`, añadir claves), `src/Comicteca.App/Resources/Styles/Styles.xaml` (tipografía, campos, botones, toggles, tarjetas, filas) | Base de marca intacta; paridad de claves web/Android |
 | 2 | Componentes comunes web | `app.css`: botón primario/secundario/discreto/peligro/icono, campo, aviso, insignia, tarjeta, toggle, carga (`.estado-carga` y `.cargador`), vacío, diálogo, paginación, foco; `MainLayout.razor` solo si cambia el menú o el foco | Conservar selectores de §7.3 |
 | 3 | Pantallas web | `Pages/Home.razor`, `Pages/Obra.razor`, `Pages/Biblioteca.razor`, `Pages/Cuarentena.razor`, `Pages/Diagnostico.razor`, `Pages/Privacidad.razor`, `Pages/Acceso.razor`, `Pages/NotFound.razor`, `Layout/MainLayout.razor` | Estados de carga/vacío/error/éxito en todas |
@@ -1309,12 +1309,12 @@ Android dependen de emulador o dispositivo disponibles.
 carga fresca; medida de líneas de 30 comprobaciones sobre 55 párrafos (65ch/68ch); zoom
 al 200 %; `prefers-reduced-motion`; recorrido de teclado de 35 pasos con 35/35 de foco
 visible; menú y diálogo modal con teclado y trampa de foco; contraste sobre píxel
-renderizado (56 pares, 0 fallos); tamaños computados, desbordamiento a 320 y 169
-comprobaciones e2e web más 27 de privacidad; 368 pruebas .NET en verde (300 de
-API/dominio y 68 del contrato compartido). Android: 246 pruebas del núcleo en verde, APK
-Release compilado sin avisos y e2e adaptada a la clave local pendiente de repetir en
-emulador API 35; la última pasada en verde fue de 84 comprobaciones sobre el APK anterior
-a los últimos ajustes de paridad. El estado de la web es **Validado en local** con
+renderizado (56 pares, 0 fallos); tamaños computados, desbordamiento a 320 y 171
+comprobaciones e2e web en verde y 1 observada, más 27 de privacidad; 369 pruebas .NET en
+verde (300 de API/dominio y 69 del contrato compartido). Android: 217 pruebas del núcleo
+en verde y e2e adaptada a la clave local pendiente de repetir en emulador API 35; la
+última pasada en verde fue de 84 comprobaciones sobre el APK anterior a los últimos
+ajustes de paridad. El estado de la web es **Validado en local** con
 veredicto **Apta con observaciones** de `revisor-visual` en la ronda final, con las dos
 bajas ya corregidas y remedidas, salvo lo listado abajo.
 
