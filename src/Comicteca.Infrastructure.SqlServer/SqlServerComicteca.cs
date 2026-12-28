@@ -30,12 +30,12 @@ public static class SqlServerComicteca
     /// </summary>
     public static string SinAgrupacion(string cadena)
     {
-        var constructor = new SqlConnectionStringBuilder(cadena)
-        {
-            Pooling = false,
-            Encrypt = SqlConnectionEncryptOption.Strict,
-            TrustServerCertificate = false,
-        };
+        // Asignación secuencial deliberada: CodeQL no reconoce Encrypt=Strict en el inicializador.
+        var constructor = new SqlConnectionStringBuilder();
+        constructor.ConnectionString = cadena;
+        constructor.Pooling = false;
+        constructor.Encrypt = SqlConnectionEncryptOption.Strict;
+        constructor.TrustServerCertificate = false;
         return constructor.ConnectionString;
     }
 
