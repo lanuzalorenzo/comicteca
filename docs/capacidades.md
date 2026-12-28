@@ -1,6 +1,6 @@
 # Qué puedo demostrar y qué no
 
-Esta página separa lo validado de lo diseñado. Lo que digo de Comicteca está aquí con la prueba que lo sostiene; lo que no he probado aparece como pendiente. La última pasada local es del 27 de diciembre de 2026.
+Esta página separa lo validado de lo diseñado. Lo que digo de Comicteca está aquí con la prueba que lo sostiene; lo que no he probado aparece como pendiente. La última pasada local es del 27 de diciembre de 2026 y la retirada de recursos de Azure se comprobó el 28 de diciembre de 2026.
 
 ## Cómo lo compruebo
 
@@ -36,7 +36,7 @@ Las pruebas de navegador, cabeceras, Android, Docker y copia/restauración se de
 | Controles compartidos | `LL.Security`, `LL.Hosting` y pruebas de la API | CORS de denegación por defecto, cabeceras, límite 120/min con 429, tope de cuerpo 413, ProblemDetails 500 y `/health` | Validado en local y CI |
 | Secretos y dependencias | Gitleaks, Dependabot, CodeQL, Trivy y auditoría NuGet | Escaneo del historial completo, Dependabot con auto-merge de parche y minor, análisis estático y escaneo de imágenes | Configurado en CI |
 | Cliente Android | `App.Core`, `App`, `Comicteca.App.Tests`, `tests/e2e/android` | 217 pruebas del núcleo en verde; compilación Release; login con clave local, SecureStorage, «Mi colección», detalle, Catálogo, Privacidad, diagnóstico, cuarentena y cierre de sesión | **Parcial**: pruebas y compilación validadas en local; e2e en emulador pendiente de repetir tras la migración a clave local |
-| Recursos de Azure | Fase 2 anterior | Código, CI y documentación ya no dependen de Azure; comprobar el grupo de recursos desde una sesión autenticada | **Pendiente** de borrado autenticado; no se afirma retirado |
+| Recursos de Azure | Fase 2 anterior | Código, CI y documentación sin dependencia de Azure; grupo de recursos y presupuesto de suscripción borrados y comprobados sin restos de Comicteca | **Validado**: recursos y presupuesto retirados el 28 de diciembre de 2026; la suscripción no conserva ninguno de Comicteca |
 
 ## Lo que no puedo decir
 

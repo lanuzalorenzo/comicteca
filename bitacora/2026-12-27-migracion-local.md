@@ -1,6 +1,6 @@
 # 27 de diciembre de 2026 — Migración a Docker local y catálogo propio
 
-Entrada ligada al [ADR 0022](../docs/adr/0022-migracion-a-docker-local.md), a [`docs/migracion-local.md`](../docs/migracion-local.md) y a la tabla de [capacidades](../docs/capacidades.md). Cierra la migración de Comicteca a una pila Docker local con clave local, SQLite y catálogo propio; Android y la retirada de recursos de Azure quedan **Parcial** y **Pendiente**. No se publican nombres, cifras ni rutas de la colección real.
+Entrada ligada al [ADR 0022](../docs/adr/0022-migracion-a-docker-local.md), a [`docs/migracion-local.md`](../docs/migracion-local.md) y a la tabla de [capacidades](../docs/capacidades.md). Cierra la migración de Comicteca a una pila Docker local con clave local, SQLite y catálogo propio; Android queda **Parcial** y la retirada de recursos de Azure quedó **Pendiente** al cierre de esta entrada (se completó el 28 de diciembre de 2026; véase la [entrada del borrado](2026-12-28-borrado-azure.md)). No se publican nombres, cifras ni rutas de la colección real.
 
 ## Qué se hizo
 
@@ -23,7 +23,7 @@ Entrada ligada al [ADR 0022](../docs/adr/0022-migracion-a-docker-local.md), a [`
 
 ## Qué sigue pendiente
 
-1. **Recursos de Azure:** el borrado del grupo de recursos con Static Web Apps, Container Apps, Azure SQL y Log Analytics sigue pendiente de ejecución autenticada; no se afirma retirado.
+1. **Recursos de Azure:** el borrado del grupo de recursos con Static Web Apps, Container Apps, Azure SQL y Log Analytics quedó pendiente de ejecución autenticada el 27 de diciembre; se completó el 28 de diciembre de 2026 ([entrada](2026-12-28-borrado-azure.md)).
 2. **Conciliación real:** cargar la colección real no es conciliarla; la conciliación y la retirada física de las tablas heredadas `Series` y `Tomos` siguen pendientes.
 3. **Clientes:** repetir la e2e Android tras la migración, probar móvil físico, tableta, cámara real, Safari y lector de pantalla.
 4. **Novedades:** la fase 4 sigue en diseño sin fuentes externas integradas.

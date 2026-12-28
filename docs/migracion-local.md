@@ -1,6 +1,6 @@
 # Migración de Azure y Entra ID a Docker local
 
-Registro de la migración del 27 de diciembre de 2026. Comicteca dejó de depender de servicios en la nube: ahora se sirve solo en la red de casa con Docker local, autenticación por clave local y SQLite. El repositorio y la colección siguen siendo los mismos; lo que cambia es dónde y cómo se ejecuta.
+Registro de la migración del 27 de diciembre de 2026 y de la retirada de recursos de Azure del 28 de diciembre de 2026. Comicteca dejó de depender de servicios en la nube: ahora se sirve solo en la red de casa con Docker local, autenticación por clave local y SQLite. El repositorio y la colección siguen siendo los mismos; lo que cambia es dónde y cómo se ejecuta.
 
 ## Qué se retiró
 
@@ -22,7 +22,7 @@ Registro de la migración del 27 de diciembre de 2026. Comicteca dejó de depend
 
 ## Recursos de Azure
 
-Los recursos de la fase 2 (grupo de recursos con Static Web Apps, Container Apps, Azure SQL y Log Analytics) siguen pendientes de retirada. El código, el CI y la documentación ya no los usan ni necesitan el tenant ni la suscripción, y la pila local y la restauración están verificadas, pero el borrado no se ejecutó al no haber una sesión autenticada de Azure CLI disponible el 27 de diciembre de 2026. La retirada se hará desde una sesión autenticada con `pkexec`/Azure CLI fuera del repositorio, sin dejar credenciales en Git.
+El 28 de diciembre de 2026 se borraron el grupo de recursos de la fase 2 —Static Web Apps, Container Apps, Azure SQL, Log Analytics, identidades y el resto de sus recursos— y el presupuesto mensual de la suscripción que había creado el despliegue. La comprobación posterior con Azure Management confirmó que no quedaba ningún recurso ni presupuesto asociado a Comicteca en la suscripción; no se tocaron los recursos ajenos al proyecto. El código, el CI y la documentación ya no necesitan el tenant ni la suscripción, y no se guardaron credenciales en Git. El detalle está en la [bitácora de la retirada](../bitacora/2026-12-28-borrado-azure.md).
 
 ## Límites que asume la migración
 

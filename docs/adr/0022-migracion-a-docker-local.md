@@ -1,7 +1,7 @@
 # 0022 — Migración a Docker local, clave local y catálogo propio
 
 **Fecha:** 27 de diciembre de 2026
-**Estado:** Aceptada (implementada y verificada en local; retirada de recursos de Azure pendiente de ejecución autenticada)
+**Estado:** Aceptada (implementada y verificada en local; recursos de Azure retirados el 28 de diciembre de 2026)
 
 ## De qué iba
 
@@ -34,9 +34,10 @@ La aplicación se había desplegado en Azure con Entra ID, Static Web Apps, Cont
 - **Pierdo** el acceso desde fuera de casa, la disponibilidad gestionada y las copias automáticas en la nube. El transporte es HTTP en LAN y la cámara web no funciona fuera de `localhost` por la restricción de contexto seguro. No hay alta disponibilidad.
 - **Asumo** que la red doméstica es de confianza, que una sola cuenta y una sola clave bastan hasta la fase 5 y que las copias se guardan fuera del equipo para no depender de un solo disco.
 
+La retirada de Azure se completó el 28 de diciembre de 2026: el grupo de recursos de la fase 2 y el presupuesto de suscripción se borraron desde una sesión autenticada y la comprobación posterior no encontró recursos ni presupuestos de Comicteca en la suscripción. El detalle está en la [bitácora de la retirada](../../bitacora/2026-12-28-borrado-azure.md).
+
 ## Qué falta y qué queda pendiente
 
-- **Recursos de Azure:** los workflows, el código y la documentación ya no los usan. El borrado del grupo de recursos y sus restos se hace desde una sesión autenticada de Azure fuera del repositorio; al no haber `az` disponible en el equipo en el momento del cierre, la retirada queda anotada como pendiente y no se afirma hecha.
 - **Conciliación real:** cargar la colección real no es conciliarla; la conciliación y la retirada física de `Series` y `Tomos` siguen pendientes.
 - **Clientes:** falta repetir la e2e Android en emulador con la clave local, probar el móvil físico y la cámara real, y probar la web en Safari y lector de pantalla.
 - **Detalle completo de la migración:** [`docs/migracion-local.md`](../migracion-local.md).
