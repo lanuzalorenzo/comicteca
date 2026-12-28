@@ -5,9 +5,11 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Azure.Monitor.OpenTelemetry.AspNetCore" />
     <PackageReference Include="LL.Hosting" />
     <PackageReference Include="LL.Observabilidad" />
     <PackageReference Include="LL.Security" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" />
     <PackageReference Include="Microsoft.AspNetCore.OpenApi" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Design">
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
@@ -17,6 +19,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\Comicteca.Infrastructure\Comicteca.Infrastructure.csproj" />
+    <ProjectReference Include="..\Comicteca.Infrastructure.SqlServer\Comicteca.Infrastructure.SqlServer.csproj" />
     <ProjectReference Include="..\Comicteca.Application\Comicteca.Application.csproj" />
     <ProjectReference Include="..\Comicteca.Domain\Comicteca.Domain.csproj" />
     <ProjectReference Include="..\Comicteca.Client\Comicteca.Client.csproj" />

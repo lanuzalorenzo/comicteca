@@ -25,34 +25,46 @@ public static class MauiProgram
             ?? throw new InvalidOperationException("Falta el recurso embebido appsettings.json.");
         using var localJson = Recurso("appsettings.Local.json");
 
-        var cargada = ConfiguracionApp.Cargar(baseJson, localJson);
-
         var registro = Registro.Crear(Path.Combine(FileSystem.Current.AppDataDirectory, "registro"));
         builder.Logging.ClearProviders();
         builder.Logging.AddSerilog(registro, dispose: true);
 
         builder.Services.AddTransient<PantallaSinConfiguracionPage>();
 
-        if (cargada.Faltan.Count > 0)
-        {
-            builder.Services.AddSingleton(new ConfiguracionAusente(cargada.Faltan));
-            return builder.Build();
-        }
-
         ConfiguracionApp configuracion;
         try
         {
+            var cargada = ConfiguracionApp.Cargar(baseJson, localJson);
+            if (cargada.Faltan.Count > 0)
+            {
+                builder.Services.AddSingleton(new ConfiguracionAusente(cargada.Faltan));
+                return builder.Build();
+            }
+
             configuracion = ConfiguracionApp.Desde(cargada.Configuracion);
         }
         catch (ConfiguracionInvalidaException ex)
         {
-            builder.Services.AddSingleton(new ConfiguracionAusente([ex.Message]));
+            builder.Services.AddSingleton(new ConfiguracionAusente([], ex.Message));
             return builder.Build();
         }
 
         builder.Services.AddSingleton(configuracion);
         builder.Services.AddSingleton<IAlmacenSeguro, AlmacenSeguro>();
-        builder.Services.AddSingleton<ServicioSesion>();
+        if (configuracion.EsEntraId)
+        {
+            builder.Services.AddSingleton<IAutenticacion>(_ => new AutenticacionMsal(configuracion));
+            builder.Services.AddSingleton(servicios =>
+                new ServicioSesion(
+                    servicios.GetRequiredService<IAutenticacion>(),
+                    servicios.GetRequiredService<IAlmacenSeguro>()));
+        }
+        else
+        {
+            builder.Services.AddSingleton(servicios =>
+                new ServicioSesion(servicios.GetRequiredService<IAlmacenSeguro>()));
+        }
+
         builder.Services.AddSingleton<IVersionApp, VersionApp>();
         builder.Services.AgregarComicteca(configuracion);
 

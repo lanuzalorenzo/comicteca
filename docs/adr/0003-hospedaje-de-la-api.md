@@ -1,7 +1,9 @@
 # 0003 — Hospedaje local con Docker Compose
 
-**Fecha:** 3 de noviembre de 2026 (reescrito el 27 de diciembre de 2026)
-**Estado:** Aceptada (sustituye la decisión original de Azure; ver [ADR 0022](0022-migracion-a-docker-local.md))
+**Fecha:** 3 de noviembre de 2026 (reescrito el 27 de diciembre de 2026; matizado el 28 de diciembre de 2026)
+**Estado:** Aceptada (la pila local es el modo diario; Azure preparado y sin desplegar, ver [ADR 0022](0022-migracion-a-docker-local.md) y [ADR 0023](0023-autenticacion-doble-modo-y-azure-preparado.md))
+
+> **Nota de vigencia:** la pila local con Docker Compose sigue siendo la decisión de uso diario. El [ADR 0023](0023-autenticacion-doble-modo-y-azure-preparado.md) recupera la plantilla de Azure y los workflows manuales como código preparado, sin recursos desplegados desde el 28 de diciembre de 2026. La autenticación admite `Local` (por defecto) o `EntraId` según configuración.
 
 ## De qué iba
 

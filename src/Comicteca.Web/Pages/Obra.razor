@@ -3,6 +3,7 @@
 @using Comicteca.Client
 @inject HttpClient Http
 @inject NavigationManager Navegacion
+@inject ISesionWeb SesionWeb
 @inject AuthenticationStateProvider EstadoDeAutenticacion
 
 <PageTitle>@(Actual?.Titulo ?? "Obra") — Comicteca</PageTitle>
@@ -256,5 +257,5 @@
     }
 
     private void AbrirSesion() =>
-        Navegacion.NavigateTo(Autenticacion.RutaAcceso);
+        SesionWeb.IrAIniciarSesion();
 }

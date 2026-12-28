@@ -98,4 +98,20 @@ public sealed class ManejadoresTests
         Assert.Contains("/api/cuenta/fichas/{id}/estado", mensaje, StringComparison.Ordinal);
         Assert.DoesNotContain(identificador.ToString(), mensaje, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task Los_codigos_buscados_se_enmascaran_en_el_registro()
+    {
+        const string codigo = "9780306406157";
+        var registro = new RegistroFalso<ManejadorDeRegistro>();
+        var servidor = ServidorFalso.ConRespuesta(HttpStatusCode.OK, "{}");
+        var manejador = new ManejadorDeRegistro(registro) { InnerHandler = servidor };
+        using var http = new HttpClient(manejador) { BaseAddress = new Uri("https://api.example.test/") };
+
+        await http.GetAsync($"api/catalogo/por-codigo/{codigo}");
+
+        var mensaje = Assert.Single(registro.Mensajes);
+        Assert.Contains("/api/catalogo/por-codigo/{codigo}", mensaje, StringComparison.Ordinal);
+        Assert.DoesNotContain(codigo, mensaje, StringComparison.Ordinal);
+    }
 }

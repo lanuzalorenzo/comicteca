@@ -4,6 +4,7 @@
 @using Comicteca.Client
 @inject HttpClient Http
 @inject NavigationManager Navegacion
+@inject ISesionWeb SesionWeb
 @inject AuthenticationStateProvider EstadoDeAutenticacion
 @inject IJSRuntime JS
 
@@ -578,7 +579,7 @@
     }
 
     private void AbrirSesion() =>
-        Navegacion.NavigateTo(Autenticacion.RutaAcceso);
+        SesionWeb.IrAIniciarSesion();
 
     private sealed record ResultadoEscaner(bool Ok, string? Codigo, string? Error, bool Cancelado);
 }

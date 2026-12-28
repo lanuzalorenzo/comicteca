@@ -183,6 +183,66 @@ public sealed class EscanerFalso : IEscannerDeCodigo
     }
 }
 
+/// <summary>MSAL falso: entrega tokens fijados y registra las llamadas.</summary>
+public sealed class AutenticacionFalsa : IAutenticacion
+{
+    public TokenAcceso? Resultado { get; set; }
+
+    public TokenAcceso? Renovado { get; set; }
+
+    public Exception? ErrorIniciar { get; set; }
+
+    public Exception? ErrorRenovar { get; set; }
+
+    public Exception? ErrorCerrar { get; set; }
+
+    public int VecesIniciar { get; private set; }
+
+    public int VecesRenovar { get; private set; }
+
+    public int VecesCerrar { get; private set; }
+
+    public Task<TokenAcceso> IniciarSesionAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        VecesIniciar++;
+        if (ErrorIniciar is not null)
+        {
+            throw ErrorIniciar;
+        }
+
+        return Task.FromResult(
+            Resultado ?? new TokenAcceso(
+                "token-entra",
+                new DateTimeOffset(2026, 11, 28, 11, 0, 0, TimeSpan.Zero),
+                "persona@example.test"));
+    }
+
+    public Task<TokenAcceso?> RenovarAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        VecesRenovar++;
+        if (ErrorRenovar is not null)
+        {
+            throw ErrorRenovar;
+        }
+
+        return Task.FromResult(Renovado);
+    }
+
+    public Task CerrarSesionAsync(CancellationToken ct = default)
+    {
+        ct.ThrowIfCancellationRequested();
+        VecesCerrar++;
+        if (ErrorCerrar is not null)
+        {
+            throw ErrorCerrar;
+        }
+
+        return Task.CompletedTask;
+    }
+}
+
 /// <summary>Versión fija para el diagnóstico.</summary>
 public sealed class VersionFalsa(string version = "0.1.0") : IVersionApp
 {

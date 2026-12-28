@@ -4,6 +4,7 @@
 @using Mensajes = Comicteca.Client.Cuarentena
 @inject HttpClient Http
 @inject NavigationManager Navegacion
+@inject ISesionWeb SesionWeb
 @inject AuthenticationStateProvider EstadoDeAutenticacion
 
 <PageTitle>@Mensajes.Titulo — Comicteca</PageTitle>
@@ -126,7 +127,7 @@
     }
 
     private void AbrirSesion() =>
-        Navegacion.NavigateTo(Autenticacion.RutaAcceso);
+        SesionWeb.IrAIniciarSesion();
 
     public void Dispose() => _vida.Cancel();
 }

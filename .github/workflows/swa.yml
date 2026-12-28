@@ -1,0 +1,101 @@
+name: SWA
+
+# Flujo preparado para Azure Static Web Apps. No se dispara con pushes: solo
+# a mano sobre main y con aprobación del entorno swa. Un push a main no publica.
+on:
+  # Sin entradas libres: el origen de la API sale de la variable SWA_API_URL
+  # del entorno protegido `swa`, no de un texto que se teclee al lanzar el run.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: read
+
+concurrency:
+  group: swa-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  desplegar:
+    name: Publicar la web en Static Web Apps
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    # El entorno swa lleva las variables de sesión y el token de despliegue, y
+    # debe exigir revisores obligatorios en la configuración del repositorio.
+    environment: swa
+    steps:
+      - name: Checkout del repositorio
+        uses: actions/checkout@v7
+
+      - name: Comprobar la versión de plataforma
+        uses: lanuzalorenzo/core/actions/check-platform@v1.12
+
+      - name: Configurar .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Restaurar dependencias
+        env:
+          GH_PACKAGES_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: dotnet restore Comicteca.slnx
+
+      - name: Comprobar los valores de sesión y de la API
+        env:
+          AUTENTICACION_AUTHORITY: ${{ vars.AUTENTICACION_AUTHORITY }}
+          AUTENTICACION_CLIENT_ID: ${{ vars.AUTENTICACION_CLIENT_ID }}
+          AUTENTICACION_API_SCOPE: ${{ vars.AUTENTICACION_API_SCOPE }}
+          API_ORIGIN: ${{ vars.SWA_API_URL }}
+        run: |
+          set -euo pipefail
+          : "${AUTENTICACION_AUTHORITY:?falta AUTENTICACION_AUTHORITY en el entorno swa}"
+          : "${AUTENTICACION_CLIENT_ID:?falta AUTENTICACION_CLIENT_ID en el entorno swa}"
+          : "${AUTENTICACION_API_SCOPE:?falta AUTENTICACION_API_SCOPE en el entorno swa}"
+          : "${API_ORIGIN:?falta SWA_API_URL en el entorno swa}"
+          case "$API_ORIGIN" in
+            https://*) ;;
+            *) echo "El origen de la API tiene que ser https" >&2; exit 1 ;;
+          esac
+
+      - name: Publicar la web con los valores del tenant
+        env:
+          Autenticacion__Authority: ${{ vars.AUTENTICACION_AUTHORITY }}
+          Autenticacion__ClientId: ${{ vars.AUTENTICACION_CLIENT_ID }}
+          Autenticacion__ApiScope: ${{ vars.AUTENTICACION_API_SCOPE }}
+        run: >
+          dotnet publish src/Comicteca.Web/Comicteca.Web.csproj
+          -c Release --no-restore -p:ExigirSesion=true -o publicado
+
+      - name: Inyectar la API y los hashes de la CSP
+        env:
+          API_ORIGIN: ${{ vars.SWA_API_URL }}
+        run: >
+          python3 scripts/preparar-swa.py
+          --publicado publicado --api-origin "$API_ORIGIN"
+
+      - name: Comprobar el artefacto antes de desplegar
+        run: |
+          ./scripts/comprobar-web-publicada.sh publicado --exigir-sesion
+          if grep -R -n -E '__API_ORIGIN__|__SCRIPT_HASHES__|localhost:5094' \
+              --include='*.json' --include='*.html' --include='*.js' --include='*.css' \
+              publicado/wwwroot; then
+            echo "El artefacto conserva un marcador o la API local" >&2
+            exit 1
+          fi
+          if find publicado/wwwroot -type f \( -name 'appsettings*.gz' -o -name 'appsettings*.br' \
+              -o -name 'staticwebapp.config.json.gz' -o -name 'staticwebapp.config.json.br' \) | grep -q .; then
+            echo "El artefacto conserva variantes precomprimidas de los appsettings o del config" >&2
+            exit 1
+          fi
+
+      # La CLI de Static Web Apps se descarga con versión fijada y sin scripts de
+      # instalación; el token viaja por variable de entorno, no en los argumentos.
+      # Riesgo residual aceptado: es una dependencia npm de terceros en el run;
+      # se fija la versión y el despliegue exige aprobación del entorno swa.
+      - name: Desplegar
+        env:
+          SWA_CLI_DEPLOYMENT_TOKEN: ${{ secrets.AZURE_STATIC_WEB_APPS_API_TOKEN }}
+        run: |
+          set -euo pipefail
+          : "${SWA_CLI_DEPLOYMENT_TOKEN:?falta AZURE_STATIC_WEB_APPS_API_TOKEN en el entorno swa}"
+          npx --yes --ignore-scripts @azure/static-web-apps-cli@2.1.0 deploy ./publicado/wwwroot --env production

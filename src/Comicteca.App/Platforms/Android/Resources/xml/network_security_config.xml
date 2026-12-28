@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <network-security-config>
-    <!-- La API vive en la red de casa y se sirve por HTTP en LAN. -->
+    <!-- La API del modo Local vive en la red de casa, tiene una IP configurable
+         y se sirve por HTTP en LAN: el tráfico en claro queda permitido en toda
+         la app. En modo Entra ID la configuración exige HTTPS para la API. -->
     <base-config cleartextTrafficPermitted="true">
         <trust-anchors>
             <certificates src="system" />

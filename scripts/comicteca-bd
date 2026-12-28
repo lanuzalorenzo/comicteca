@@ -1,0 +1,366 @@
+#!/usr/bin/env bash
+# Ensayo de la base con mínimo privilegio.
+#
+# Levanta SQL Server en un contenedor desechable, crea dos identidades —una con
+# DDL que solo aplica migraciones y otra sin DDL que es la de la API—, arranca la
+# API contra ellas con el emisor OIDC de prueba y comprueba lo que el ítem exige:
+# la API escribe con el usuario limitado y el intento de `CREATE` falla.
+#
+# La API fuerza `Encrypt=Strict` (TDS 8.0) y no confía en certificados
+# autofirmados. El contenedor usa la imagen 2025, que en Linux admite TDS 8.0,
+# con un certificado propio emitido aquí y metido en el paquete de confianza de
+# la API. La etiqueta mssql es mutable; `COMICTECA_MSSQL_IMAGE` permite fijar
+# una imagen por digest o una versión concreta sin editar el script.
+#
+# No toca Azure ni el entorno del propietario: el contenedor, la base y las
+# claves se crean y se destruyen en cada ejecución.
+#
+# Requiere Docker y una compilación previa:
+#   dotnet build Comicteca.slnx -c Release
+#
+# Uso: scripts/comicteca-bd
+set -euo pipefail
+
+repo="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+e2e="$repo/tests/e2e"
+trabajo="$(mktemp -d "${TMPDIR:-/tmp}/comicteca-bd.XXXXXX")"
+log="$trabajo/logs"
+
+contenedor="comicteca-sql-ensayo"
+puerto_sql="${PUERTO_SQL:-14333}"
+puerto_api="${PUERTO_API:-5094}"
+base="ComictecaEnsayo"
+usuario_app="comicteca_app"
+usuario_migra="comicteca_migra"
+# Origen que el emisor de prueba acepta para el cliente web: el mismo contrato
+# que la web real, aunque aquí no haya navegador y solo se lea la redirección.
+origen_web="${COMICTECA_WEB_ORIGIN:-http://localhost:5077}"
+
+# Claves de un solo uso: se generan aquí y no se escriben en ningún archivo del
+# repositorio. La de SA viaja al contenedor por un archivo de entorno 0600 en el
+# directorio temporal; las demás se escriben solo dentro del contenedor
+# desechable en archivos 0600 y nunca van en los argumentos de docker exec ni de
+# sqlcmd.
+clave_sa="C$(openssl rand -hex 16)!aA9"
+clave_app="A$(openssl rand -hex 16)!aB9"
+clave_migra="M$(openssl rand -hex 16)!aC9"
+imagen="${COMICTECA_MSSQL_IMAGE:-mcr.microsoft.com/mssql/server:2025-latest}"
+
+limpiar() {
+    docker rm -f "$contenedor" >/dev/null 2>&1 || true
+    [ -n "${idp_pid:-}" ] && kill "$idp_pid" >/dev/null 2>&1 || true
+    [ -n "${api_pid:-}" ] && kill "$api_pid" >/dev/null 2>&1 || true
+    rm -f "$trabajo/mssql.env" "$trabajo/sql/mssql.key" "$trabajo/sql/mssql.pem" 2>/dev/null || true
+    if [ -n "${MANTENER:-}" ]; then
+        echo "Registros en $log"
+    else
+        rm -rf "$trabajo"
+    fi
+}
+trap limpiar EXIT
+
+mkdir -p "$log"
+
+if [ ! -f "$repo/src/Comicteca.Api/bin/Release/net10.0/Comicteca.Api.dll" ]; then
+    echo "Falta la compilación: dotnet build Comicteca.slnx -c Release" >&2
+    exit 1
+fi
+
+# Un proceso ajeno en el puerto daría un «401» engañoso y la conclusión del
+# ensayo sería de otra API: se comprueba antes de arrancar nada.
+if (exec 3<>"/dev/tcp/127.0.0.1/$puerto_api") 2>/dev/null; then
+    exec 3>&- 2>/dev/null || true
+    echo "El puerto $puerto_api está ocupado: para la API local o usa PUERTO_API=<otro>." >&2
+    exit 1
+fi
+
+valor() {
+    node -p "require('$e2e/emisor.json').$1"
+}
+
+autoridad="$(valor authority)"
+audiencia="$(valor audience)"
+cuenta="$(valor cuenta)"
+alcance="$(valor scope)"
+cliente="$(valor clientId)"
+puerto_idp="$(valor puerto)"
+
+echo "== SQL Server en contenedor ($contenedor, puerto $puerto_sql)"
+docker rm -f "$contenedor" >/dev/null 2>&1 || true
+# El certificado del servidor se emite para 127.0.0.1 y localhost; el contenedor
+# lo lee de un montaje de solo lectura y la API lo añade a su paquete de CA.
+sql_dir="$trabajo/sql"
+mkdir -p "$sql_dir"
+openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 2 \
+    -keyout "$sql_dir/mssql.key" -out "$sql_dir/mssql.pem" \
+    -subj "/CN=localhost" \
+    -addext "subjectAltName=DNS:localhost,IP:127.0.0.1" >/dev/null 2>&1
+printf '[network]\ntlscert = /var/opt/mssql/secrets/mssql.pem\ntlskey = /var/opt/mssql/secrets/mssql.key\n' \
+    >"$sql_dir/mssql.conf"
+chmod 755 "$sql_dir"
+chmod 644 "$sql_dir/mssql.pem" "$sql_dir/mssql.key" "$sql_dir/mssql.conf"
+printf 'MSSQL_SA_PASSWORD=%s\n' "$clave_sa" >"$trabajo/mssql.env"
+chmod 600 "$trabajo/mssql.env"
+
+# mssql.conf se copia antes de arrancar: el servidor lo lee al iniciar y necesita
+# el certificado para aceptar conexiones Strict, no un autofirmado por defecto.
+docker create --name "$contenedor" \
+    --env-file "$trabajo/mssql.env" \
+    -e ACCEPT_EULA=Y \
+    -p "127.0.0.1:$puerto_sql:1433" \
+    -v "$sql_dir:/var/opt/mssql/secrets:ro" \
+    "$imagen" >/dev/null
+docker cp "$sql_dir/mssql.conf" "$contenedor:/var/opt/mssql/mssql.conf" >/dev/null
+docker start "$contenedor" >/dev/null
+
+as_sa() {
+    # SQLCMDPASSWORD sale del entorno del contenedor; la clave no va en argumentos.
+    docker exec "$contenedor" bash -c \
+        'SQLCMDPASSWORD="$MSSQL_SA_PASSWORD" exec /opt/mssql-tools18/bin/sqlcmd -C -S localhost -U sa "$@"' \
+        _ "$@"
+}
+
+echo "== Esperando a que la instancia acepte conexiones"
+listo=""
+for _ in $(seq 1 60); do
+    if as_sa -l 2 -Q "SELECT 1" >/dev/null 2>&1; then
+        listo=1
+        break
+    fi
+    sleep 2
+done
+[ -n "$listo" ] || { echo "La instancia no respondió" >&2; docker logs "$contenedor" >&2; exit 1; }
+
+# Las claves de los dos usuarios viven en archivos 0600 dentro del contenedor
+# desechable y se leen al lanzar sqlcmd; nunca van en la línea de órdenes. El SQL
+# de preparación se sustituye aquí y entra al contenedor por stdin, sin pasar por
+# el argv de docker exec.
+printf '%s' "$clave_app" | docker exec -i "$contenedor" sh -c \
+    'cat > /tmp/app.pass && chmod 600 /tmp/app.pass'
+printf '%s' "$clave_migra" | docker exec -i "$contenedor" sh -c \
+    'cat > /tmp/migra.pass && chmod 600 /tmp/migra.pass'
+
+echo "== Dos identidades: $usuario_migra con DDL y $usuario_app sin DDL"
+preparar="$(<"$repo/docker/mssql/preparar.sql")"
+preparar="${preparar//'$(Base)'/$base}"
+preparar="${preparar//'$(UsuarioApp)'/$usuario_app}"
+preparar="${preparar//'$(ClaveApp)'/$clave_app}"
+preparar="${preparar//'$(UsuarioMigra)'/$usuario_migra}"
+preparar="${preparar//'$(ClaveMigra)'/$clave_migra}"
+printf '%s\n' "$preparar" | docker exec -i "$contenedor" sh -c \
+    'cat > /tmp/preparar.sql && chmod 600 /tmp/preparar.sql'
+as_sa -i /tmp/preparar.sql >"$log/preparar.log" 2>&1
+
+# Credenciales de la API: el nombre de usuario va en la cadena; la clave nunca
+# se imprime.
+cadena() {
+    echo "Server=127.0.0.1,$puerto_sql;Database=$base;User Id=$1;Password=$2;Encrypt=Strict;TrustServerCertificate=False"
+}
+cadena_app="$(cadena "$usuario_app" "$clave_app")"
+cadena_migra="$(cadena "$usuario_migra" "$clave_migra")"
+
+# Certificado del emisor OIDC de prueba, el mismo camino que el e2e del CI: la
+# autenticación no se apaga para el ensayo.
+certificado="$trabajo/emisor.pem"
+clave_emisor="$trabajo/emisor.key"
+openssl req -x509 -newkey rsa:2048 -nodes -sha256 -days 2 \
+    -keyout "$clave_emisor" -out "$certificado" -subj "/CN=127.0.0.1" \
+    -addext "subjectAltName=IP:127.0.0.1" >/dev/null 2>&1
+sistema=/etc/ssl/certs/ca-certificates.crt
+[ -f "$sistema" ] || sistema=/etc/pki/tls/certs/ca-bundle.crt
+[ -f "$sistema" ] || sistema=/etc/ssl/cert.pem
+bundle="$trabajo/ca.pem"
+cat "$sistema" "$certificado" "$sql_dir/mssql.pem" >"$bundle"
+
+comun=(
+    env
+    "ASPNETCORE_ENVIRONMENT=Production"
+    "ASPNETCORE_URLS=http://localhost:$puerto_api"
+    "Datos__Proveedor=SqlServer"
+    "Datos__RutaCsv=$repo/data/coleccion.csv"
+    "Autenticacion__Modo=EntraId"
+    "Autenticacion__Authority=$autoridad"
+    "Autenticacion__Audience=$audiencia"
+    "Autenticacion__CuentaPermitida=$cuenta"
+    "SSL_CERT_FILE=$bundle"
+)
+
+echo "== Sin cadena de migraciones la API no arranca (no cae al usuario de la aplicación)"
+if "${comun[@]}" "ConnectionStrings__Comicteca=$cadena_app" \
+        dotnet run --project "$repo/src/Comicteca.Api" -c Release --no-build \
+        --no-launch-profile >"$log/sin-migraciones.log" 2>&1; then
+    echo "La API arrancó sin cadena de migraciones" >&2
+    exit 1
+fi
+grep -q "ComictecaMigraciones" "$log/sin-migraciones.log" || {
+    echo "Falló por otro motivo:" >&2
+    cat "$log/sin-migraciones.log" >&2
+    exit 1
+}
+
+echo "== Emisor OIDC de prueba en el puerto $puerto_idp"
+COMICTECA_WEB_ORIGIN="$origen_web" IDP_CERT="$certificado" IDP_CLAVE="$clave_emisor" \
+    node "$e2e/idp-prueba.js" >"$log/idp.log" 2>&1 &
+idp_pid=$!
+
+echo "== La API contra la base, migraciones con el migrador y servicio con el usuario limitado"
+"${comun[@]}" \
+    "ConnectionStrings__Comicteca=$cadena_app" \
+    "ConnectionStrings__ComictecaMigraciones=$cadena_migra" \
+    dotnet run --project "$repo/src/Comicteca.Api" -c Release --no-build \
+    --no-launch-profile >"$log/api.log" 2>&1 &
+api_pid=$!
+
+for _ in $(seq 1 60); do
+    curl -sf -o /dev/null "http://localhost:$puerto_api/health" && break
+    sleep 1
+done
+if ! curl -sf -o /dev/null "http://localhost:$puerto_api/health"; then
+    echo "La API no respondió:" >&2
+    cat "$log/api.log" >&2
+    exit 1
+fi
+
+# El historial de migraciones es del migrador. Sin este DENY, `db_datawriter`
+# deja a la aplicación marcar como aplicada una migración que no lo está.
+as_sa -d "$base" -b -Q "DENY INSERT, UPDATE, DELETE ON dbo.__EFMigrationsHistory TO [$usuario_app]" >/dev/null
+
+# El rastro se escribe y se lee, no se reescribe: sin este DENY, la aplicación
+# podría borrar su propia auditoría y el repudio dejaría de tener prueba.
+as_sa -d "$base" -b -Q "DENY DELETE, UPDATE ON dbo.Auditoria TO [$usuario_app]" >/dev/null
+
+echo "== Token del emisor de prueba (authorization_code con PKCE)"
+verificador="$(openssl rand -base64 48 | tr -d '=\n' | tr '+/' '-_')"
+reto="$(printf '%s' "$verificador" | openssl dgst -binary -sha256 | openssl base64 | tr -d '=\n' | tr '+/' '-_')"
+devolver="$origen_web/authentication/login-callback"
+destino="$(curl -sk -o /dev/null -w '%{redirect_url}' --get \
+    "$autoridad/oauth2/v2.0/authorize" \
+    --data-urlencode "client_id=$cliente" \
+    --data-urlencode "response_type=code" \
+    --data-urlencode "redirect_uri=$devolver" \
+    --data-urlencode "scope=openid profile email $alcance" \
+    --data-urlencode "code_challenge=$reto" \
+    --data-urlencode "code_challenge_method=S256" \
+    --data-urlencode "nonce=ensayo" \
+    --data-urlencode "state=ensayo")"
+codigo="$(printf '%s' "$destino" | sed -n 's/.*[?&]code=\([^&]*\).*/\1/p')"
+[ -n "$codigo" ] || { echo "El emisor no devolvió código: $destino" >&2; exit 1; }
+token="$(curl -sk -X POST "$autoridad/oauth2/v2.0/token" \
+    --data-urlencode "grant_type=authorization_code" \
+    --data-urlencode "code=$codigo" \
+    --data-urlencode "redirect_uri=$devolver" \
+    --data-urlencode "code_verifier=$verificador" \
+    | node -p "JSON.parse(require('fs').readFileSync(0,'utf8')).access_token")"
+[ -n "$token" ] && [ "$token" != "undefined" ] || { echo "Sin token de acceso" >&2; exit 1; }
+
+como_usuario() {
+    local usuario="$1" archivo="$2"
+    shift 2
+    docker exec "$contenedor" bash -c '
+        usuario="$1"; archivo="$2"; shift 2
+        SQLCMDPASSWORD="$(cat "$archivo")" exec /opt/mssql-tools18/bin/sqlcmd \
+            -C -S localhost -U "$usuario" "$@"
+    ' _ "$usuario" "$archivo" "$@"
+}
+
+como_app() {
+    como_usuario "$usuario_app" /tmp/app.pass -d "$base" "$@"
+}
+
+como_migra() {
+    como_usuario "$usuario_migra" /tmp/migra.pass -d "$base" "$@"
+}
+
+echo "== La API escribe el estado de la cuenta con el usuario limitado: cambio, baja y alta"
+# Se parte de una ficha sembrada que ya tiene asociación con la cuenta del
+# emisor de prueba. La API debe cambiar su estado, borrar la asociación y
+# volver a crearla sin tocar el catálogo.
+semilla="$(como_app -h -1 -W -Q "SET NOCOUNT ON; SELECT TOP 1 CONVERT(varchar(36), f.Id) FROM dbo.FichasBiblioteca f INNER JOIN dbo.AsociacionesCuenta a ON a.FichaBibliotecaId = f.Id ORDER BY f.Id" | tr -d '\r' | head -n 1)"
+ficha_semilla="$(printf '%s' "$semilla" | tr -d '[:space:]' | tr 'A-Z' 'a-z')"
+[ -n "$ficha_semilla" ] || {
+    echo "No hay ninguna ficha sembrada con asociación para ensayar" >&2
+    exit 1
+}
+
+estado() {
+    curl -s -o /dev/null -w '%{http_code}' \
+        -X PUT "http://localhost:$puerto_api/api/cuenta/fichas/$ficha_semilla/estado" \
+        -H "Authorization: Bearer $token" \
+        -H "Content-Type: application/json" \
+        --data "$1"
+}
+
+cambio="$(estado '{"tengo":true,"leido":true}')"
+[ "$cambio" = "200" ] || { echo "El cambio de estado devolvió $cambio" >&2; exit 1; }
+
+baja="$(estado '{"tengo":false,"leido":false}')"
+[ "$baja" = "200" ] || { echo "La baja de la asociación devolvió $baja" >&2; exit 1; }
+
+alta="$(estado '{"tengo":true,"leido":false}')"
+[ "$alta" = "200" ] || { echo "El alta de la asociación devolvió $alta" >&2; exit 1; }
+
+fichas="$(como_app -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.FichasBiblioteca" | tr -d '[:space:]')"
+asociaciones="$(como_app -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.AsociacionesCuenta" | tr -d '[:space:]')"
+[ "$asociaciones" = "$fichas" ] || {
+    echo "Quedaron $asociaciones asociaciones para $fichas fichas" >&2
+    exit 1
+}
+
+final="$(como_app -h -1 -W -Q "SET NOCOUNT ON; SELECT CONCAT(CONVERT(int, Tengo), ',', CONVERT(int, Leido)) FROM dbo.AsociacionesCuenta WHERE FichaBibliotecaId = '$ficha_semilla' AND CuentaId = '$cuenta'" | tr -d '[:space:]')"
+[ "$final" = "1,0" ] || {
+    echo "El estado final de la ficha fue '$final' y esperaba 1,0" >&2
+    exit 1
+}
+
+marcador="$(como_app -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.AsociacionesCuenta WHERE CuentaId = 'cuenta-migrada'" | tr -d '[:space:]')"
+[ "$marcador" = "0" ] || {
+    echo "Quedaron $marcador asociaciones con cuenta-migrada" >&2
+    exit 1
+}
+
+rastro="$(como_app -h -1 -W -Q "SET NOCOUNT ON; SELECT STRING_AGG(Operacion, ',') WITHIN GROUP (ORDER BY Operacion) FROM dbo.Auditoria WHERE Entidad = 'AsociacionCuenta' AND Origen = 'usuario' AND Detalle LIKE '%ficha $ficha_semilla%'" | tr -d '[:space:]')"
+[ "$rastro" = "alta-asociacion,baja-asociacion,cambio-asociacion" ] || {
+    echo "La auditoría dejó '$rastro' para la ficha de ensayo y esperaba alta-asociacion,baja-asociacion,cambio-asociacion" >&2
+    exit 1
+}
+
+migraciones="$(como_migra -h -1 -W -Q "SET NOCOUNT ON; SELECT COUNT(*) FROM dbo.__EFMigrationsHistory" | tr -d '[:space:]')"
+[ "${migraciones:-0}" -ge 1 ] || { echo "El esquema no dejó historial de migraciones" >&2; exit 1; }
+
+echo "== El usuario limitado no puede crear tablas"
+if ddl="$(como_app -b -Q "CREATE TABLE dbo.Prueba (id int)" 2>&1)"; then
+    echo "El usuario de la aplicación pudo crear una tabla" >&2
+    exit 1
+fi
+grep -qi "permission" <<<"$ddl" || { echo "El CREATE falló, pero no por permisos: $ddl" >&2; exit 1; }
+
+echo "== El usuario limitado tampoco escribe en el historial de migraciones"
+if historial="$(como_app -b -Q "INSERT INTO dbo.__EFMigrationsHistory (MigrationId, ProductVersion) VALUES ('falsa', 'falsa')" 2>&1)"; then
+    echo "El usuario de la aplicación pudo marcar una migración" >&2
+    exit 1
+fi
+grep -qi "permission" <<<"$historial" || { echo "El INSERT falló, pero no por permisos: $historial" >&2; exit 1; }
+
+echo "== El usuario limitado no reescribe la auditoría"
+if borrado="$(como_app -b -Q "DELETE FROM dbo.Auditoria" 2>&1)"; then
+    echo "El borrado de la auditoría no falló" >&2
+    exit 1
+fi
+grep -qi "permission" <<<"$borrado" || { echo "El DELETE de la auditoría falló, pero no por permisos: $borrado" >&2; exit 1; }
+
+if actualizado="$(como_app -b -Q "UPDATE dbo.Auditoria SET Detalle = 'reescrito'" 2>&1)"; then
+    echo "La actualización de la auditoría no falló" >&2
+    exit 1
+fi
+grep -qi "permission" <<<"$actualizado" || { echo "El UPDATE de la auditoría falló, pero no por permisos: $actualizado" >&2; exit 1; }
+
+echo "== El migrador sí puede: la denegación es del usuario, no de la instancia"
+como_migra -b -Q "CREATE TABLE dbo.Prueba (id int); DROP TABLE dbo.Prueba" >/dev/null
+
+echo
+echo "Ensayo cerrado:"
+echo "  - la API arrancó y escribió con $usuario_app (cambio 200, baja 200, alta 200);"
+echo "  - el esquema lo aplicó $usuario_migra, con su propia cadena y su propio historial;"
+echo "  - sin 'ComictecaMigraciones' la API se niega a arrancar;"
+echo "  - CREATE TABLE e INSERT en el historial con $usuario_app fueron rechazados por permisos;"
+echo "  - el cambio, la baja y el alta de la asociación dejaron su rastro en la auditoría y $usuario_app no pudo borrarlo ni reescribirlo."

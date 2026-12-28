@@ -59,4 +59,28 @@ public sealed class TelemetriaTests
         Assert.Equal("HttpRequestException", actividad.GetTagItem("error.type"));
         Assert.Equal(ActivityStatusCode.Error, actividad.Status);
     }
+
+    [Fact]
+    public async Task La_telemetria_no_expone_el_codigo_buscado()
+    {
+        const string codigo = "9780306406157";
+        var actividades = new List<Activity>();
+        using var escucha = new ActivityListener
+        {
+            ShouldListenTo = fuente => fuente.Name == TelemetriaApi.NombreFuente,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = actividad => actividades.Add(actividad),
+        };
+        ActivitySource.AddActivityListener(escucha);
+
+        var servidor = ServidorFalso.ConRespuesta(HttpStatusCode.OK, "{}");
+        var manejador = new ManejadorDeTelemetria { InnerHandler = servidor };
+        using var http = new HttpClient(manejador) { BaseAddress = new Uri("https://api.example.test/") };
+
+        await http.GetAsync($"api/catalogo/por-codigo/{codigo}");
+
+        var actividad = Assert.Single(actividades);
+        Assert.Equal("/api/catalogo/por-codigo/{codigo}", actividad.GetTagItem("url.path"));
+        Assert.DoesNotContain(codigo, actividad.DisplayName, StringComparison.Ordinal);
+    }
 }

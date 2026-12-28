@@ -27,21 +27,31 @@
         <ScrollView Grid.Row="1">
             <VerticalStackLayout Padding="16" Spacing="16">
                 <VerticalStackLayout Spacing="4">
-                    <Label Text="Falta configurar la conexión"
+                    <Label x:Name="Titulo"
+                           Text="Falta configurar la conexión"
                            Style="{StaticResource TituloPagina}" />
-                    <Label Text="La aplicación no puede mostrar la colección sin la dirección de la API local."
+                    <Label Text="La aplicación no puede iniciar sesión ni mostrar la colección sin la configuración del modo de autenticación activo."
                            Style="{StaticResource Meta}" />
                 </VerticalStackLayout>
 
                 <Border Style="{StaticResource Tarjeta}">
                     <VerticalStackLayout Spacing="10">
-                        <Label Text="Faltan estos valores"
-                               Style="{StaticResource TituloSeccion}" />
-                        <VerticalStackLayout x:Name="Claves" Spacing="4" />
-                        <Label Text="La dirección se escribe en src/Comicteca.App/appsettings.Local.json, que Git ignora. El formato está en docs/android.md."
-                               Style="{StaticResource Meta}" />
-                        <Label Text="Después de escribirlos hay que volver a compilar: el archivo se incrusta en el binario."
-                               Style="{StaticResource Meta}" />
+                        <VerticalStackLayout x:Name="BloqueClaves" Spacing="10">
+                            <Label Text="Faltan estos valores"
+                                   Style="{StaticResource TituloSeccion}" />
+                            <VerticalStackLayout x:Name="Claves" Spacing="4" />
+                            <Label Text="Los valores se escriben en src/Comicteca.App/appsettings.Local.json, que Git ignora. El formato está en docs/android.md."
+                                   Style="{StaticResource Meta}" />
+                            <Label Text="Después de escribirlos hay que volver a compilar: el archivo se incrusta en el binario."
+                                   Style="{StaticResource Meta}" />
+                        </VerticalStackLayout>
+                        <VerticalStackLayout x:Name="BloqueMotivo"
+                                             IsVisible="False"
+                                             Spacing="4">
+                            <Label Text="Motivo"
+                                   Style="{StaticResource TituloSeccion}" />
+                            <Label x:Name="Motivo" Style="{StaticResource Meta}" />
+                        </VerticalStackLayout>
                     </VerticalStackLayout>
                 </Border>
             </VerticalStackLayout>

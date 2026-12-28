@@ -1,0 +1,11 @@
+{
+  "puerto": 5095,
+  "authority": "https://127.0.0.1:5095/comicteca/v2.0",
+  "audience": "api://comicteca-e2e",
+  "scope": "api://comicteca-e2e/acceso",
+  "clientId": "2a9c6f1e-7b3d-4a5e-9c8f-1d2e3f4a5b6c",
+  "clientIdAndroid": "7b2f4c1e-9a3d-4e6b-8c5f-0d1e2f3a4b5c",
+  "cuenta": "33333333-3333-3333-3333-333333333333",
+  "usuario": "prueba@comicteca.test",
+  "nombre": "Cuenta de prueba"
+}

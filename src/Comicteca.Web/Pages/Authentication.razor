@@ -1,0 +1,71 @@
+@page "/authentication/{Accion}"
+@using Microsoft.AspNetCore.Components.WebAssembly.Authentication
+@inject NavigationManager Navegacion
+@inject ISesionWeb SesionWeb
+
+<PageTitle>Comicteca</PageTitle>
+
+@if (SesionWeb.EsLocal)
+{
+    <section class="entrada" aria-labelledby="titulo-sesion-local">
+        <div class="entrada-marca">
+            <p class="entrada-etiqueta">Sesión</p>
+            <h1 id="titulo-sesion-local">Esta instalación usa la clave local</h1>
+            <p>Vuelve a Mi colección para entrar con la clave de acceso.</p>
+            <a class="boton boton-entrada" href="/">Volver a Mi colección</a>
+        </div>
+    </section>
+}
+else
+{
+<RemoteAuthenticatorView Action="@Accion">
+    <LogOutSucceeded>
+        <section class="entrada" aria-labelledby="titulo-sesion">
+            <div class="entrada-marca">
+                <p class="entrada-etiqueta">Sesión</p>
+                <h1 id="titulo-sesion">Has cerrado la sesión</h1>
+                <p>Vuelve a entrar cuando quieras para consultar tu colección.</p>
+                <a class="boton boton-entrada" href="/">Volver a Mi colección</a>
+            </div>
+        </section>
+    </LogOutSucceeded>
+    <LogOutFailed>
+        <section class="entrada" aria-labelledby="titulo-sesion-fallo">
+            <div class="entrada-marca">
+                <p class="entrada-etiqueta">Sesión</p>
+                <h1 id="titulo-sesion-fallo">No se pudo cerrar la sesión</h1>
+                <p>Vuelve a intentarlo desde el menú de la cuenta.</p>
+                <a class="boton boton-entrada" href="/">Volver a Mi colección</a>
+            </div>
+        </section>
+    </LogOutFailed>
+    <LogInFailed>
+        <section class="entrada" aria-labelledby="titulo-sesion-fallo">
+            <div class="entrada-marca">
+                <p class="entrada-etiqueta">Sesión</p>
+                <h1 id="titulo-sesion-fallo">No se pudo iniciar la sesión</h1>
+                <p>Vuelve a intentarlo desde Mi colección.</p>
+                <a class="boton boton-entrada" href="/">Volver a Mi colección</a>
+            </div>
+        </section>
+    </LogInFailed>
+</RemoteAuthenticatorView>
+}
+
+@code {
+    [Parameter]
+    public string? Accion { get; set; }
+
+    /// <summary>
+    /// Al volver del cierre de sesión la vista se quedaba en el callback: la
+    /// sesión se limpiaba pero no había navegación. Volver al inicio deja la
+    /// pantalla con el botón de entrar, sin llamar a la API.
+    /// </summary>
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (!SesionWeb.EsLocal && firstRender && Accion == "logout-callback")
+        {
+            Navegacion.NavigateTo(string.Empty, replace: true);
+        }
+    }
+}

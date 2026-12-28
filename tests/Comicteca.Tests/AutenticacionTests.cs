@@ -156,6 +156,83 @@ public sealed class AutenticacionTests(ApiFactory factory) : IClassFixture<ApiFa
         Assert.True(clave.Coincide("clave-local"));
     }
 
+    [Fact]
+    public void Sin_modo_usa_local_por_compatibilidad()
+    {
+        var configuracion = Configuracion(new Dictionary<string, string?>
+        {
+            [Autenticacion.ClaveConfiguracion] = "clave-local"
+        });
+
+        Assert.Equal(Autenticacion.ModoLocal, Autenticacion.Modo(configuracion));
+        Assert.Equal(Autenticacion.CuentaLocal, Autenticacion.CuentaActiva(configuracion));
+    }
+
+    [Fact]
+    public void Acepta_modo_local_explicito_sin_distinguir_mayusculas()
+    {
+        var configuracion = Configuracion(new Dictionary<string, string?>
+        {
+            [Autenticacion.ClaveModo] = "local",
+            [Autenticacion.ClaveConfiguracion] = "clave-local"
+        });
+
+        Assert.Equal(Autenticacion.ModoLocal, Autenticacion.Modo(configuracion));
+    }
+
+    [Fact]
+    public void Rechaza_un_modo_desconocido()
+    {
+        var configuracion = Configuracion(new Dictionary<string, string?>
+        {
+            [Autenticacion.ClaveModo] = "Abierto"
+        });
+
+        var error = Assert.Throws<InvalidOperationException>(() => Autenticacion.Modo(configuracion));
+
+        Assert.Contains("desconocido", error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void El_modo_entra_usa_la_cuenta_permitida_como_cuenta_activa()
+    {
+        var configuracion = Configuracion(new Dictionary<string, string?>
+        {
+            [Autenticacion.ClaveModo] = Autenticacion.ModoEntraId,
+            ["Autenticacion:CuentaPermitida"] = "  11111111-1111-1111-1111-111111111111  "
+        });
+
+        Assert.Equal("11111111-1111-1111-1111-111111111111", Autenticacion.CuentaActiva(configuracion));
+    }
+
+    [Fact]
+    public void El_modo_entra_rechaza_una_cuenta_que_no_es_guid()
+    {
+        var configuracion = Configuracion(new Dictionary<string, string?>
+        {
+            [Autenticacion.ClaveModo] = Autenticacion.ModoEntraId,
+            ["Autenticacion:CuentaPermitida"] = "cuenta-entra"
+        });
+
+        var error = Assert.Throws<InvalidOperationException>(() => Autenticacion.CuentaActiva(configuracion));
+
+        Assert.Contains("GUID", error.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void El_modo_entra_sin_cuenta_no_tiene_cuenta_activa()
+    {
+        var configuracion = Configuracion(new Dictionary<string, string?>
+        {
+            [Autenticacion.ClaveModo] = Autenticacion.ModoEntraId
+        });
+
+        Assert.Throws<InvalidOperationException>(() => Autenticacion.CuentaActiva(configuracion));
+    }
+
+    private static IConfiguration Configuracion(IDictionary<string, string?> valores) =>
+        new ConfigurationBuilder().AddInMemoryCollection(valores).Build();
+
     private static ServiceCollection AutenticacionCon(IDictionary<string, string?> valores)
     {
         var configuracion = new ConfigurationBuilder().AddInMemoryCollection(valores).Build();

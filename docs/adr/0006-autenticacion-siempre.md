@@ -1,7 +1,9 @@
 # 0006 — La autenticación no se apaga nunca (clave local)
 
-**Fecha:** 14 de noviembre de 2026 (revisado el 27 de diciembre de 2026)
-**Estado:** Aceptada (implementada; validada en local el 27 de diciembre de 2026)
+**Fecha:** 14 de noviembre de 2026 (revisado el 27 y el 28 de diciembre de 2026)
+**Estado:** Aceptada (implementada; validada en local el 28 de diciembre de 2026)
+
+> **Nota de vigencia:** el [ADR 0023](0023-autenticacion-doble-modo-y-azure-preparado.md) añade el modo `EntraId` por configuración. La regla de que la autenticación no se apaga nunca y de que falta de configuración detiene el arranque se mantiene en los dos modos; el modo local por defecto conserva la clave de este ADR.
 
 ## De qué iba
 
