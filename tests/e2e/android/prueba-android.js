@@ -18,8 +18,10 @@ const API_PORT = process.env.COMICTECA_ANDROID_API_PORT || '5194';
 const CLAVE = process.env.COMICTECA_ANDROID_CLAVE || 'clave-android-e2e';
 const USUARIO = 'propietario';
 const API = `http://127.0.0.1:${API_PORT}`;
+const LOGS = process.env.RUNNER_TEMP || '/tmp';
 
 let comprobaciones = 0;
+let ultimoXml = '';
 
 function check(condicion, mensaje) {
   if (!condicion) {
@@ -37,21 +39,33 @@ function dormirSync(ms) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 }
 
-function adb(...args) {
+function adbConTimeout(ms, ...args) {
   const prefijo = SERIAL ? ['-s', SERIAL] : [];
   return execFileSync(ADB, [...prefijo, ...args], {
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
+    timeout: ms,
+    killSignal: 'SIGKILL',
   }).trim();
 }
 
-function adbSilencioso(...args) {
+function adb(...args) {
+  return adbConTimeout(30000, ...args);
+}
+
+function adbSilenciosoConTimeout(ms, ...args) {
   const prefijo = SERIAL ? ['-s', SERIAL] : [];
   execFileSync(ADB, [...prefijo, ...args], {
     encoding: 'utf8',
     maxBuffer: 16 * 1024 * 1024,
+    timeout: ms,
+    killSignal: 'SIGKILL',
     stdio: ['ignore', 'ignore', 'pipe'],
   });
+}
+
+function adbSilencioso(...args) {
+  adbSilenciosoConTimeout(30000, ...args);
 }
 
 function sh(comando) {
@@ -104,9 +118,10 @@ function parsearXml(xml) {
 function volcar() {
   for (let intento = 0; intento < 4; intento += 1) {
     try {
-      adbSilencioso('shell', 'uiautomator dump /data/local/tmp/comicteca-e2e.xml');
-      const xml = adb('exec-out', 'cat /data/local/tmp/comicteca-e2e.xml');
+      adbSilenciosoConTimeout(12000, 'shell', 'uiautomator dump /data/local/tmp/comicteca-e2e.xml');
+      const xml = adbConTimeout(12000, 'exec-out', 'cat /data/local/tmp/comicteca-e2e.xml');
       if (xml.includes('<hierarchy')) {
+        ultimoXml = xml;
         return parsearXml(xml);
       }
     } catch {
@@ -286,7 +301,7 @@ function codificarTextoAdb(texto) {
 
 function depurar(mensaje) {
   if (process.env.COMICTECA_ANDROID_DEBUG === '1') {
-    console.error(`[depurar] ${mensaje}`);
+    console.error(`[depurar] ${redactar(mensaje)}`);
   }
 }
 
@@ -407,16 +422,165 @@ function prepararEntorno() {
   adb('wait-for-device');
   adbSilencioso('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP');
   adbSilencioso('shell', 'wm', 'dismiss-keyguard');
+  adbSilencioso('shell', 'settings', 'put', 'system', 'screen_off_timeout', '2147483647');
+  adbSilencioso('shell', 'svc', 'power', 'stayon', 'true');
   adbSilencioso('shell', 'am', 'force-stop', PAQUETE);
   adbSilencioso('shell', 'pm', 'clear', PAQUETE);
 }
 
 async function iniciarSesion() {
-  pulsarTexto('Iniciar sesión');
-  await esperarDesc('Clave de acceso local', 15000);
-  escribirEn('Clave de acceso local', CLAVE);
-  pulsarTexto('Entrar');
-  await esperarCuentaEnCabecera(30000);
+  const maxIntentos = 2;
+  const despertar = () => {
+    adbSilencioso('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP');
+    adbSilencioso('shell', 'wm', 'dismiss-keyguard');
+  };
+  let ultimoError = null;
+
+  for (let intento = 1; intento <= maxIntentos; intento += 1) {
+    try {
+      if (intento > 1) {
+        console.error(`[e2e] reintentando el inicio de sesión (${intento}/${maxIntentos})`);
+        lanzarApp();
+        const estado = await esperar((nodos) => {
+          if (nodoDeCuenta(nodos)) return 'sesion';
+          if (nodoConTexto(nodos, 'Inicia sesión para ver tu colección.')) return 'sin-sesion';
+          return null;
+        }, 'la pantalla inicial tras relanzar la app', 30000);
+        if (estado === 'sesion') return;
+      }
+
+      despertar();
+      let boton = nodoConTexto(volcar(), 'Iniciar sesión');
+      if (!boton || !boton.enabled) {
+        boton = esperarBotonHabilitado('Iniciar sesión', 15000);
+      }
+      let formularioAbierto = false;
+      for (let toques = 1; toques <= 3 && !formularioAbierto; toques += 1) {
+        pulsar(boton);
+        try {
+          await esperarDesc('Clave de acceso local', toques === 1 ? 15000 : 8000);
+          formularioAbierto = true;
+        } catch (error) {
+          if (toques === 3) throw error;
+          console.error(`[e2e] el formulario de clave no apareció tras el toque ${toques}; se reintenta`);
+          despertar();
+          boton = esperarBotonHabilitado('Iniciar sesión', 8000);
+        }
+      }
+
+      escribirEn('Clave de acceso local', CLAVE);
+      pulsar(esperarBotonHabilitado('Entrar', 15000));
+      await esperar((nodos) => {
+        if (nodoDeCuenta(nodos)) return nodoDeCuenta(nodos);
+        const error = nodos.find((nodo) => nodo.text.startsWith('No se pudo guardar la clave')
+          || nodo.text.startsWith('La clave local no es válida')
+          || nodo.text === 'Escribe la clave de acceso.');
+        if (error) throw new Error(`El inicio de sesión falló: ${error.text}`);
+        return null;
+      }, `la cuenta ${USUARIO} en la cabecera`, 30000);
+      return;
+    } catch (error) {
+      ultimoError = error;
+      console.error(redactar(`[e2e] intento de inicio de sesión ${intento}/${maxIntentos} falló: ${error.message}`));
+      if (intento === maxIntentos) throw error;
+      try {
+        if (nodoDeCuenta(volcar())) return;
+      } catch {
+        // Si no se puede volcar, el siguiente intento relanza la app.
+      }
+    }
+  }
+  throw ultimoError || new Error('No se terminó el inicio de sesión.');
+}
+
+function redactar(texto) {
+  let limpio = String(texto)
+    .replace(/(authorization\s*[:=]\s*"?bearer\s+)[^\s"]+/gi, '$1[redactado]');
+  if (CLAVE) {
+    limpio = limpio.split(CLAVE).join('[clave-redactada]');
+  }
+  return limpio;
+}
+
+function escaparXml(texto) {
+  return texto
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
+
+function guardarArchivo(nombre, contenido) {
+  try {
+    fs.writeFileSync(path.join(LOGS, nombre), redactar(contenido));
+  } catch (error) {
+    console.error(`No se pudo escribir ${nombre}: ${error.message}`);
+  }
+}
+
+function recortarLogcat(texto) {
+  const filtro = /comicteca|Comicteca|ActivityTaskManager|ActivityManager|WindowManager|AndroidRuntime|FATAL EXCEPTION|monkey|InputMethod|SecureStorage/;
+  const lineas = texto.split('\n').filter((linea) => filtro.test(linea)).slice(-3000);
+  return `${lineas.join('\n')}\n`;
+}
+
+function diagAdb(argumentos, { filtro, maximo = 200, timeout = 15000 } = {}) {
+  try {
+    const salida = adbConTimeout(timeout, 'shell', ...argumentos);
+    const lineas = salida.split('\n');
+    const filtradas = filtro ? lineas.filter((linea) => filtro.test(linea)) : lineas;
+    return filtradas.slice(0, maximo).join('\n');
+  } catch (error) {
+    return `No se pudo consultar ${argumentos.join(' ')}: ${error.message}`;
+  }
+}
+
+function recopilarDiagnostico() {
+  if (ultimoXml) {
+    guardarArchivo('android-e2e-ui.xml', ultimoXml);
+  }
+  const actividad = [
+    '== dumpsys activity activities ==',
+    diagAdb(['dumpsys', 'activity', 'activities'], { maximo: 400 }),
+    '',
+    '== dumpsys window windows ==',
+    diagAdb(['dumpsys', 'window', 'windows'], { maximo: 400 }),
+  ].join('\n');
+  guardarArchivo('android-e2e-actividad.txt', `${actividad}\n`);
+  const dispositivo = [
+    `Fecha: ${new Date().toISOString()}`,
+    '== wm size ==',
+    diagAdb(['wm', 'size'], { timeout: 10000 }),
+    '== wm density ==',
+    diagAdb(['wm', 'density'], { timeout: 10000 }),
+    '== screen_off_timeout ==',
+    diagAdb(['settings', 'get', 'system', 'screen_off_timeout'], { timeout: 10000 }),
+    '== dumpsys power ==',
+    diagAdb(['dumpsys', 'power'], {
+      filtro: /mWakefulness|mStayOn|mScreen|mHolding|mIsPowered|mPlugType/,
+      maximo: 80,
+      timeout: 10000,
+    }),
+    '== dumpsys input_method ==',
+    diagAdb(['dumpsys', 'input_method'], {
+      filtro: /mInputShown|mCurMethodId|mServedView/,
+      maximo: 80,
+      timeout: 10000,
+    }),
+  ].join('\n');
+  guardarArchivo('android-e2e-dispositivo.txt', `${dispositivo}\n`);
+  const paquete = diagAdb(['dumpsys', 'package', PAQUETE], {
+    filtro: /versionName|versionCode|enabled=|codePath=|userId=|pkg=|firstInstallTime|lastUpdateTime/,
+    maximo: 80,
+  });
+  guardarArchivo('android-e2e-paquete.txt', `${paquete}\n`);
+  try {
+    const logcat = adbConTimeout(20000, 'logcat', '-d', '-v', 'threadtime');
+    guardarArchivo('android-e2e-logcat.txt', recortarLogcat(logcat));
+  } catch (error) {
+    guardarArchivo('android-e2e-logcat.txt', `No se pudo leer logcat: ${error.message}\n`);
+  }
 }
 
 async function main() {
@@ -845,13 +1009,13 @@ async function main() {
 main().catch((error) => {
   try {
     const nodos = volcar();
-    console.error(`Pantalla en el fallo: ${resumen(nodos)}`);
-    const articulos = process.env.RUNNER_TEMP || '/tmp';
-    fs.writeFileSync(path.join(articulos, 'android-e2e-fallo.xml'),
-      `<?xml version="1.0"?>\n<textos>${resumen(nodos)}</textos>\n`);
+    console.error(`Pantalla en el fallo: ${redactar(resumen(nodos))}`);
+    guardarArchivo('android-e2e-fallo.xml',
+      `<?xml version="1.0"?>\n<textos>${escaparXml(resumen(nodos))}</textos>\n`);
   } catch {
     // Si ni siquiera se puede volcar, se conserva el error original.
   }
-  console.error(error.stack || String(error));
+  recopilarDiagnostico();
+  console.error(redactar(error.stack || String(error)));
   process.exit(1);
 });

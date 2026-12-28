@@ -132,7 +132,7 @@ La prueba e2e local necesita un emulador API 35 `google_apis` arrancado, `adb` y
 bash tests/e2e/android/run.sh
 ```
 
-`tests/e2e/android/start.sh` arranca la API local sobre HTTP con una base temporal y la clave `clave-android-e2e`; `run.sh` escribe temporalmente `src/Comicteca.App/appsettings.Local.json` con `Api:BaseUrl = http://127.0.0.1:<puerto>`, compila e instala el APK, conecta el puerto con `adb reverse`, ejecuta `prueba-android.js` y restaura la configuración al terminar. No usa proveedores externos ni certificados. Para usar la app en un móvil de la red de casa, copia `src/Comicteca.App/appsettings.Local.example.json` a `appsettings.Local.json` (ignorado por Git) y pon la URL de la web local, por ejemplo `http://<ip-del-equipo>:5077`.
+`tests/e2e/android/start.sh` arranca la API local sobre HTTP con una base temporal y la clave `clave-android-e2e`; `run.sh` escribe temporalmente `src/Comicteca.App/appsettings.Local.json` con `Api:BaseUrl = http://127.0.0.1:<puerto>`, compila e instala el APK, conecta el puerto con `adb reverse`, ejecuta `prueba-android.js` y restaura la configuración al terminar. No usa proveedores externos ni certificados. Si `prueba-android.js` falla, guarda en `RUNNER_TEMP` el árbol de accesibilidad completo, `dumpsys` de actividad, ventana, dispositivo y paquete, y logcat filtrado, con la clave redactada; el workflow los sube como artefactos. Para usar la app en un móvil de la red de casa, copia `src/Comicteca.App/appsettings.Local.example.json` a `appsettings.Local.json` (ignorado por Git) y pon la URL de la web local, por ejemplo `http://<ip-del-equipo>:5077`.
 
 ## 6. Checklist manual
 
