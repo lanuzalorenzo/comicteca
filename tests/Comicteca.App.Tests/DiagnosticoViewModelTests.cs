@@ -146,4 +146,52 @@ public sealed class DiagnosticoViewModelTests
         Assert.True(contexto.Vm.EstadoSinComprobar);
         Assert.Contains("No se pudo comprobar", contexto.Vm.Conectividad, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public async Task La_sesion_entra_muestra_caducidad_sin_exponer_el_token()
+    {
+        var reloj = new RelojFalso(new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero));
+        var almacen = new AlmacenFalso();
+        var autenticacion = new AutenticacionFalsa
+        {
+            Resultado = new TokenAcceso(
+                "token-entra-secreto",
+                reloj.Ahora.AddHours(1),
+                "persona@example.test"),
+        };
+        using var sesion = new ServicioSesion(autenticacion, almacen, reloj);
+        await sesion.IniciarSesionAsync();
+        var comprobador = new ComprobadorDeSalud(
+            new HttpClient(ServidorFalso.ConRespuesta(HttpStatusCode.OK))
+            {
+                BaseAddress = new Uri("https://api.example.test/"),
+            },
+            reloj);
+        var interaccion = new InteraccionFalsa();
+        var vm = new DiagnosticoViewModel(
+            new ConfiguracionApp
+            {
+                Modo = ConfiguracionApp.ModoEntraId,
+                Authority = "https://login.example.test/tenant/v2.0",
+                ClientId = "11111111-1111-1111-1111-111111111111",
+                ApiScope = "api://comicteca/.default",
+                ApiBaseUrl = "https://api.example.test",
+            },
+            comprobador,
+            new SesionPagina(sesion),
+            new VersionFalsa("0.1.0"))
+        {
+            Interaccion = interaccion,
+        };
+
+        await vm.CargarAsync();
+        await vm.CopiarAsync();
+
+        Assert.StartsWith("Token de Entra ID", vm.EstadoSesion, StringComparison.Ordinal);
+        Assert.Contains("caduca", vm.EstadoSesion, StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("token-entra-secreto", vm.TextoDiagnostico, StringComparison.Ordinal);
+        var copiado = Assert.Single(interaccion.Copiado);
+        Assert.DoesNotContain("token-entra-secreto", copiado, StringComparison.Ordinal);
+        Assert.DoesNotContain("persona@example.test", copiado, StringComparison.Ordinal);
+    }
 }

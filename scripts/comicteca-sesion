@@ -1,0 +1,112 @@
+#!/usr/bin/env bash
+# Escribe el appsettings de sesión de Entra ID que la web del contenedor monta
+# en solo lectura. WebAssembly no lee variables de entorno y la imagen se
+# construye sin valores (ADR 0007), así que el archivo vive fuera del
+# repositorio y se pasa por el entorno del host.
+#
+# Los tres valores son públicos —viajan en la URL de cualquier inicio de sesión—
+# pero identifican el tenant, así que no se versionan. El archivo queda en
+# .sesion/, que Git ignora.
+set -euo pipefail
+
+repo="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+destino="${SESION_WEB_ARCHIVO:-$repo/.sesion/appsettings.Production.json}"
+
+# Los valores pueden venir del entorno o del .env del repo, que Git ignora.
+# Así el arranque se reduce a dos comandos sobre un clon limpio.
+if [ -f "$repo/.env" ]; then
+    set -a
+    # shellcheck disable=SC1091
+    . "$repo/.env"
+    set +a
+fi
+
+falta() {
+    echo "Falta $1: sin los tres valores la web del contenedor no monta la sesión (ADR 0007)." >&2
+    exit 1
+}
+
+[ -n "${AUTENTICACION_AUTHORITY:-}" ] || falta AUTENTICACION_AUTHORITY
+[ -n "${AUTENTICACION_CLIENT_ID:-}" ] || falta AUTENTICACION_CLIENT_ID
+[ -n "${AUTENTICACION_API_SCOPE:-}" ] || falta AUTENTICACION_API_SCOPE
+
+if ! command -v python3 >/dev/null 2>&1; then
+    echo "Falta python3 para escribir el JSON de sesión con escapes seguros." >&2
+    exit 1
+fi
+
+mkdir -p "$(dirname "$destino")"
+# Python serializa el JSON y valida los valores: una comilla o un salto de línea
+# en el entorno no puede romper el archivo ni inyectar claves. ApiBaseUrl es
+# opcional: en local vale el appsettings versionado; en producción todo pasa por
+# el mismo origen HTTPS.
+python3 - "$destino" <<'PY'
+import json
+import os
+import sys
+from urllib.parse import urlsplit
+
+destino = sys.argv[1]
+authority = os.environ.get("AUTENTICACION_AUTHORITY", "").strip()
+client_id = os.environ.get("AUTENTICACION_CLIENT_ID", "").strip()
+api_scope = os.environ.get("AUTENTICACION_API_SCOPE", "").strip()
+api_base = os.environ.get("API_BASE_URL", "").strip()
+
+for nombre, valor in (
+    ("AUTENTICACION_AUTHORITY", authority),
+    ("AUTENTICACION_CLIENT_ID", client_id),
+    ("AUTENTICACION_API_SCOPE", api_scope),
+):
+    if not valor:
+        print(f"Falta {nombre}", file=sys.stderr)
+        sys.exit(1)
+    if any(c in valor for c in "\r\n\"\\"):
+        print(f"{nombre} lleva un carácter no admitido", file=sys.stderr)
+        sys.exit(1)
+
+partes = urlsplit(authority)
+if partes.scheme != "https" or not partes.netloc or not partes.hostname:
+    print("AUTENTICACION_AUTHORITY tiene que ser una URL HTTPS absoluta", file=sys.stderr)
+    sys.exit(1)
+
+if any(c in client_id for c in "\r\n"):
+    print("AUTENTICACION_CLIENT_ID lleva un salto de línea", file=sys.stderr)
+    sys.exit(1)
+if any(c in api_scope for c in "\r\n"):
+    print("AUTENTICACION_API_SCOPE lleva un salto de línea", file=sys.stderr)
+    sys.exit(1)
+
+ajustes = {
+    # Modo explícito: la web y la API no dependen de un valor por defecto.
+    "Autenticacion": {
+        "Modo": "EntraId",
+        "Authority": authority,
+        "ClientId": client_id,
+        "ApiScope": api_scope,
+    }
+}
+if api_base:
+    partes_api = urlsplit(api_base)
+    if (
+        partes_api.scheme != "https"
+        or not partes_api.netloc
+        or not partes_api.hostname
+        or partes_api.path not in ("", "/")
+        or partes_api.query
+        or partes_api.fragment
+        or partes_api.username
+        or partes_api.password
+        or any(c in api_base for c in "\r\n\"\\")
+    ):
+        print("API_BASE_URL tiene que ser un origen HTTPS sin ruta, consulta ni fragmento", file=sys.stderr)
+        sys.exit(1)
+    ajustes["ApiBaseUrl"] = api_base.rstrip("/")
+
+with open(destino, "w", encoding="utf-8") as archivo:
+    json.dump(ajustes, archivo, ensure_ascii=False)
+    archivo.write("\n")
+PY
+# Lectura para el usuario de nginx dentro del contenedor: no son secretos.
+chmod 644 "$destino"
+
+echo "Escrito $destino"

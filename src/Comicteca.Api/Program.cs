@@ -2,6 +2,7 @@ using Comicteca.Api;
 using Comicteca.Application;
 using Comicteca.Domain;
 using Comicteca.Infrastructure;
+using Comicteca.Infrastructure.SqlServer;
 using Cliente = Comicteca.Client;
 using LL.Hosting;
 using LL.Observabilidad;
@@ -23,17 +24,33 @@ builder.Logging.Configure(opciones =>
 const string nombreDeLaFuente = "ComictecaApi";
 builder.Services.AddObservabilidad(opciones => opciones.NombreDeLaFuente = nombreDeLaFuente);
 
+// Exportador de Azure Monitor solo cuando hay connection string: sin ella la API
+// arranca igual y la fuente y el medidor quedan listos para un colector.
+TelemetriaDeAzure.Agregar(builder.Services, builder.Configuration, nombreDeLaFuente);
+
 // Kestrel aplica el mismo tope a los cuerpos sin Content-Length; el middleware
 // de UseLimiteDeCuerpo fija el límite por ruta y cubre también el servidor de
 // pruebas. El valor global es el mayor de los límites conocidos.
 builder.WebHost.ConfigureKestrel(opciones =>
     opciones.Limits.MaxRequestBodySize = LimiteDeCuerpo.BytesMaximos);
 
-var cadena = ConfiguracionDatos.Cadena(builder.Configuration.GetConnectionString("Comicteca"));
+var usarSqlServer = ConfiguracionDatos.UsaSqlServer(builder.Configuration["Datos:Proveedor"]);
+var cadena = ConfiguracionDatos.Cadena(builder.Configuration.GetConnectionString("Comicteca"), usarSqlServer);
+var cadenaMigraciones = ConfiguracionDatos.CadenaMigraciones(
+    builder.Configuration.GetConnectionString("ComictecaMigraciones"),
+    usarSqlServer,
+    cadena) ?? cadena;
 
 builder.Services.AddDbContext<ComictecaDbContext>((proveedor, opciones) =>
 {
-    opciones.UseSqlite(cadena);
+    if (usarSqlServer)
+    {
+        opciones.UsarSqlServer(cadena);
+    }
+    else
+    {
+        opciones.UseSqlite(cadena);
+    }
 
     // El interceptor necesita la sesión de la petición, así que se resuelve por ámbito y no
     // con una instancia fija: la cuenta cambia con cada escritura.
@@ -55,7 +72,7 @@ builder.Services.AddOpenApi();
 builder.Services.AddApiProblemDetails();
 builder.Services.AddApiHealthChecks();
 builder.Services.AddDenyByDefaultCors(builder.Configuration);
-builder.Services.AgregarAutenticacionLocal(builder.Configuration);
+builder.Services.AgregarAutenticacion(builder.Configuration);
 builder.Services.AddRemoteIpRateLimiting(opciones =>
 {
     var cupo = builder.Configuration.GetValue<int?>("Limites:PermitLimit");
@@ -366,8 +383,9 @@ app.MapGet("/api/cuarentena", async (
 app.MapGet("/api/auditoria", async (int? limite, IAuditoriaReader lector, CancellationToken cancellationToken) =>
     Results.Ok(await lector.ListarAsync(ConsultaDeAuditoria.Recortar(limite), cancellationToken)));
 
-// El esquema se aplica con su propia conexión antes de atender peticiones.
-await Migraciones.AplicarAsync(cadena);
+// El esquema se aplica con la cadena de las migraciones, fuera del contexto del
+// servicio: en SQL Server ese usuario tiene DDL y el de la aplicación no.
+await Migraciones.AplicarAsync(cadenaMigraciones, usarSqlServer);
 
 using (var ambito = app.Services.CreateScope())
 {
@@ -376,9 +394,10 @@ using (var ambito = app.Services.CreateScope())
     var rutaCsv = builder.Configuration["Datos:RutaCsv"]
         ?? Path.Combine(AppContext.BaseDirectory, "data", "coleccion.csv");
     var nombreColeccion = builder.Configuration["Datos:Coleccion"] ?? "Colección de demostración";
-    await CsvSeeder.SembrarAsync(db, rutaCsv, Autenticacion.CuentaLocal, nombreColeccion);
+    var cuentaActiva = Autenticacion.CuentaActiva(builder.Configuration);
+    await CsvSeeder.SembrarAsync(db, rutaCsv, cuentaActiva, nombreColeccion);
     await RecuperacionDeColeccionHeredada.RecuperarAsync(db);
-    await ReclamacionDeCuenta.ReclamarAsync(db, Autenticacion.CuentaLocal);
+    await ReclamacionDeCuenta.ReclamarAsync(db, cuentaActiva);
 }
 
 app.Run();

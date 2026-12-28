@@ -1,3 +1,8 @@
+'use strict';
+
+if (process.env.COMICTECA_AUTH_MODE === 'EntraId') {
+  require('./prueba-entra.js');
+} else {
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
@@ -109,6 +114,16 @@ async function esperarServidor(url, intentos = 60) {
     check((await pagina.locator('.detalle-cabecera .editorial').innerText()).trim()
         === 'Tengo: 30 · Leído: 0',
     'el resumen de Mi colección muestra los estados de la cuenta');
+    await pagina.evaluate(() => {
+      localStorage.setItem('msal.resto', 'resto');
+      sessionStorage.setItem('msal.resto', 'resto');
+    });
+    await pagina.reload({ waitUntil: 'domcontentloaded' });
+    await pagina.getByRole('heading', { name: 'Mi colección', level: 1 }).waitFor({ timeout: 60000 });
+    await pagina.locator('.ficha').first().waitFor({ timeout: 30000 });
+    check(await pagina.evaluate(() => localStorage.getItem('msal.resto') === null
+        && sessionStorage.getItem('msal.resto') === null),
+    'el modo local limpia los restos de MSAL al arrancar');
     await pagina.evaluate(() => { window.__sinRecarga = true; });
 
     check(await pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
@@ -999,3 +1014,4 @@ async function esperarServidor(url, intentos = 60) {
     if (navegador) await navegador.close();
   }
 })();
+}

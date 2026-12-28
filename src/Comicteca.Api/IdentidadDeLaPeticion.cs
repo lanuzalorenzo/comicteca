@@ -6,7 +6,15 @@ namespace Comicteca.Api;
 /// La cuenta que escribe sale del token ya validado, no del cuerpo de la petición: un cliente
 /// no elige a quién se le atribuye el cambio. Sin petición —la siembra del CSV— no hay cuenta.
 /// </summary>
-public sealed class IdentidadDeLaPeticion(IHttpContextAccessor acceso) : IIdentidadDeLaEscritura
+public sealed class IdentidadDeLaPeticion : IIdentidadDeLaEscritura
 {
-    public string? Cuenta { get; } = acceso.HttpContext?.User.FindFirst(Autenticacion.ClaimCuenta)?.Value;
+    public IdentidadDeLaPeticion(IHttpContextAccessor acceso, IConfiguration configuracion)
+    {
+        var claim = Autenticacion.Modo(configuracion) == Autenticacion.ModoEntraId
+            ? Autenticacion.ClaimCuentaEntraId
+            : Autenticacion.ClaimCuentaLocal;
+        Cuenta = acceso.HttpContext?.User.FindFirst(claim)?.Value;
+    }
+
+    public string? Cuenta { get; }
 }

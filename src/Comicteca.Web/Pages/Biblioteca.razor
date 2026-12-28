@@ -7,6 +7,7 @@
 @using Mensajes = Comicteca.Client.Biblioteca
 @inject HttpClient Http
 @inject NavigationManager Navegacion
+@inject ISesionWeb SesionWeb
 @inject AuthenticationStateProvider EstadoDeAutenticacion
 @inject IJSRuntime JS
 
@@ -1081,7 +1082,7 @@
         JS.InvokeVoidAsync("comicteca.cerrarDialogo", id).AsTask();
 
     private void AbrirSesion() =>
-        Navegacion.NavigateTo(Autenticacion.RutaAcceso);
+        SesionWeb.IrAIniciarSesion();
 
     public void Dispose()
     {

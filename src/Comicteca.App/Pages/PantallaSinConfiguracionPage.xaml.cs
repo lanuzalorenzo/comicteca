@@ -8,6 +8,15 @@ public partial class PantallaSinConfiguracionPage : ContentPage
     {
         InitializeComponent();
 
+        if (ausente.Motivo is { Length: > 0 } motivo)
+        {
+            Titulo.Text = "Configuración de la conexión no válida";
+            BloqueClaves.IsVisible = false;
+            BloqueMotivo.IsVisible = true;
+            Motivo.Text = motivo;
+            return;
+        }
+
         var color = (Color)Application.Current!.Resources["AccentHover"];
         foreach (var clave in ausente.Claves)
         {

@@ -193,5 +193,8 @@ public sealed class ComictecaDbContext(DbContextOptions<ComictecaDbContext> opti
         }
     }
 
-    private static string FiltroNoNulo(string columna) => $"\"{columna}\" IS NOT NULL";
+    private string FiltroNoNulo(string columna) =>
+        Database.ProviderName == "Microsoft.EntityFrameworkCore.SqlServer"
+            ? $"[{columna}] IS NOT NULL"
+            : $"\"{columna}\" IS NOT NULL";
 }

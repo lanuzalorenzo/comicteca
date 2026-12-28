@@ -1,5 +1,10 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+  <!-- Android.props, ignorado por Git, trae el client ID real antes de calcular
+       el esquema de la URI de vuelta. Sin él queda un GUID de ceros para que el
+       CI pueda compilar sin identificadores del tenant. -->
+  <Import Project="Android.props" Condition="Exists('Android.props')" />
+
   <PropertyGroup>
     <TargetFramework>net10.0-android</TargetFramework>
     <OutputType>Exe</OutputType>
@@ -18,6 +23,12 @@
     <SupportedOSPlatformVersion>24.0</SupportedOSPlatformVersion>
     <AndroidPackageFormat>apk</AndroidPackageFormat>
     <AndroidPackageFormats>apk</AndroidPackageFormats>
+
+    <!-- El esquema de la URI de vuelta lo fija el client ID. El valor real llega
+         por Android.props, que Git ignora; sin él queda un GUID de ceros para
+         que el CI pueda compilar sin identificadores del tenant. -->
+    <AndroidClientId Condition="'$(AndroidClientId)' == ''">00000000-0000-0000-0000-000000000000</AndroidClientId>
+    <AndroidManifestPlaceholders>msalScheme=msal$(AndroidClientId)</AndroidManifestPlaceholders>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)' == 'Release'">
@@ -52,6 +63,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
+    <PackageReference Include="Microsoft.Identity.Client" Version="4.92.0" />
     <PackageReference Include="Serilog" Version="4.4.0" />
     <PackageReference Include="Serilog.Extensions.Logging" Version="10.0.0" />
     <PackageReference Include="Serilog.Sinks.File" Version="7.0.0" />

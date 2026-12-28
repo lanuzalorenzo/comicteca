@@ -4,7 +4,7 @@
 @inject IConfiguration Configuracion
 @inject HttpClient Http
 @inject AuthenticationStateProvider Estado
-@inject ProveedorDeEstadoLocal Sesion
+@inject ISesionWeb SesionWeb
 
 <PageTitle>Diagnóstico — Comicteca</PageTitle>
 
@@ -31,7 +31,7 @@
     <dt>Cuenta</dt>
     <dd>@_cuenta</dd>
 
-    <dt>Clave local</dt>
+    <dt>@_etiqueta</dt>
     <dd>@_token</dd>
 </dl>
 
@@ -43,6 +43,7 @@
     private string _estado = "Midiendo…";
     private string _latencia = "—";
     private string _cuenta = "—";
+    private string _etiqueta = "Clave local";
     private string _token = "—";
     private bool _midiendo;
 
@@ -74,17 +75,19 @@
                 ? autenticacion.User.Identity?.Name ?? "con sesión"
                 : "sin sesión";
 
+            _etiqueta = SesionWeb.EsLocal ? "Clave local" : "Token";
+
             if (!autenticado)
             {
-                _token = "sin clave local";
+                _token = SesionWeb.EsLocal ? "sin clave local" : "sin token";
                 _estado = "sin sesión";
                 _latencia = "—";
                 return;
             }
 
-            _token = await Sesion.ObtenerClaveAsync() is { Length: > 0 }
-                ? "guardada en este navegador (sin caducidad)"
-                : "sin clave local";
+            var credencial = await SesionWeb.DescribirCredencialAsync();
+            _etiqueta = credencial.Etiqueta;
+            _token = credencial.Valor;
 
             var reloj = Stopwatch.StartNew();
             using var respuesta = await Http.GetAsync(ApiRutas.Salud);

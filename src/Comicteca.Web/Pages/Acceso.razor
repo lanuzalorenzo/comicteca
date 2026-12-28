@@ -4,10 +4,12 @@
 @using Comicteca.Client
 @inject HttpClient Http
 @inject NavigationManager Navegacion
-@inject ProveedorDeEstadoLocal Estado
+@inject ISesionWeb SesionWeb
 
 <PageTitle>Acceso — Comicteca</PageTitle>
 
+@if (SesionWeb.EsLocal)
+{
 <section class="entrada" aria-labelledby="titulo-acceso">
     <div class="entrada-marca">
         <p class="entrada-etiqueta">Acceso local</p>
@@ -30,6 +32,19 @@
         <a class="enlace-secundario" href="/">Volver a Mi colección</a>
     </div>
 </section>
+}
+else
+{
+<section class="entrada" aria-labelledby="titulo-acceso-entra">
+    <div class="entrada-marca">
+        <p class="entrada-etiqueta">Acceso con Entra ID</p>
+        <h1 id="titulo-acceso-entra">Comicteca</h1>
+        <p>Esta instalación usa Entra ID. La sesión se abre con tu cuenta autorizada en Microsoft.</p>
+        <button type="button" class="boton boton-entrada" @onclick="AbrirSesion">Iniciar sesión</button>
+        <a class="enlace-secundario" href="/">Volver a Mi colección</a>
+    </div>
+</section>
+}
 
 @code {
     [SupplyParameterFromQuery(Name = "volver")]
@@ -63,7 +78,7 @@
 
             if (respuesta.IsSuccessStatusCode)
             {
-                await Estado.IniciarSesionAsync(clave);
+                await SesionWeb.GuardarClaveLocalAsync(clave);
                 Clave = string.Empty;
                 Navegacion.NavigateTo(Destino());
                 return;
@@ -83,6 +98,8 @@
         }
     }
 
+    private void AbrirSesion() => SesionWeb.IrAIniciarSesion();
+
     private string Destino()
     {
         if (string.IsNullOrWhiteSpace(Volver))
@@ -93,7 +110,9 @@
         var destino = Volver.Trim();
         if (!destino.StartsWith('/')
             || destino.StartsWith("//", StringComparison.Ordinal)
-            || destino.Contains("://", StringComparison.Ordinal))
+            || destino.Contains("://", StringComparison.Ordinal)
+            || destino.Contains('\\')
+            || destino.Any(char.IsControl))
         {
             return "/";
         }

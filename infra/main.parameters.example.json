@@ -1,0 +1,54 @@
+{
+  "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentParameters.json#",
+  "contentVersion": "1.0.0.0",
+  "parameters": {
+    "carga": {
+      "value": "comicteca"
+    },
+    "entorno": {
+      "value": "dev"
+    },
+    "location": {
+      "value": "spaincentral"
+    },
+    "ubicacionWeb": {
+      "value": "eastus2"
+    },
+    "ubicacionContenedores": {
+      "value": "eastus2"
+    },
+    "ubicacionSql": {
+      "value": "centralus"
+    },
+    "imagen": {
+      "value": "ghcr.io/<propietario>/comicteca-api:<etiqueta-o-digest>"
+    },
+    "tenantId": {
+      "value": "<tenant-id>"
+    },
+    "apiAudience": {
+      "value": "<client-id-de-la-api>"
+    },
+    "cuentaPermitida": {
+      "value": "<object-id-de-la-cuenta>"
+    },
+    "clientesPermitidos": {
+      "value": [
+        "<client-id-de-la-web>",
+        "<client-id-de-android>"
+      ]
+    },
+    "administradorSql": {
+      "value": "<upn-del-administrador>"
+    },
+    "administradorSqlObjectId": {
+      "value": "<object-id-del-administrador>"
+    },
+    "emailAviso": {
+      "value": "<correo-de-aviso>"
+    },
+    "emailAlertas": {
+      "value": ""
+    }
+  }
+}

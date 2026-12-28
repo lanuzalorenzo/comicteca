@@ -49,6 +49,9 @@ public sealed class SesionPagina : INotifyPropertyChanged
 
     public ICommand CancelarClaveCommand { get; }
 
+    /// <summary>Modo activo: la sesión local pide clave y Entra ID usa MSAL.</summary>
+    public bool EsEntraId => _sesion.EsEntraId;
+
     public bool HaySesion
     {
         get => _haySesion;
@@ -58,6 +61,7 @@ public sealed class SesionPagina : INotifyPropertyChanged
             {
                 OnPropertyChanged(nameof(SinSesion));
                 OnPropertyChanged(nameof(TextoBotonSesion));
+                OnPropertyChanged(nameof(CaducidadToken));
                 if (!value)
                 {
                     MenuAbierto = false;
@@ -65,6 +69,9 @@ public sealed class SesionPagina : INotifyPropertyChanged
             }
         }
     }
+
+    /// <summary>Caducidad del token de Entra ID; null en el modo local.</summary>
+    public DateTimeOffset? CaducidadToken => _sesion.CaducidadToken;
 
     public bool SinSesion => !HaySesion;
 
@@ -166,6 +173,10 @@ public sealed class SesionPagina : INotifyPropertyChanged
         {
             await CerrarSesionAsync(ct);
         }
+        else if (EsEntraId)
+        {
+            await IniciarSesionEntraAsync(ct);
+        }
         else
         {
             SolicitarClave();
@@ -182,8 +193,58 @@ public sealed class SesionPagina : INotifyPropertyChanged
         SolicitandoClave = true;
     }
 
+    /// <summary>Abre el navegador del sistema para iniciar sesión con Entra ID.</summary>
+    public async Task IniciarSesionAsync(CancellationToken ct = default)
+    {
+        if (!EsEntraId)
+        {
+            SolicitarClave();
+            return;
+        }
+
+        await IniciarSesionEntraAsync(ct);
+    }
+
+    private async Task IniciarSesionEntraAsync(CancellationToken ct)
+    {
+        Operando = true;
+        ErrorSesion = null;
+        AvisoSesion = null;
+        SolicitandoClave = false;
+        ClaveAcceso = string.Empty;
+
+        try
+        {
+            await _sesion.IniciarSesionAsync(ct);
+            Actualizar();
+            await NotificarAsync();
+        }
+        catch (SesionCanceladaException)
+        {
+            AvisoSesion = "Inicio de sesión cancelado.";
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (Exception ex)
+        {
+            RegistroEventos.InicioSesionPaginaFallido(_registro, ex.GetType().Name);
+            ErrorSesion = "No se pudo iniciar sesión. Inténtalo de nuevo.";
+        }
+        finally
+        {
+            Operando = false;
+        }
+    }
+
     public async Task IniciarSesionAsync(string clave, CancellationToken ct = default)
     {
+        if (EsEntraId)
+        {
+            throw new InvalidOperationException("La sesión de Entra ID no usa clave local.");
+        }
+
         Operando = true;
         ErrorSesion = null;
         AvisoSesion = null;
@@ -265,9 +326,20 @@ public sealed class SesionPagina : INotifyPropertyChanged
         }
 
         Actualizar();
-        ErrorSesion = "La clave local no es válida. Vuelve a introducirla.";
-        ClaveAcceso = string.Empty;
-        SolicitandoClave = true;
+
+        if (EsEntraId)
+        {
+            ErrorSesion = "La sesión ha caducado. Vuelve a iniciar sesión.";
+            ClaveAcceso = string.Empty;
+            SolicitandoClave = false;
+        }
+        else
+        {
+            ErrorSesion = "La clave local no es válida. Vuelve a introducirla.";
+            ClaveAcceso = string.Empty;
+            SolicitandoClave = true;
+        }
+
         await NotificarAsync();
     }
 
@@ -301,6 +373,7 @@ public sealed class SesionPagina : INotifyPropertyChanged
     {
         NombreCuenta = _sesion.NombreCuenta;
         HaySesion = _sesion.HaySesion;
+        OnPropertyChanged(nameof(CaducidadToken));
     }
 
     private bool Set<T>(ref T campo, T valor, [CallerMemberName] string? propiedad = null)

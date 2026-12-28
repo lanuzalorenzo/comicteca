@@ -10,6 +10,7 @@ COPY .editorconfig ./
 COPY src/Comicteca.Domain/Comicteca.Domain.csproj src/Comicteca.Domain/
 COPY src/Comicteca.Application/Comicteca.Application.csproj src/Comicteca.Application/
 COPY src/Comicteca.Infrastructure/Comicteca.Infrastructure.csproj src/Comicteca.Infrastructure/
+COPY src/Comicteca.Infrastructure.SqlServer/Comicteca.Infrastructure.SqlServer.csproj src/Comicteca.Infrastructure.SqlServer/
 COPY src/Comicteca.Client/Comicteca.Client.csproj src/Comicteca.Client/
 COPY src/Comicteca.Api/Comicteca.Api.csproj src/Comicteca.Api/
 # GitHub Packages exige token incluso para leer paquetes públicos: entra como

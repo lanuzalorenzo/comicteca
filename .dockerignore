@@ -12,9 +12,23 @@
 src/Comicteca.Web/wwwroot/appsettings.Development.json
 # El de sesión tampoco: la imagen usa solo la configuración versionada.
 src/Comicteca.Web/wwwroot/appsettings.Production.json
+# El que monta la pila de contenedores, por lo mismo.
+.sesion
+# El certificado del perfil de producción: la clave privada no viaja al daemon
+# ni a la caché de BuildKit en cada `up --build`.
+.tls
 # Datos reales de la colección: nunca viajan al daemon ni a la caché de BuildKit.
 .datos
 .env
 tests
 docs
 bitacora
+# Herramientas locales y plantillas de infraestructura: no van a la imagen.
+.opencode
+infra
+# Configuración local de Android y materiales de firma.
+**/Android.props
+**/main.parameters.json
+**/*.keystore
+**/*.jks
+**/*.p12

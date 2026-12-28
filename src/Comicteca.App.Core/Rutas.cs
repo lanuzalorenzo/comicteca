@@ -11,10 +11,22 @@ internal static class Rutas
         }
 
         var partes = ruta.Split('/');
+        var despuesDePorCodigo = false;
 
         for (var indice = 0; indice < partes.Length; indice++)
         {
-            if (Guid.TryParse(partes[indice], out _))
+            if (despuesDePorCodigo)
+            {
+                partes[indice] = "{codigo}";
+                despuesDePorCodigo = false;
+                continue;
+            }
+
+            if (string.Equals(partes[indice], "por-codigo", StringComparison.OrdinalIgnoreCase))
+            {
+                despuesDePorCodigo = true;
+            }
+            else if (Guid.TryParse(partes[indice], out _))
             {
                 partes[indice] = "{id}";
             }

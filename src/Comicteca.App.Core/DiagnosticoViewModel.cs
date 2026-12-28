@@ -8,8 +8,8 @@ namespace Comicteca.App.Core;
 
 /// <summary>
 /// Diagnóstico local: versión, API, salud, latencia, estado de la sesión y
-/// conectividad con la API. El texto que se copia no lleva la clave, la cuenta
-/// ni datos de la colección.
+/// conectividad con la API. El texto que se copia no lleva la credencial, la
+/// cuenta ni datos de la colección.
 /// </summary>
 public sealed class DiagnosticoViewModel : INotifyPropertyChanged
 {
@@ -45,9 +45,12 @@ public sealed class DiagnosticoViewModel : INotifyPropertyChanged
         Sesion = sesion;
         _alCambiarPropiedadSesion = (_, evento) =>
         {
-            if (evento.PropertyName is nameof(SesionPagina.HaySesion) or nameof(SesionPagina.NombreCuenta))
+            if (evento.PropertyName is nameof(SesionPagina.HaySesion)
+                or nameof(SesionPagina.NombreCuenta)
+                or nameof(SesionPagina.CaducidadToken))
             {
                 OnPropertyChanged(nameof(EstadoSesion));
+                OnPropertyChanged(nameof(CaducidadToken));
                 OnPropertyChanged(nameof(TextoDiagnostico));
             }
         };
@@ -122,7 +125,16 @@ public sealed class DiagnosticoViewModel : INotifyPropertyChanged
 
     public bool PuedeComprobar => !Cargando;
 
-    public string EstadoSesion => _sesion.HaySesion ? "Clave local guardada" : "Sin sesión";
+    /// <summary>Caducidad del token de Entra ID; null en el modo local.</summary>
+    public DateTimeOffset? CaducidadToken => _sesion.CaducidadToken;
+
+    public string EstadoSesion => !_sesion.HaySesion
+        ? "Sin sesión"
+        : _sesion.EsEntraId
+            ? _sesion.CaducidadToken is { } caduca
+                ? $"Token de Entra ID (caduca {caduca.ToLocalTime():yyyy-MM-dd HH:mm})"
+                : "Token de Entra ID"
+            : "Clave local guardada";
 
     /// <summary>Texto listo para copiar; se recalcula cada vez que se pide.</summary>
     public string TextoDiagnostico =>
@@ -203,7 +215,7 @@ public sealed class DiagnosticoViewModel : INotifyPropertyChanged
         }
 
         await Interaccion.CopiarAsync(TextoDiagnostico);
-        await Interaccion.AvisarAsync("Diagnóstico", "Diagnóstico copiado. No contiene tokens ni datos de la colección.");
+        await Interaccion.AvisarAsync("Diagnóstico", "Diagnóstico copiado. No contiene credenciales ni datos de la colección.");
     }
 
     private bool Set<T>(ref T campo, T valor, [CallerMemberName] string? propiedad = null)
