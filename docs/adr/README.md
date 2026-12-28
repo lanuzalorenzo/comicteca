@@ -17,6 +17,6 @@ Aquí guardo las decisiones que van a durar: qué elegí, qué otras opciones te
 | [Capas y DDD pragmático para la colección](0016-capas-y-ddd.md) | Aceptada |
 | [Listado paginado y filtrado en la API](0017-listado-paginado-en-la-api.md) | Aceptada |
 | [Catálogo propio, identificación por EAN/ISBN y estados de cuenta](0020-catalogo-canonico-y-estados-de-cuenta.md) | Aceptada |
-| [Migración a Docker local, clave local y catálogo propio](0022-migracion-a-docker-local.md) | Aceptada (retirada de recursos de Azure pendiente de ejecución autenticada) |
+| [Migración a Docker local, clave local y catálogo propio](0022-migracion-a-docker-local.md) | Aceptada (recursos de Azure retirados el 28 de diciembre de 2026) |
 
 Los números 0015, 0018, 0019 y 0021 se consolidaron en el ADR 0020 el 26 de diciembre de 2026. Los ADR 0007, 0009, 0010 y 0012, que describían valores de sesión, identidades separadas en SQL Server y publicación de imágenes en la nube, se retiraron en la migración local del 27 de diciembre de 2026 documentada en el ADR 0022.

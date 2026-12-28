@@ -15,7 +15,7 @@ Cinco fases, como montar una tienda: primero el género, luego el local, despué
 
 **Se cerró con Azure/Static Web Apps el 28 de noviembre de 2026 y la publicación de la fase 2 se retiró del repositorio el 27 de diciembre de 2026.** La aplicación ya no se publica en internet: vive solo en la red de casa con Docker local, sin Static Web Apps, Container Apps, Azure SQL ni Log Analytics. Los workflows de publicación, la carpeta `infra/` con Bicep, los scripts de TLS/SWA y las plantillas de producción se eliminaron; el registro de lo retirado y el motivo están en [`migracion-local.md`](migracion-local.md) y en el [ADR 0022](adr/0022-migracion-a-docker-local.md).
 
-Los recursos que aún queden en la suscripción de Azure están pendientes de borrado desde una sesión autenticada fuera del repositorio; no queda ninguna dependencia de ellos en el código ni en el CI. Las copias y la restauración se hacen ahora en local con `scripts/comicteca-copia`, `scripts/comicteca-restaura` y `scripts/comicteca-probar-restauracion`.
+Los recursos de la fase 2 se borraron de la suscripción el 28 de diciembre de 2026, junto con el presupuesto mensual creado por el despliegue, y la comprobación posterior no encontró ninguno asociado a Comicteca; no queda ninguna dependencia de ellos en el código ni en el CI. Las copias y la restauración se hacen ahora en local con `scripts/comicteca-copia`, `scripts/comicteca-restaura` y `scripts/comicteca-probar-restauracion`.
 
 ## Fase 3 — Catálogo propio y estados de cuenta (Parcial; modelo completo en local, faltan conciliación real y clientes físicos)
 
@@ -57,5 +57,5 @@ Los recursos que aún queden en la suscripción de Azure están pendientes de bo
 | La conciliación o la migración a «Tengo»/«Leído» pierde posesiones o inventa lecturas | `Tengo = true` y `Leido = false` por defecto, cuarentena intacta, copia previa y prueba de restauración; no se infiere ninguna lectura |
 | Queda una vía de alta libre en la API o en la portada | Las rutas antiguas de series y tomos responden 404; la cuenta solo asocia fichas y el Catálogo solo lo administra el propietario con la clave local |
 | `Leído` y `Tengo` se acoplan y no se puede leer sin tener | Dos booleanos independientes con pruebas de las cuatro combinaciones y de quitar una marca sin tocar la otra |
-| Quedan recursos de Azure facturando | Retirar el grupo de recursos desde una sesión autenticada fuera del repositorio; el código, el CI y la documentación ya no dependen de Azure |
+| Se reintroduce una dependencia de Azure | El código, el CI y la documentación no la incluyen; los recursos de la fase 2 y el presupuesto de suscripción se borraron y comprobaron el 28 de diciembre de 2026 |
 | Dos proyectos a medias | El banco de pruebas y esta aplicación son papeles distintos: avanzo en sesiones cortas y no mezclo experimentos |
