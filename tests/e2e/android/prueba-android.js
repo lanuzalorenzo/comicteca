@@ -91,6 +91,7 @@ function parsearXml(xml) {
     const limites = /\[(-?\d+),(-?\d+)\]\[(-?\d+),(-?\d+)\]/.exec(atributos.bounds ?? '');
     if (!limites) continue;
     const [x1, y1, x2, y2] = limites.slice(1).map(Number);
+    if (x2 <= x1 || y2 <= y1) continue;
     nodos.push({
       text: atributos.text ?? '',
       desc: atributos['content-desc'] ?? '',
