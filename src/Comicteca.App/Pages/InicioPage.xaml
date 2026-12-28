@@ -72,13 +72,12 @@
                            Style="{StaticResource TextoError}" />
 
                     <!-- Búsqueda por EAN/ISBN y escáner visibles de entrada. -->
-                    <Border Style="{StaticResource Tarjeta}">
-                        <VerticalStackLayout Spacing="10">
+                    <VerticalStackLayout Spacing="8">
                             <Label Text="Buscar por EAN/ISBN"
-                                   Style="{StaticResource TituloTarjeta}" />
+                                   Style="{StaticResource Meta}" />
 
                             <Border Style="{StaticResource Caja}">
-                                <Entry Placeholder="Código EAN/ISBN"
+                                <Entry Placeholder="EAN-13 o ISBN"
                                        SemanticProperties.Description="Código EAN o ISBN"
                                        Text="{Binding CodigoBusqueda, Mode=TwoWay}"
                                        Focused="AlEnfocar"
@@ -126,8 +125,7 @@
                             <Label Text="{Binding ErrorEstado}"
                                    IsVisible="{Binding HayErrorEstado}"
                                    Style="{StaticResource TextoError}" />
-                        </VerticalStackLayout>
-                    </Border>
+                    </VerticalStackLayout>
 
                     <!-- Ficha encontrada por código, con estados independientes. -->
                     <Border Style="{StaticResource Tarjeta}"
@@ -214,7 +212,7 @@
 
                             <VerticalStackLayout Spacing="4">
                                 <Label Text="Buscar por título o editorial"
-                                       Style="{StaticResource Etiqueta}" />
+                                       Style="{StaticResource Meta}" />
                                 <Border Style="{StaticResource Caja}">
                                     <Entry Placeholder="Buscar por título o editorial"
                                            SemanticProperties.Description="Buscar por título o editorial"
@@ -226,7 +224,7 @@
 
                             <VerticalStackLayout Spacing="4">
                                 <Label Text="Filtrar por editorial"
-                                       Style="{StaticResource Etiqueta}" />
+                                       Style="{StaticResource Meta}" />
                                 <Border Style="{StaticResource Caja}">
                                     <Picker Title="Filtrar por editorial"
                                             ItemsSource="{Binding Editoriales}"
@@ -238,10 +236,19 @@
                         </VerticalStackLayout>
                     </Border>
 
-                    <Label Text="{Binding Resumen}"
-                           FontSize="15"
-                           FontAttributes="Bold"
-                           TextColor="{StaticResource Ink}" />
+                    <Label Style="{StaticResource Meta}"
+                           FontAttributes="Bold">
+                        <Label.FormattedText>
+                            <FormattedString>
+                                <Span Text="{Binding ResumenTengo}"
+                                      TextColor="{StaticResource Accent}" />
+                                <Span Text=" · "
+                                      TextColor="{StaticResource Muted}" />
+                                <Span Text="{Binding ResumenLeido}"
+                                      TextColor="{StaticResource Ok}" />
+                            </FormattedString>
+                        </Label.FormattedText>
+                    </Label>
 
                     <HorizontalStackLayout IsVisible="{Binding Actualizando}"
                                            Spacing="8">
@@ -270,14 +277,34 @@
                                     <Border.GestureRecognizers>
                                         <TapGestureRecognizer Command="{Binding AbrirObraCommand}" />
                                     </Border.GestureRecognizers>
-                                    <VerticalStackLayout Spacing="4">
+                                    <VerticalStackLayout Spacing="6">
                                         <Label Text="{Binding Titulo}"
                                                Style="{StaticResource TituloTarjeta}" />
                                         <Label Text="{Binding Editorial}"
-                                               Style="{StaticResource Etiqueta}"
-                                               TextColor="{StaticResource Accent}" />
-                                        <Label Text="{Binding Resumen}"
                                                Style="{StaticResource Meta}" />
+                                        <FlexLayout Direction="Row"
+                                                    Wrap="Wrap"
+                                                    AlignItems="Center">
+                                            <Label Text="{Binding TengoTxt}"
+                                                   IsVisible="{Binding TieneTengo}"
+                                                   Margin="0,0,12,0"
+                                                   Style="{StaticResource Meta}"
+                                                   FontAttributes="Bold"
+                                                   TextColor="{StaticResource Accent}" />
+                                            <Label Text="{Binding LeidoTxt}"
+                                                   IsVisible="{Binding TieneLeido}"
+                                                   Margin="0,0,12,0"
+                                                   Style="{StaticResource Meta}"
+                                                   FontAttributes="Bold"
+                                                   TextColor="{StaticResource Ok}" />
+                                            <Label Text="{Binding SinMarcasTxt}"
+                                                   IsVisible="{Binding SinMarcas}"
+                                                   Margin="0,0,12,0"
+                                                   Style="{StaticResource Meta}" />
+                                            <Label Text="{Binding CatalogoTxt}"
+                                                   Margin="0,0,12,0"
+                                                   Style="{StaticResource Meta}" />
+                                        </FlexLayout>
                                     </VerticalStackLayout>
                                 </Border>
                             </DataTemplate>

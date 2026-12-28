@@ -257,6 +257,16 @@ public sealed class ObraViewModel : INotifyPropertyChanged
         }
     }
 
+    public int TotalTengo => Fichas.Count(ficha => ficha.Tengo);
+
+    public int TotalLeido => Fichas.Count(ficha => ficha.Leido);
+
+    public string RecuentoTengo => MiColeccion.EtiquetaTengo(TotalTengo);
+
+    public string RecuentoLeido => MiColeccion.EtiquetaLeido(TotalLeido);
+
+    public string RecuentoTotal => $"Total {Fichas.Count}";
+
     public bool HayObra => _actual is not null;
 
     public bool SinFichas => _actual is not null && Fichas.Count == 0;
@@ -400,6 +410,7 @@ public sealed class ObraViewModel : INotifyPropertyChanged
                         ? candidata with { Tengo = estado.Tengo, Leido = estado.Leido }
                         : candidata)],
             };
+            NotificarRecuentos();
             Mensaje = MiColeccion.Guardado;
         }
         catch (SesionCaducadaException)
@@ -498,11 +509,21 @@ public sealed class ObraViewModel : INotifyPropertyChanged
     {
         OnPropertyChanged(nameof(Titulo));
         OnPropertyChanged(nameof(Resumen));
+        NotificarRecuentos();
         OnPropertyChanged(nameof(HayObra));
         OnPropertyChanged(nameof(SinFichas));
         OnPropertyChanged(nameof(MostrarDetalle));
         OnPropertyChanged(nameof(HayNoExiste));
         NotificarPermisos();
+    }
+
+    private void NotificarRecuentos()
+    {
+        OnPropertyChanged(nameof(TotalTengo));
+        OnPropertyChanged(nameof(TotalLeido));
+        OnPropertyChanged(nameof(RecuentoTengo));
+        OnPropertyChanged(nameof(RecuentoLeido));
+        OnPropertyChanged(nameof(RecuentoTotal));
     }
 
     private void NotificarPermisos()

@@ -28,6 +28,20 @@ public sealed class GrupoMiColeccionVista
 
     public string Resumen { get; }
 
+    public string TengoTxt => MiColeccion.EtiquetaTengo(Dto.Tengo);
+
+    public string LeidoTxt => MiColeccion.EtiquetaLeido(Dto.Leido);
+
+    public string CatalogoTxt => MiColeccion.EtiquetaCatalogo(Dto.Total);
+
+    public bool TieneTengo => Dto.Tengo > 0;
+
+    public bool TieneLeido => Dto.Leido > 0;
+
+    public bool SinMarcas => MiColeccion.EstaSinMarcas(Dto.Tengo, Dto.Leido);
+
+    public string SinMarcasTxt { get; } = MiColeccion.SinMarcas;
+
     public string Descripcion => $"{Titulo}, {Editorial}, {Resumen}";
 
     public ICommand AbrirObraCommand { get; internal set; } = null!;
@@ -382,6 +396,10 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         get => _resumen;
         private set => Set(ref _resumen, value);
     }
+
+    public string ResumenTengo => $"{MiColeccion.Tengo}: {_coleccion.TotalTengo}";
+
+    public string ResumenLeido => $"{MiColeccion.Leido}: {_coleccion.TotalLeido}";
 
     public int Pagina
     {
@@ -976,7 +994,9 @@ public sealed class InicioViewModel : INotifyPropertyChanged
 
     private void ActualizarResumen()
     {
-        Resumen = $"{MiColeccion.Tengo}: {_coleccion.TotalTengo} · {MiColeccion.Leido}: {_coleccion.TotalLeido}";
+        Resumen = $"{ResumenTengo} · {ResumenLeido}";
+        OnPropertyChanged(nameof(ResumenTengo));
+        OnPropertyChanged(nameof(ResumenLeido));
     }
 
     private void NotificarFichaEncontrada()

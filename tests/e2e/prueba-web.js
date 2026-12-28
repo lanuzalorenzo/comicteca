@@ -131,8 +131,12 @@ async function esperarServidor(url, intentos = 60) {
 
     const gruposIniciales = await pagina.locator('.ficha').count();
     check(gruposIniciales === 24, `la lista carga con ${gruposIniciales} obras en la primera página`);
-    check((await pagina.locator('.ficha').first().innerText()).includes('Tengo: 1 · de 1 en el catálogo'),
-      'cada obra de la colección resume sus estados y su total de catálogo');
+    const primeraFicha = await pagina.locator('.ficha').first().innerText();
+    check(primeraFicha.includes('Tengo 1')
+      && primeraFicha.includes('1 en catálogo')
+      && await pagina.locator('.ficha .tomos').count() === 0
+      && await pagina.locator('.ficha .recuentos-grupo').count() > 0,
+    'cada obra de la colección resume sus estados y su total de catálogo');
 
     // La paginación se pide al servidor y avisa mientras espera la respuesta.
     // La ruta de la página 2 se retiene para comprobar el estado de carga real.
@@ -810,6 +814,26 @@ async function esperarServidor(url, intentos = 60) {
       'la sesión sobrevive a recargar la página');
     await esperarResumen('Tengo: 31 · Leído: 1');
     await pagina.evaluate(() => { window.__sinRecarga = true; });
+
+    await pagina.locator('button[aria-controls="panel-filtros"]').click();
+    await pagina.waitForFunction(() =>
+      document.querySelector('#panel-filtros')?.getAttribute('aria-hidden') === 'false');
+    const respuestaFiltroLeido = pagina.waitForResponse((respuesta) => {
+      const url = new URL(respuesta.url());
+      return url.pathname.endsWith('/api/mi-coleccion')
+        && url.searchParams.get('texto') === tituloFicha;
+    });
+    await pagina.getByLabel('Buscar por título o editorial').fill(tituloFicha);
+    check((await respuestaFiltroLeido).ok(), 'la API filtra la obra con Leído');
+    await pagina.waitForFunction(() => document.querySelectorAll('.ficha').length === 1);
+    const fichaConLeido = await pagina.locator('.ficha').innerText();
+    check(fichaConLeido.includes('Tengo 1')
+        && fichaConLeido.includes('Leído 1')
+        && fichaConLeido.includes('1 en catálogo')
+        && await pagina.locator('.ficha .tomos').count() === 0,
+    'la tarjeta muestra Tengo, Leído y catálogo como texto plano');
+    await pagina.getByRole('button', { name: 'Limpiar filtros' }).click();
+    await pagina.waitForFunction(() => document.querySelectorAll('.ficha').length === 24);
 
     await pagina.locator('#busqueda-codigo').fill(codigoBiblioteca);
     await pagina.locator('form.busqueda-codigo').getByRole('button', { name: 'Buscar', exact: true }).click();

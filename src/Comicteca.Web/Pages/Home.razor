@@ -38,36 +38,52 @@
             }
         </header>
 
-        <form class="busqueda-codigo busqueda-destacada" @onsubmit="BuscarCodigoAsync" @onsubmit:preventDefault>
-            <div class="campo">
-                <label for="busqueda-codigo">@MiColeccion.BuscarCodigo</label>
-                <div class="campo-codigo">
-                    <input id="busqueda-codigo"
-                           type="text"
-                           inputmode="numeric"
-                           autocomplete="off"
-                           placeholder="EAN-13 o ISBN"
-                           @bind="Codigo"
-                           @bind:event="oninput" />
-                    <button type="submit" class="boton" disabled="@BuscandoCodigo">Buscar</button>
-                    <button type="button" class="boton boton-secundario"
-                            disabled="@BuscandoCodigo"
-                            @onclick="EscanearCodigoAsync">@MiColeccion.Escanear</button>
-                </div>
-            </div>
-        </form>
+        <div class="barra-coleccion">
+            <div class="buscador-codigo">
+                <form class="busqueda-codigo" @onsubmit="BuscarCodigoAsync" @onsubmit:preventDefault>
+                    <div class="campo">
+                        <label class="sr-only" for="busqueda-codigo">@MiColeccion.BuscarCodigo</label>
+                        <div class="campo-codigo">
+                            <input id="busqueda-codigo"
+                                   type="text"
+                                   inputmode="numeric"
+                                   autocomplete="off"
+                                   placeholder="Buscar por EAN/ISBN"
+                                   @bind="Codigo"
+                                   @bind:event="oninput" />
+                            <button type="submit" class="boton" disabled="@BuscandoCodigo">Buscar</button>
+                            <button type="button" class="boton boton-secundario"
+                                    disabled="@BuscandoCodigo"
+                                    @onclick="EscanearCodigoAsync">@MiColeccion.Escanear</button>
+                        </div>
+                    </div>
+                </form>
 
-        @if (ErrorCodigo is not null)
-        {
-            <p class="aviso error campo-error" role="alert">@ErrorCodigo</p>
-        }
-        @if (CodigoFaltante is not null)
-        {
-            <p class="aviso aviso-codigo" role="status">
-                @MiColeccion.NoEncontrada
-                <a href="@($"/biblioteca?codigo={Uri.EscapeDataString(CodigoFaltante)}")">@MiColeccion.AbrirCatalogo</a>
-            </p>
-        }
+                @if (ErrorCodigo is not null)
+                {
+                    <p class="aviso error campo-error" role="alert">@ErrorCodigo</p>
+                }
+                @if (CodigoFaltante is not null)
+                {
+                    <p class="aviso aviso-codigo" role="status">
+                        @MiColeccion.NoEncontrada
+                        <a href="@($"/biblioteca?codigo={Uri.EscapeDataString(CodigoFaltante)}")">@MiColeccion.AbrirCatalogo</a>
+                    </p>
+                }
+            </div>
+
+            @if (!Cargando && Error is null)
+            {
+                <div class="barra-acciones">
+                    <button type="button" class="boton boton-secundario"
+                            aria-expanded="@(FiltrosVisibles ? "true" : "false")" aria-controls="panel-filtros"
+                            @onclick="() => FiltrosVisibles = !FiltrosVisibles">
+                        @(FiltrosVisibles ? "Ocultar filtros" : "Filtros")
+                    </button>
+                    <a class="boton boton-secundario" href="biblioteca">Catálogo</a>
+                </div>
+            }
+        </div>
 
         @if (FichaEncontrada is not null)
         {
@@ -123,17 +139,6 @@
         }
         else
         {
-            <div class="barra-coleccion">
-                <div class="barra-acciones">
-                    <a class="boton boton-secundario" href="biblioteca">Catálogo</a>
-                    <button type="button" class="boton boton-secundario"
-                            aria-expanded="@(FiltrosVisibles ? "true" : "false")" aria-controls="panel-filtros"
-                            @onclick="() => FiltrosVisibles = !FiltrosVisibles">
-                        @(FiltrosVisibles ? "Ocultar filtros" : "Filtros")
-                    </button>
-                </div>
-            </div>
-
             <div class="coleccion @(FiltrosVisibles ? "" : "compacta")">
                 <aside class="panel-filtros" id="panel-filtros" aria-labelledby="titulo-filtros"
                        aria-hidden="@(FiltrosVisibles ? "false" : "true")"
@@ -188,7 +193,21 @@
                                        href="@($"/obra/{grupo.ObraId}?editorial={Uri.EscapeDataString(grupo.Editorial)}")">
                                         <span class="titulo">@grupo.Titulo</span>
                                         <span class="editorial">@grupo.Editorial</span>
-                                        <span class="tomos">@Comicteca.Client.MiColeccion.ResumenGrupo(grupo)</span>
+                                        <span class="recuentos-grupo">
+                                            @if (grupo.Tengo > 0)
+                                            {
+                                                <span class="recuento recuento-tengo">@MiColeccion.EtiquetaTengo(grupo.Tengo)</span>
+                                            }
+                                            @if (grupo.Leido > 0)
+                                            {
+                                                <span class="recuento recuento-leido">@MiColeccion.EtiquetaLeido(grupo.Leido)</span>
+                                            }
+                                            @if (MiColeccion.EstaSinMarcas(grupo.Tengo, grupo.Leido))
+                                            {
+                                                <span class="recuento recuento-sin-marcas">@MiColeccion.SinMarcas</span>
+                                            }
+                                            <span class="recuento recuento-catalogo">@MiColeccion.EtiquetaCatalogo(grupo.Total)</span>
+                                        </span>
                                     </a>
                                 </li>
                             }

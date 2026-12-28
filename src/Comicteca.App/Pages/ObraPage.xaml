@@ -78,6 +78,27 @@
                     <Label Text="{Binding Resumen}"
                            Style="{StaticResource Meta}" />
 
+                    <FlexLayout Direction="Row"
+                                Wrap="Wrap"
+                                AlignItems="Center"
+                                IsVisible="{Binding HayObra}">
+                        <Label Text="{Binding RecuentoTengo}"
+                               Margin="0,0,16,0"
+                               Style="{StaticResource Meta}"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource Accent}" />
+                        <Label Text="{Binding RecuentoLeido}"
+                               Margin="0,0,16,0"
+                               Style="{StaticResource Meta}"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource Ok}" />
+                        <Label Text="{Binding RecuentoTotal}"
+                               Margin="0,0,16,0"
+                               Style="{StaticResource Meta}"
+                               FontAttributes="Bold"
+                               TextColor="{StaticResource Muted}" />
+                    </FlexLayout>
+
                     <Border Style="{StaticResource Aviso}"
                             IsVisible="{Binding HayErrorAccion}">
                         <Label Text="{Binding ErrorAccion}"
