@@ -82,6 +82,11 @@ jobs:
           name: e2e-android-artifacts
           path: |
             ${{ runner.temp }}/android-e2e-fallo.xml
+            ${{ runner.temp }}/android-e2e-ui.xml
+            ${{ runner.temp }}/android-e2e-actividad.txt
+            ${{ runner.temp }}/android-e2e-dispositivo.txt
+            ${{ runner.temp }}/android-e2e-paquete.txt
+            ${{ runner.temp }}/android-e2e-logcat.txt
             ${{ runner.temp }}/android-e2e.log
             ${{ runner.temp }}/api-android.log
             ${{ runner.temp }}/android-start.log
