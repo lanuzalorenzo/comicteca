@@ -9,17 +9,28 @@ services:
         - github_token
     environment:
       ConnectionStrings__Comicteca: "Data Source=/data/comicteca.db"
-      Datos__RutaCsv: "/app/data/coleccion.csv"
-      Cors__AllowedOrigins__0: "http://localhost:5077"
-      # Sin estos tres valores la API no arranca: ya no hay interruptor que la
-      # deje abierta. Se leen del entorno del host y nunca se versionan.
-      Autenticacion__Authority: "${AUTENTICACION_AUTHORITY:?falta AUTENTICACION_AUTHORITY}"
-      Autenticacion__Audience: "${AUTENTICACION_AUDIENCE:?falta AUTENTICACION_AUDIENCE}"
-      Autenticacion__CuentaPermitida: "${AUTENTICACION_CUENTA_PERMITIDA:?falta AUTENTICACION_CUENTA_PERMITIDA}"
+      # La colección llega montada desde fuera de Git: nunca se construye en la
+      # imagen ni se versiona. Si el archivo no existe, el arranque falla.
+      Datos__RutaCsv: "/import/coleccion.csv"
+      Datos__Coleccion: "${COMICTECA_COLECCION:-Mi colección}"
+      # Sin la clave local la API no arranca: no hay forma de dejar el acceso
+      # abierto. Se define en .env, que Git ignora.
+      Autenticacion__TokenLocal: "${COMICTECA_CLAVE:?falta COMICTECA_CLAVE en .env}"
+      # La web habla con la API a través de nginx (mismo origen). Este origen se
+      # admite además para peticiones directas del navegador en local.
+      Cors__AllowedOrigins__0: "${COMICTECA_WEB_URL:-http://localhost:5077}"
+      Limites__PermitLimit: "${COMICTECA_LIMITE_PETICIONES:-120}"
     volumes:
       - datos:/data
+      - type: bind
+        source: "${COMICTECA_CSV:-./.datos/coleccion.csv}"
+        target: /import/coleccion.csv
+        read_only: true
     ports:
-      - "127.0.0.1:5094:8080"
+      # La API se expone en la red de casa para el cliente Android. Solo la red
+      # doméstica debe alcanzar este puerto; la clave local protege la lectura y
+      # la escritura.
+      - "${COMICTECA_API_PUERTO:-5094}:8080"
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "curl", "-fsS", "http://localhost:8080/health"]
@@ -35,15 +46,8 @@ services:
     depends_on:
       api:
         condition: service_healthy
-    # La imagen no lleva valores de sesión y WebAssembly no lee el entorno: el
-    # archivo entra montado en solo lectura desde fuera (ADR 0007). Lo escribe
-    # scripts/comicteca-sesion. Sin él, Compose se detiene nombrando el archivo.
-    configs:
-      - source: sesion_web
-        target: /usr/share/nginx/html/appsettings.Production.json
-        mode: 0444
     ports:
-      - "127.0.0.1:5077:8080"
+      - "${COMICTECA_WEB_PUERTO:-5077}:8080"
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/"]
@@ -54,10 +58,6 @@ services:
 
 volumes:
   datos:
-
-configs:
-  sesion_web:
-    file: ${SESION_WEB_ARCHIVO:-./.sesion/appsettings.Production.json}
 
 secrets:
   github_token:

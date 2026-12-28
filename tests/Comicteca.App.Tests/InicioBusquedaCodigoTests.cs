@@ -74,19 +74,14 @@ public sealed class InicioBusquedaCodigoTests
     {
         var reloj = new RelojFalso(new DateTimeOffset(2026, 12, 22, 10, 0, 0, TimeSpan.Zero));
         var almacen = new AlmacenFalso();
-        var autenticacion = new AutenticacionFalsa
-        {
-            Token = new TokenAcceso("token", reloj.Ahora.AddHours(1), "Cuenta"),
-        };
 
         if (conSesion)
         {
-            almacen.Valores[ServicioSesion.ClaveToken] = "token";
-            almacen.Valores[ServicioSesion.ClaveCuenta] = "Cuenta";
-            almacen.Valores[ServicioSesion.ClaveExpira] = reloj.Ahora.AddHours(1).ToString("O");
+            almacen.Valores[ServicioSesion.ClaveAcceso] = "clave-local";
         }
 
-        var servicio = new ServicioSesion(autenticacion, almacen, reloj);
+        var servicio = new ServicioSesion(almacen);
+        servicio.RestaurarAsync().GetAwaiter().GetResult();
         var pagina = new SesionPagina(servicio);
         var servidor = api ?? ApiDeInicio();
         var cliente = new ClienteApi(new HttpClient(servidor)

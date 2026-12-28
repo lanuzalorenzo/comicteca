@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# Prueba de restauración: repone una copia en un volumen limpio y compara la
+# integridad, el número de filas y la huella de cada tabla con la base viva.
+#
+# Uso: scripts/comicteca-probar-restauracion <copia.db>
+#
+# La base viva se lee sin parar el contenedor si SQLite puede abrirla; si no,
+# detiene la API un momento y la vuelve a arrancar. No modifica la base viva.
+set -euo pipefail
+
+origen="${1:-}"
+if [[ -z "$origen" || ! -f "$origen" ]]; then
+    echo "Uso: $(basename "$0") <copia.db>" >&2
+    exit 2
+fi
+
+repo="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/.." && pwd)"
+volumen="${COMICTECA_VOLUMEN:-comicteca_datos}"
+volumen_prueba="comicteca_prueba_$$"
+temporal="$(mktemp -d)"
+imagen="mcr.microsoft.com/dotnet/aspnet:10.0"
+resuelto="$(readlink -f "$origen")"
+detenida=0
+
+limpiar() {
+    docker volume rm -f "$volumen_prueba" >/dev/null 2>&1 || true
+    rm -rf "$temporal"
+    if [ "$detenida" -eq 1 ]; then
+        docker compose -f "$repo/compose.yaml" start api >/dev/null 2>&1 || true
+    fi
+}
+trap limpiar EXIT
+
+docker volume create "$volumen_prueba" >/dev/null
+
+# Se detiene la API para copiar la base viva sin carreras de WAL.
+docker compose -f "$repo/compose.yaml" stop api >/dev/null
+detenida=1
+
+extraer() { # extraer <volumen> <destino>
+    docker run --rm -u 0:0 -v "$1:/data" -v "$temporal:/copia" "$imagen" \
+        sh -c "cp /data/comicteca.db /copia/$2 && cp /data/comicteca.db-wal /copia/$2-wal 2>/dev/null || true; chown -R $(id -u):$(id -g) /copia"
+}
+
+extraer "$volumen" viva.db
+docker run --rm -v "$volumen_prueba:/data" -v "$(dirname "$resuelto")":/copia:ro "$imagen" \
+    sh -c "cp /copia/$(basename "$resuelto") /data/comicteca.db"
+extraer "$volumen_prueba" restaurada.db
+
+python3 - "$temporal/viva.db" "$temporal/restaurada.db" <<'PY'
+import hashlib, sqlite3, sys
+
+def huella(ruta):
+    with sqlite3.connect(ruta) as db:
+        integridad = db.execute('PRAGMA integrity_check').fetchone()[0]
+        tablas = [fila[0] for fila in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
+        resultado = {}
+        for tabla in tablas:
+            filas = db.execute(f'SELECT * FROM "{tabla}"').fetchall()
+            filas_ordenadas = sorted(repr(fila) for fila in filas)
+            digest = hashlib.sha256('\n'.join(filas_ordenadas).encode()).hexdigest()
+            resultado[tabla] = (len(filas), digest)
+        return integridad, resultado
+
+integ_viva, viva = huella(sys.argv[1])
+integ_rest, rest = huella(sys.argv[2])
+print(f'viva: integridad={integ_viva}, tablas={len(viva)}')
+print(f'restaurada: integridad={integ_rest}, tablas={len(rest)}')
+if integ_viva != 'ok' or integ_rest != 'ok':
+    raise SystemExit('integridad incorrecta')
+if viva != rest:
+    for tabla in sorted(set(viva) | set(rest)):
+        if viva.get(tabla) != rest.get(tabla):
+            print(f'diferencia en {tabla}: viva={viva.get(tabla)} restaurada={rest.get(tabla)}', file=sys.stderr)
+    raise SystemExit('la restauración no coincide con la base viva')
+for tabla, (filas, digest) in sorted(viva.items()):
+    if filas:
+        print(f'ok - {tabla}: {filas} filas, huella {digest[:12]}')
+print('RESTAURACION COMPROBADA: todas las tablas coinciden')
+PY

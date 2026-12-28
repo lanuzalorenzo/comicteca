@@ -12,9 +12,6 @@ public sealed class ServiciosAppTests
 {
     private static ConfiguracionApp Configuracion() => new()
     {
-        Authority = "https://login.example.test/v2.0",
-        ClientId = "00000000-0000-0000-0000-000000000001",
-        ApiScope = "api://comicteca-api/acceso",
         ApiBaseUrl = "https://api.example.test",
     };
 
@@ -22,7 +19,6 @@ public sealed class ServiciosAppTests
     public void Registra_el_cliente_la_salud_y_los_viewmodels()
     {
         var servicios = new ServiceCollection();
-        servicios.AddSingleton<IAutenticacion>(new AutenticacionFalsa());
         servicios.AddSingleton<IAlmacenSeguro>(new AlmacenFalso());
         servicios.AddSingleton<ServicioSesion>();
         servicios.AddSingleton<IVersionApp, VersionFalsa>();
@@ -54,7 +50,6 @@ public sealed class ServiciosAppTests
         var reloj = new RelojFalso(DateTimeOffset.UtcNow);
         var servicios = new ServiceCollection();
         servicios.AddSingleton<TimeProvider>(reloj);
-        servicios.AddSingleton<IAutenticacion>(new AutenticacionFalsa());
         servicios.AddSingleton<IAlmacenSeguro>(new AlmacenFalso());
         servicios.AddSingleton<ServicioSesion>();
 
@@ -179,9 +174,10 @@ public sealed class ServiciosAppTests
 
     private static ServiceProvider Construir(HttpMessageHandler handler)
     {
+        var almacen = new AlmacenFalso();
+        almacen.Valores[ServicioSesion.ClaveAcceso] = "clave-local";
         var servicios = new ServiceCollection();
-        servicios.AddSingleton<IAutenticacion>(new AutenticacionFalsa());
-        servicios.AddSingleton<IAlmacenSeguro>(new AlmacenFalso());
+        servicios.AddSingleton<IAlmacenSeguro>(almacen);
         servicios.AddSingleton<ServicioSesion>();
         servicios.AddSingleton<IVersionApp, VersionFalsa>();
         servicios.AddSingleton<Microsoft.Extensions.Logging.ILogger<InicioViewModel>>(
@@ -193,7 +189,9 @@ public sealed class ServiciosAppTests
         servicios.AddHttpClient<ClienteApi>()
             .ConfigurePrimaryHttpMessageHandler(() => handler);
 
-        return servicios.BuildServiceProvider();
+        var proveedor = servicios.BuildServiceProvider();
+        proveedor.GetRequiredService<ServicioSesion>().RestaurarAsync().GetAwaiter().GetResult();
+        return proveedor;
     }
 
     private sealed class HandlerCancelable : HttpMessageHandler

@@ -56,8 +56,9 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      # La prueba usa un emisor OIDC y una CA efímeros; no toca Entra ID ni
-      # secretos. El APK de prueba se queda en el runner y no se publica.
+      # La prueba arranca la API local con una clave de prueba; no toca
+      # servicios externos ni secretos. El APK de prueba se queda en el runner
+      # y no se publica.
       - name: Probar la app en el emulador
         uses: ReactiveCircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
         with:
@@ -83,6 +84,5 @@ jobs:
             ${{ runner.temp }}/android-e2e-fallo.xml
             ${{ runner.temp }}/android-e2e.log
             ${{ runner.temp }}/api-android.log
-            ${{ runner.temp }}/idp-android.log
             ${{ runner.temp }}/android-start.log
           if-no-files-found: ignore

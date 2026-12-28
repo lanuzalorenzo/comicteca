@@ -1,5 +1,5 @@
-using System.ComponentModel;
 using System.Globalization;
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Windows.Input;
 using Microsoft.Extensions.Logging;
@@ -7,9 +7,9 @@ using Microsoft.Extensions.Logging;
 namespace Comicteca.App.Core;
 
 /// <summary>
-/// Diagnóstico local: versión, API, salud, latencia, caducidad del token y
-/// conectividad con la API. El texto que se copia no lleva token, cuenta ni
-/// datos de la colección.
+/// Diagnóstico local: versión, API, salud, latencia, estado de la sesión y
+/// conectividad con la API. El texto que se copia no lleva la clave, la cuenta
+/// ni datos de la colección.
 /// </summary>
 public sealed class DiagnosticoViewModel : INotifyPropertyChanged
 {
@@ -47,7 +47,7 @@ public sealed class DiagnosticoViewModel : INotifyPropertyChanged
         {
             if (evento.PropertyName is nameof(SesionPagina.HaySesion) or nameof(SesionPagina.NombreCuenta))
             {
-                OnPropertyChanged(nameof(CaducidadToken));
+                OnPropertyChanged(nameof(EstadoSesion));
                 OnPropertyChanged(nameof(TextoDiagnostico));
             }
         };
@@ -122,23 +122,7 @@ public sealed class DiagnosticoViewModel : INotifyPropertyChanged
 
     public bool PuedeComprobar => !Cargando;
 
-    public string CaducidadToken
-    {
-        get
-        {
-            if (!_sesion.HaySesion)
-            {
-                return "Sin sesión";
-            }
-
-            if (_sesion.CaducidadToken is not { } caducidad)
-            {
-                return "Sin caducidad conocida";
-            }
-
-            return caducidad.ToUniversalTime().ToString("yyyy-MM-dd HH:mm 'UTC'", CultureInfo.InvariantCulture);
-        }
-    }
+    public string EstadoSesion => _sesion.HaySesion ? "Clave local guardada" : "Sin sesión";
 
     /// <summary>Texto listo para copiar; se recalcula cada vez que se pide.</summary>
     public string TextoDiagnostico =>
@@ -149,11 +133,11 @@ public sealed class DiagnosticoViewModel : INotifyPropertyChanged
             $"Estado: {EstadoApi}",
             $"Latencia: {Latencia}",
             $"Conectividad: {Conectividad}",
-            $"Token: {CaducidadToken}",
+            $"Sesión: {EstadoSesion}",
             $"Comprobado: {Comprobado}");
 
     /// <summary>
-    /// La fila del token depende de la sesión compartida: mientras el
+    /// La fila de sesión depende del estado compartido: mientras el
     /// diagnóstico se ve, se refresca cuando la cabecera entra o sale.
     /// </summary>
     public void Activar()
@@ -165,7 +149,7 @@ public sealed class DiagnosticoViewModel : INotifyPropertyChanged
 
         _suscritoASesion = true;
         Sesion.PropertyChanged += _alCambiarPropiedadSesion;
-        OnPropertyChanged(nameof(CaducidadToken));
+        OnPropertyChanged(nameof(EstadoSesion));
         OnPropertyChanged(nameof(TextoDiagnostico));
     }
 

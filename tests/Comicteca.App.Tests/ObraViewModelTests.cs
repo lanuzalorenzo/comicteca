@@ -17,8 +17,7 @@ public sealed class ObraViewModelTests
         ObraViewModel Vm,
         ServidorFalso Api,
         InteraccionFalsa Interaccion,
-        AlmacenFalso Almacen,
-        AutenticacionFalsa Autenticacion);
+        AlmacenFalso Almacen);
 
     private static FichaConEstadoDto Ficha(Guid? id = null, int? numero = 1, bool tengo = true, bool leido = false) =>
         new(
@@ -66,21 +65,15 @@ public sealed class ObraViewModelTests
 
     private static Contexto Crear(ServidorFalso? api = null, bool conSesion = true)
     {
-        var reloj = new RelojFalso(new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero));
         var almacen = new AlmacenFalso();
-        var autenticacion = new AutenticacionFalsa
-        {
-            Token = new TokenAcceso("token", reloj.Ahora.AddHours(1), "Cuenta"),
-        };
 
         if (conSesion)
         {
-            almacen.Valores[ServicioSesion.ClaveToken] = "token";
-            almacen.Valores[ServicioSesion.ClaveCuenta] = "Cuenta";
-            almacen.Valores[ServicioSesion.ClaveExpira] = reloj.Ahora.AddHours(1).ToString("O");
+            almacen.Valores[ServicioSesion.ClaveAcceso] = "clave-local";
         }
 
-        var sesion = new ServicioSesion(autenticacion, almacen, reloj);
+        var sesion = new ServicioSesion(almacen);
+        sesion.RestaurarAsync().GetAwaiter().GetResult();
         var servidor = api ?? ApiPorDefecto();
         var cliente = new ClienteApi(new HttpClient(servidor)
         {
@@ -91,7 +84,7 @@ public sealed class ObraViewModelTests
         var interaccion = new InteraccionFalsa();
         vm.Interaccion = interaccion;
         vm.Activar();
-        return new Contexto(vm, servidor, interaccion, almacen, autenticacion);
+        return new Contexto(vm, servidor, interaccion, almacen);
     }
 
     [Fact]
@@ -255,7 +248,7 @@ public sealed class ObraViewModelTests
         await contexto.Vm.IniciarAsync(ObraId, "Glénat");
 
         Assert.True(contexto.Vm.SinSesion);
-        Assert.Contains("caducado", contexto.Vm.Sesion.ErrorSesion!, StringComparison.Ordinal);
+        Assert.Contains("clave local no es válida", contexto.Vm.Sesion.ErrorSesion!, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

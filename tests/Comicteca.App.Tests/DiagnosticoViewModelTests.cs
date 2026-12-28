@@ -18,19 +18,13 @@ public sealed class DiagnosticoViewModelTests
     {
         var reloj = new RelojFalso(new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero));
         var almacen = new AlmacenFalso();
-        var autenticacion = new AutenticacionFalsa
-        {
-            Token = new TokenAcceso("token", reloj.Ahora.AddHours(1), "Cuenta"),
-        };
 
         if (conSesion)
         {
-            almacen.Valores[ServicioSesion.ClaveToken] = "token";
-            almacen.Valores[ServicioSesion.ClaveCuenta] = "Cuenta";
-            almacen.Valores[ServicioSesion.ClaveExpira] = reloj.Ahora.AddHours(1).ToString("O");
+            almacen.Valores[ServicioSesion.ClaveAcceso] = "clave-local-secreta";
         }
 
-        var sesion = new ServicioSesion(autenticacion, almacen, reloj);
+        var sesion = new ServicioSesion(almacen);
         sesion.RestaurarAsync().GetAwaiter().GetResult();
 
         var comprobador = new ComprobadorDeSalud(
@@ -54,9 +48,6 @@ public sealed class DiagnosticoViewModelTests
 
     private static ConfiguracionApp ConfiguracionDePrueba() => new()
     {
-        Authority = "https://login.example.test/v2.0",
-        ClientId = "00000000-0000-0000-0000-000000000001",
-        ApiScope = "api://comicteca-api/acceso",
         ApiBaseUrl = "https://api.example.test",
     };
 
@@ -79,24 +70,26 @@ public sealed class DiagnosticoViewModelTests
     }
 
     [Fact]
-    public async Task Sin_sesion_lo_dice_sin_exponer_token()
+    public async Task Sin_sesion_lo_dice_sin_exponer_claves()
     {
         var contexto = Crear(conSesion: false);
 
         await contexto.Vm.CargarAsync();
 
-        Assert.Equal("Sin sesión", contexto.Vm.CaducidadToken);
-        Assert.DoesNotContain("token-de-prueba", contexto.Vm.TextoDiagnostico, StringComparison.Ordinal);
+        Assert.Equal("Sin sesión", contexto.Vm.EstadoSesion);
+        Assert.DoesNotContain("clave-local-secreta", contexto.Vm.TextoDiagnostico, StringComparison.Ordinal);
     }
 
     [Fact]
-    public async Task La_caducidad_del_token_aparece_en_el_texto()
+    public async Task La_sesion_local_aparece_en_el_texto_sin_exponer_la_clave()
     {
         var contexto = Crear();
 
         await contexto.Vm.CargarAsync();
 
-        Assert.Contains("2026-11-28 11:00 UTC", contexto.Vm.TextoDiagnostico, StringComparison.Ordinal);
+        Assert.Equal("Clave local guardada", contexto.Vm.EstadoSesion);
+        Assert.Contains("Sesión: Clave local guardada", contexto.Vm.TextoDiagnostico, StringComparison.Ordinal);
+        Assert.DoesNotContain("clave-local-secreta", contexto.Vm.TextoDiagnostico, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -110,7 +103,7 @@ public sealed class DiagnosticoViewModelTests
         var copiado = Assert.Single(contexto.Interaccion.Copiado);
         Assert.Contains("Comicteca 0.1.0", copiado, StringComparison.Ordinal);
         Assert.Contains("https://api.example.test", copiado, StringComparison.Ordinal);
-        Assert.DoesNotContain("token-de-prueba", copiado, StringComparison.Ordinal);
+        Assert.DoesNotContain("clave-local-secreta", copiado, StringComparison.Ordinal);
         Assert.DoesNotContain("Bearer", copiado, StringComparison.Ordinal);
         Assert.Single(contexto.Interaccion.Avisos);
     }

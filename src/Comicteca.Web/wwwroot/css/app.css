@@ -99,6 +99,19 @@ body {
     margin-top: var(--space-2);
 }
 
+.acceso-form {
+    display: grid;
+    width: min(100%, 22rem);
+    gap: var(--space-3);
+    justify-items: stretch;
+    margin-top: var(--space-2);
+    text-align: left;
+}
+
+.acceso-form .boton-entrada {
+    justify-self: center;
+}
+
 .enlace-secundario {
     display: inline-flex;
     align-items: center;
@@ -1356,136 +1369,6 @@ body {
     min-height: var(--target-action);
     padding: 0 var(--space-4);
     white-space: nowrap;
-}
-
-/* Fuentes externas: sección secundaria del Catálogo. */
-
-.biblioteca-fuentes {
-    display: grid;
-    gap: var(--space-4);
-    margin-top: var(--space-7);
-    padding-top: var(--space-5);
-    border-top: 1px solid var(--line);
-}
-
-.biblioteca-fuentes-cabecera {
-    display: grid;
-    gap: var(--space-2);
-    max-width: 68ch;
-}
-
-.biblioteca-seccion-titulo {
-    margin: 0;
-    font-size: var(--text-section);
-    font-weight: 750;
-    letter-spacing: -.03em;
-    line-height: 1.2;
-}
-
-.biblioteca-fuentes-cabecera .biblioteca-ayuda {
-    margin: 0;
-}
-
-.biblioteca-fuentes-vacio {
-    display: grid;
-    gap: var(--space-1);
-    padding: var(--space-4) var(--space-5);
-    background: var(--surface);
-    border: 1px solid var(--line);
-}
-
-.biblioteca-fuentes-vacio .aviso {
-    margin: 0;
-    padding: 0;
-    color: var(--ink);
-    font-size: var(--text-body);
-}
-
-.biblioteca-fuentes-vacio .biblioteca-detalle {
-    color: var(--muted);
-}
-
-.biblioteca-fuentes-lista,
-.biblioteca-subseccion .biblioteca-lista {
-    grid-template-columns: repeat(auto-fill, minmax(min(18rem, 100%), 1fr));
-}
-
-.biblioteca-fuente,
-.biblioteca-conflicto,
-.biblioteca-ejecucion {
-    display: grid;
-    align-content: start;
-    gap: var(--space-2);
-    padding: clamp(var(--space-4), 1.6vw, var(--space-5));
-    background: var(--surface);
-    border: 1px solid var(--line);
-}
-
-.biblioteca-etiqueta {
-    margin: 0;
-    color: var(--accent);
-    font-size: var(--text-label);
-    font-weight: 750;
-    letter-spacing: .1em;
-    line-height: 1.5;
-    text-transform: uppercase;
-    overflow-wrap: anywhere;
-}
-
-.biblioteca-subseccion {
-    display: grid;
-    gap: var(--space-3);
-    padding-top: var(--space-5);
-    border-top: 1px solid var(--line);
-}
-
-.biblioteca-subseccion > .aviso:not(.error):not(.exito):not(.aviso-codigo) {
-    margin: 0;
-    padding: 0;
-}
-
-.biblioteca-candidatos,
-.biblioteca-mapeos {
-    display: grid;
-    gap: var(--space-2);
-    margin: 0;
-    padding: 0;
-    color: var(--muted);
-    font-size: var(--text-meta);
-    list-style: none;
-    overflow-wrap: anywhere;
-}
-
-.biblioteca-candidatos {
-    margin-top: var(--space-1);
-    padding-top: var(--space-3);
-    border-top: 1px solid var(--line);
-}
-
-.biblioteca-candidatos li,
-.biblioteca-mapeos li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--space-2);
-}
-
-.biblioteca-mapeos li {
-    padding: var(--space-2) var(--space-3);
-    background: var(--surface-deep);
-    border: 1px solid var(--line);
-}
-
-.biblioteca-mapeos li span {
-    flex: 1 1 12rem;
-    min-width: 0;
-}
-
-.biblioteca-candidatos .boton,
-.biblioteca-mapeos .boton {
-    min-height: var(--target-action);
-    padding: 0 var(--space-4);
 }
 
 /* Diálogos */

@@ -4,8 +4,8 @@ namespace Comicteca.Infrastructure;
 
 /// <summary>
 /// Ejecuta una lectura con varias consultas sobre una sola conexión física.
-/// El ADR 0003 desactiva la agrupación para no impedir la auto-pausa de Azure SQL;
-/// abrir una vez y cerrar al terminar evita pagar un inicio de sesión por consulta.
+/// Abrir una vez y cerrar al terminar evita pagar un inicio de sesión por consulta
+/// y mantiene la lectura bajo una sola instantánea de SQLite.
 /// </summary>
 internal static class LecturaEnUnaConexion
 {

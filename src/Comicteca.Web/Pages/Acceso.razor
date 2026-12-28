@@ -1,0 +1,103 @@
+@page "/acceso"
+@using System.Net
+@using System.Net.Http.Headers
+@using Comicteca.Client
+@inject HttpClient Http
+@inject NavigationManager Navegacion
+@inject ProveedorDeEstadoLocal Estado
+
+<PageTitle>Acceso — Comicteca</PageTitle>
+
+<section class="entrada" aria-labelledby="titulo-acceso">
+    <div class="entrada-marca">
+        <p class="entrada-etiqueta">Acceso local</p>
+        <h1 id="titulo-acceso">Comicteca</h1>
+        <p>Escribe la clave de acceso de esta instalación. Solo se guarda en este navegador.</p>
+        <form class="acceso-form" @onsubmit="EntrarAsync" @onsubmit:preventDefault>
+            <div class="campo">
+                <label for="clave-acceso">Clave de acceso</label>
+                <input id="clave-acceso" type="password" @bind="Clave"
+                       autocomplete="current-password" disabled="@Entrando" />
+            </div>
+            @if (Error is not null)
+            {
+                <p class="aviso error" role="alert">@Error</p>
+            }
+            <button type="submit" class="boton boton-entrada" disabled="@Entrando">
+                @(Entrando ? "Comprobando…" : "Entrar")
+            </button>
+        </form>
+        <a class="enlace-secundario" href="/">Volver a Mi colección</a>
+    </div>
+</section>
+
+@code {
+    [SupplyParameterFromQuery(Name = "volver")]
+    public string? Volver { get; set; }
+
+    private string Clave { get; set; } = string.Empty;
+    private bool Entrando { get; set; }
+    private string? Error { get; set; }
+
+    private async Task EntrarAsync()
+    {
+        if (Entrando)
+        {
+            return;
+        }
+
+        Error = null;
+        var clave = Clave.Trim();
+        if (clave.Length == 0)
+        {
+            Error = "Escribe la clave de acceso.";
+            return;
+        }
+
+        Entrando = true;
+        try
+        {
+            using var peticion = new HttpRequestMessage(HttpMethod.Get, ApiRutas.MiColeccionBase);
+            peticion.Headers.Authorization = new AuthenticationHeaderValue("Bearer", clave);
+            using var respuesta = await Http.SendAsync(peticion);
+
+            if (respuesta.IsSuccessStatusCode)
+            {
+                await Estado.IniciarSesionAsync(clave);
+                Clave = string.Empty;
+                Navegacion.NavigateTo(Destino());
+                return;
+            }
+
+            Error = respuesta.StatusCode == HttpStatusCode.Unauthorized
+                ? "La clave no es correcta."
+                : "No se pudo comprobar la clave. Inténtalo de nuevo.";
+        }
+        catch (Exception)
+        {
+            Error = "No se pudo conectar con la API. Inténtalo de nuevo.";
+        }
+        finally
+        {
+            Entrando = false;
+        }
+    }
+
+    private string Destino()
+    {
+        if (string.IsNullOrWhiteSpace(Volver))
+        {
+            return "/";
+        }
+
+        var destino = Volver.Trim();
+        if (!destino.StartsWith('/')
+            || destino.StartsWith("//", StringComparison.Ordinal)
+            || destino.Contains("://", StringComparison.Ordinal))
+        {
+            return "/";
+        }
+
+        return destino;
+    }
+}

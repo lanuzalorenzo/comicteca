@@ -8,18 +8,12 @@
 **/*.db-shm
 **/*.db-wal
 **/appsettings.Local.json
-# Solo el de la web: sus valores del tenant no entran en la imagen. El de la API
-# no se carga: la imagen corre en Production y sus valores llegan por variables de
-# entorno, o el arranque falla.
+# La configuración de desarrollo de la web no entra en la imagen.
 src/Comicteca.Web/wwwroot/appsettings.Development.json
-# El de sesión lo escribe la compilación: si se publicó antes en local, lleva los
-# valores del tenant y no debe entrar en el contexto ni en la caché de BuildKit.
+# El de sesión tampoco: la imagen usa solo la configuración versionada.
 src/Comicteca.Web/wwwroot/appsettings.Production.json
-# Y el que monta la pila de contenedores, por lo mismo.
-.sesion
-# El certificado del perfil de producción: la clave privada no viaja al daemon
-# ni a la caché de BuildKit en cada `up --build`.
-.tls
+# Datos reales de la colección: nunca viajan al daemon ni a la caché de BuildKit.
+.datos
 .env
 tests
 docs

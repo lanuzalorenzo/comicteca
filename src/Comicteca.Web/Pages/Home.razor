@@ -559,7 +559,7 @@
     }
 
     private void AbrirSesion() =>
-        Navegacion.NavigateToLogin($"{Autenticacion.RutaSesion}/login");
+        Navegacion.NavigateTo(Autenticacion.RutaAcceso);
 
     private sealed record ResultadoEscaner(bool Ok, string? Codigo, string? Error, bool Cancelado);
 }

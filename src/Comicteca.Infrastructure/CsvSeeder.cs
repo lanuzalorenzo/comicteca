@@ -5,9 +5,10 @@ using Microsoft.EntityFrameworkCore;
 namespace Comicteca.Infrastructure;
 
 /// <summary>
-/// Carga inicial del catálogo de demostración desde el CSV exportado. Solo escribe si
-/// no existe ninguna ficha de Biblioteca ni quedan series o tomos heredados y, cuando
-/// hay cuenta de demostración, deja sus asociaciones con «Tengo» marcado y «Leído» sin marcar.
+/// Carga inicial de la colección desde el CSV exportado. Solo escribe si no existe
+/// ninguna ficha de Biblioteca ni quedan series o tomos heredados. La cuenta local
+/// recibe una asociación por ficha con «Tengo» marcado; «Leído» sale de la quinta
+/// columna opcional (<c>si</c>/<c>true</c>/<c>1</c>) y por defecto es falso.
 /// </summary>
 public static class CsvSeeder
 {
@@ -15,6 +16,7 @@ public static class CsvSeeder
         ComictecaDbContext db,
         string ruta,
         string? cuentaDemo = null,
+        string nombreColeccion = "Colección de demostración",
         CancellationToken cancellationToken = default)
     {
         if (!File.Exists(ruta))
@@ -30,7 +32,7 @@ public static class CsvSeeder
         }
 
         var lineas = await File.ReadAllLinesAsync(ruta, cancellationToken);
-        var grupos = new Dictionary<(string Titulo, string Editorial), List<(int? Numero, string? Edicion)>>();
+        var grupos = new Dictionary<(string Titulo, string Editorial), List<(int? Numero, string? Edicion, bool Leido)>>();
 
         foreach (var linea in lineas.Skip(1))
         {
@@ -53,12 +55,14 @@ public static class CsvSeeder
 
             var numero = campos.Count > 2 && int.TryParse(campos[2], out var valor) ? valor : (int?)null;
             var edicion = campos.Count > 3 && !string.IsNullOrWhiteSpace(campos[3]) ? campos[3].Trim() : null;
-            tomos.Add((numero, edicion));
+            var leido = campos.Count > 4 && EsVerdadero(campos[4]);
+            tomos.Add((numero, edicion, leido));
         }
 
         var biblioteca = new Biblioteca();
-        var coleccion = biblioteca.AgregarColeccion(Guid.NewGuid(), "Colección de demostración");
+        var coleccion = biblioteca.AgregarColeccion(Guid.NewGuid(), nombreColeccion);
         var obras = new Dictionary<string, ObraBiblioteca>(StringComparer.Ordinal);
+        var leidos = new Dictionary<Guid, bool>();
 
         foreach (var ((titulo, editorial), tomos) in grupos)
         {
@@ -68,9 +72,10 @@ public static class CsvSeeder
                 obras[obra.Titulo] = obra;
             }
 
-            foreach (var (numero, edicion) in tomos)
+            foreach (var (numero, edicion, leido) in tomos)
             {
-                biblioteca.AgregarFicha(Guid.NewGuid(), obra.Id, editorial, numero, edicion);
+                var ficha = biblioteca.AgregarFicha(Guid.NewGuid(), obra.Id, editorial, numero, edicion);
+                leidos[ficha.Id] = leido;
             }
         }
 
@@ -81,11 +86,14 @@ public static class CsvSeeder
         if (!string.IsNullOrWhiteSpace(cuentaDemo))
         {
             db.AsociacionesCuenta.AddRange(biblioteca.Fichas.Select(ficha =>
-                new AsociacionCuenta(Guid.NewGuid(), cuentaDemo, ficha.Id, tengo: true, leido: false)));
+                new AsociacionCuenta(Guid.NewGuid(), cuentaDemo, ficha.Id, tengo: true, leido: leidos[ficha.Id])));
         }
 
         await db.SaveChangesAsync(cancellationToken);
     }
+
+    private static bool EsVerdadero(string valor) =>
+        valor.Trim().ToLowerInvariant() is "si" or "sí" or "true" or "1" or "verdadero" or "x";
 
     /// <summary>Separa una línea de CSV respetando las comillas dobles.</summary>
     private static List<string> Separar(string linea)

@@ -35,7 +35,7 @@
                                  Spacing="8">
                 <Label Text="Inicia sesión para ver tu colección."
                        Style="{StaticResource TituloSeccion}" />
-                <Label Text="La sesión se abre en el navegador del sistema; el token se guarda cifrado en el dispositivo."
+                <Label Text="La clave de acceso se pide en la cabecera y se guarda cifrada en el dispositivo; la conexión es con el equipo de casa."
                        Style="{StaticResource Meta}" />
                 <Label Text="{Binding AvisoConexion}"
                        IsVisible="{Binding HayAvisoConexion}"

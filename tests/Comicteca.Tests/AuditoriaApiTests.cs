@@ -62,7 +62,7 @@ public sealed class AuditoriaApiTests(ApiFactory factory) : IClassFixture<ApiFac
         Assert.Contains(deLaFicha, fila => fila.Operacion == "baja-asociacion");
         Assert.All(deLaFicha, fila =>
         {
-            Assert.Equal(ApiFactory.CuentaPermitida, fila.Cuenta);
+            Assert.Equal(ApiFactory.CuentaLocal, fila.Cuenta);
             Assert.Equal("usuario", fila.Origen);
             Assert.Null(fila.SerieId);
             Assert.Equal(0, fila.TomosAfectados);

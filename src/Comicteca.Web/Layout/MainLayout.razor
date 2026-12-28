@@ -1,5 +1,6 @@
 ﻿@inherits LayoutComponentBase
 @inject NavigationManager Navegacion
+@inject ProveedorDeEstadoLocal Estado
 
 <a class="skip-link" href="#contenido">Saltar al contenido</a>
 
@@ -24,6 +25,7 @@
                     <a class="cuenta-menu-enlace" href="diagnostico">Diagnóstico</a>
                     <a class="cuenta-menu-enlace" href="privacidad">Privacidad</a>
                     <button type="button" class="cuenta-menu-salir" @onclick="CerrarSesion">Cerrar sesión</button>
+
                 </div>
             </details>
         </Authorized>
@@ -43,6 +45,9 @@
 </footer>
 
 @code {
-    private void CerrarSesion() =>
-        Navegacion.NavigateToLogout($"{Autenticacion.RutaSesion}/logout");
+    private async Task CerrarSesion()
+    {
+        await Estado.CerrarSesionAsync();
+        Navegacion.NavigateTo("/", replace: true);
+    }
 }

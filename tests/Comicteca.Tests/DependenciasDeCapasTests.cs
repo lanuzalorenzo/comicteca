@@ -46,14 +46,6 @@ public sealed class DependenciasDeCapasTests
     }
 
     [Fact]
-    public void Infraestructura_sqlserver_solo_referencia_infraestructura()
-    {
-        var referencia = Assert.Single(ReferenciasDeProyecto("Comicteca.Infrastructure.SqlServer"));
-
-        Assert.Equal("Comicteca.Infrastructure", referencia);
-    }
-
-    [Fact]
     public void Cliente_no_depende_de_proyectos_de_servidor_ni_hosts()
     {
         var referencias = ReferenciasDeProyecto("Comicteca.Client");

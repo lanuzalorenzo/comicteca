@@ -2,28 +2,16 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
-const emisor = require('./emisor.json');
-
 const WEB = process.env.COMICTECA_WEB ?? `http://localhost:${process.env.COMICTECA_WEB_PORT ?? 5077}`;
 const API = process.env.COMICTECA_API ?? `http://localhost:${process.env.COMICTECA_API_PORT ?? 5094}`;
-const AUTORIDAD = (() => {
-  const url = new URL(emisor.authority);
-  if (process.env.COMICTECA_IDP_PORT) url.port = process.env.COMICTECA_IDP_PORT;
-  return url.toString().replace(/\/$/, '');
-})();
+const CLAVE = process.env.COMICTECA_CLAVE ?? 'clave-e2e-local';
 const ARTIFACTS = path.join(__dirname, 'artifacts');
 
-// La web lee su sesión de un appsettings que Git ignora. La prueba lo sirve
-// interceptado, apuntando al emisor de `emisor.json`: así el repositorio no
-// guarda valores y el navegador recorre el mismo camino que con Entra ID.
+// La web admite configurar la API por appsettings. La prueba la sirve
+// interceptada apuntando al puerto local de la API y deja la autenticación en
+// manos de la clave local que se pide en la pantalla de acceso.
 const CONFIGURACION = {
-  ApiBaseUrl: API,
-  Autenticacion: {
-    Authority: AUTORIDAD,
-    ClientId: emisor.clientId,
-    ApiScope: emisor.scope,
-    AuthoritiesConocidas: [new URL(AUTORIDAD).origin]
-  }
+  ApiBaseUrl: API
 };
 
 function check(condicion, mensaje) {
@@ -44,73 +32,6 @@ async function esperarServidor(url, intentos = 60) {
   throw new Error(`No responde ${url}`);
 }
 
-// Recorre lo que el navegador guarda y devuelve los JWT: MSAL guarda el token
-// en el almacenamiento del navegador, y así la prueba lo ve sin depender del
-// nombre de la clave ni de la versión de la librería. Se exige que la carga se
-// lea como JSON y traiga `aud` y `exp`: una cadena con dos puntos no es un token.
-function cargaDelToken(token) {
-  try {
-    const carga = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
-    const datos = JSON.parse(Buffer.from(carga, 'base64').toString('utf8'));
-    return datos && datos.aud && datos.exp ? datos : null;
-  } catch {
-    return null;
-  }
-}
-
-function esToken(token) {
-  return /^[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/.test(token)
-    && cargaDelToken(token) !== null;
-}
-
-function audienciaDelToken(token) {
-  return cargaDelToken(token)?.aud ?? null;
-}
-
-function tokensDelAlmacenamiento(almacenamiento) {
-  const tokens = new Set();
-  const visitar = (valor) => {
-    if (typeof valor === 'string') {
-      if (esToken(valor)) {
-        tokens.add(valor);
-      } else if (valor.trim().startsWith('{') || valor.trim().startsWith('[')) {
-        try {
-          visitar(JSON.parse(valor));
-        } catch {
-          // No es JSON: se ignora.
-        }
-      }
-    } else if (Array.isArray(valor)) {
-      valor.forEach(visitar);
-    } else if (valor && typeof valor === 'object') {
-      Object.values(valor).forEach(visitar);
-    }
-  };
-  visitar(almacenamiento);
-  return [...tokens];
-}
-
-async function leerAlmacenamiento(pagina) {
-  const almacenes = await pagina.evaluate(() => {
-    const volcar = (almacen) => {
-      const salida = {};
-      for (let i = 0; i < almacen.length; i++) {
-        const clave = almacen.key(i);
-        salida[clave] = almacen.getItem(clave);
-      }
-      return salida;
-    };
-    return { local: volcar(window.localStorage), sesion: volcar(window.sessionStorage) };
-  });
-  return {
-    local: tokensDelAlmacenamiento(almacenes.local),
-    sesion: tokensDelAlmacenamiento(almacenes.sesion)
-  };
-}
-
-// El almacenamiento guarda más de un token (identidad y acceso): la prueba
-// necesita el que la API acepta, y eso se lee en la audiencia.
-
 (async () => {
   let navegador;
   let pagina;
@@ -123,11 +44,8 @@ async function leerAlmacenamiento(pagina) {
     check(anonimo.status === 401, 'la API rechaza la lectura sin sesión');
 
     navegador = await chromium.launch();
-    // El emisor de prueba usa un certificado efímero: el navegador lo acepta
-    // solo en esta prueba.
     const contexto = await navegador.newContext({
-      viewport: { width: 375, height: 812 },
-      ignoreHTTPSErrors: true
+      viewport: { width: 375, height: 812 }
     });
     pagina = await contexto.newPage();
 
@@ -174,10 +92,20 @@ async function leerAlmacenamiento(pagina) {
     check(true, 'sin sesión la web pide entrar y no llama a la API');
 
     await pagina.getByRole('button', { name: 'Iniciar sesión' }).click();
+    await pagina.getByRole('heading', { name: 'Comicteca', level: 1 }).waitFor({ timeout: 30000 });
+    check(new URL(pagina.url()).pathname === '/acceso', 'Iniciar sesión abre la pantalla de acceso local');
+    await pagina.getByLabel('Clave de acceso').fill('clave-equivocada');
+    await pagina.getByRole('button', { name: 'Entrar' }).click();
+    await pagina.getByText('La clave no es correcta.').waitFor({ timeout: 30000 });
+    check(true, 'la pantalla de acceso rechaza una clave incorrecta');
+    await pagina.getByLabel('Clave de acceso').fill(CLAVE);
+    await pagina.getByRole('button', { name: 'Entrar' }).click();
     await pagina.getByRole('heading', { name: 'Mi colección', level: 1 }).waitFor({ timeout: 60000 });
     await pagina.locator('.ficha').first().waitFor({ timeout: 30000 });
-    check((await pagina.locator('.cuenta summary').innerText()).includes(emisor.nombre),
-      'la sesión del emisor de prueba llega a la interfaz');
+    check((await pagina.locator('.cuenta summary').innerText()).includes('propietario'),
+      'la sesión de la cuenta local llega a la interfaz');
+    check(await pagina.evaluate(() => localStorage.getItem('comicteca.clave')) === CLAVE,
+      'la clave local queda guardada en el almacenamiento del navegador');
     check((await pagina.locator('.detalle-cabecera .editorial').innerText()).trim()
         === 'Tengo: 30 · Leído: 0',
     'el resumen de Mi colección muestra los estados de la cuenta');
@@ -381,10 +309,10 @@ async function leerAlmacenamiento(pagina) {
       `el diagnóstico muestra la base de la API (${diagnostico['API']})`);
     check(/^\d+ ms$/.test(diagnostico['Latencia'] ?? ''),
       `el diagnóstico muestra la latencia (${diagnostico['Latencia']})`);
-    check((diagnostico['Cuenta'] ?? '').includes(emisor.nombre),
+    check((diagnostico['Cuenta'] ?? '') === 'propietario',
       `el diagnóstico muestra la cuenta con sesión (${diagnostico['Cuenta']})`);
-    check((diagnostico['Token'] ?? '').startsWith('caduca el '),
-      'el diagnóstico muestra la caducidad del token sin el token');
+    check((diagnostico['Clave local'] ?? '') === 'guardada en este navegador (sin caducidad)',
+      'el diagnóstico indica que la clave está guardada sin mostrar su valor');
 
     const respuestaSalud = pagina.waitForResponse((respuesta) =>
       respuesta.url().endsWith('/health'), { timeout: 30000 });
@@ -430,27 +358,22 @@ async function leerAlmacenamiento(pagina) {
     await pagina.screenshot({ path: path.join(ARTIFACTS, 'listado-375.png'), fullPage: true });
 
     // El cierre de sesión limpia y vuelve al inicio: sin sesión no queda
-    // llamada que rebote al emisor ni vista colgada. Antes de pulsarlo se
-    // retiene lo que MSAL deja en el almacenamiento, para comprobar después
-    // qué queda y si eso sigue valiendo contra la API.
-    const almacenConSesion = await leerAlmacenamiento(pagina);
-    const tokenDeApi = [...almacenConSesion.local, ...almacenConSesion.sesion]
-      .find((token) => audienciaDelToken(token) === emisor.audience);
-    check(Boolean(tokenDeApi),
-      'con sesión MSAL deja el token de la API en el almacenamiento del navegador');
-    check(!almacenConSesion.local.includes(tokenDeApi),
-      'el token de la API no queda en localStorage: vive en la sesión de la pestaña');
-    console.log(`observado - el token de la API vive en ${
-      almacenConSesion.local.includes(tokenDeApi) ? 'localStorage' : 'sessionStorage'}`);
-    const conToken = await fetch(`${API}/api/mi-coleccion`, {
-      headers: { Authorization: `Bearer ${tokenDeApi}` }
+    // llamada que rebote ni vista colgada. Antes de pulsarlo se comprueba qué
+    // guarda el navegador y que esa clave vale contra la API.
+    const claveGuardada = await pagina.evaluate(() => localStorage.getItem('comicteca.clave'));
+    check(claveGuardada === CLAVE,
+      'con sesión la clave local vive en el almacenamiento del navegador');
+    check(await pagina.evaluate(() => sessionStorage.length === 0),
+      'la clave no se duplica en sessionStorage');
+    const conClave = await fetch(`${API}/api/mi-coleccion`, {
+      headers: { Authorization: `Bearer ${claveGuardada}` }
     });
-    check(conToken.status === 200, 'el token guardado vale contra la API con la sesión abierta');
+    check(conClave.status === 200, 'la clave guardada vale contra la API con la sesión abierta');
 
     // La cuarentena se abre desde el menú de la cuenta, separada de la
     // colección y del Catálogo. Se recorren carga, vacío, error con
     // reintento, fila sin conciliar y ausencia de acciones de escritura.
-    const cabecerasApi = { Authorization: `Bearer ${tokenDeApi}` };
+    const cabecerasApi = { Authorization: `Bearer ${CLAVE}` };
     const leerJson = async (ruta) => {
       const respuesta = await fetch(`${API}${ruta}`, { headers: cabecerasApi });
       check(respuesta.ok, `la API responde ${respuesta.status} a ${ruta}`);
@@ -688,17 +611,6 @@ async function leerAlmacenamiento(pagina) {
       'la cabecera del Catálogo declara su separación de los estados de cuenta');
     check((await pagina.locator('.biblioteca-resumen').innerText()).trim().toLowerCase() === '0 fichas',
       'el Catálogo se abre con la búsqueda del código ausente sin fichas');
-    await pagina.locator('.biblioteca-fuentes-vacio').waitFor({ timeout: 30000 });
-    const fuentesCatalogo = await pagina.locator('.biblioteca-fuentes').innerText();
-    check(fuentesCatalogo.includes('recuperan la colección personal')
-        && fuentesCatalogo.includes('No hay fuentes externas configuradas.'),
-    'el Catálogo explica las fuentes externas y muestra que no hay ninguna configurada');
-    check(await pagina.locator('.biblioteca-fuentes')
-      .getByRole('button', { name: 'Sincronizar fuentes', exact: true }).count() === 0,
-    'el Catálogo no ofrece sincronizar fuentes si no hay ninguna activa');
-    check(await pagina.locator('.biblioteca-fuentes .biblioteca-subseccion').count() === 0,
-      'sin fuentes ni datos no aparecen cabeceras vacías de conflictos ni ejecuciones');
-
     await pagina.getByRole('button', { name: 'Crear ficha con este código' }).click();
     await pagina.locator('#dialogo-ficha').waitFor({ state: 'visible', timeout: 30000 });
     await pagina.evaluate(() => {
@@ -894,7 +806,7 @@ async function leerAlmacenamiento(pagina) {
     await pagina.reload({ waitUntil: 'domcontentloaded' });
     await esperarInicio();
     await pagina.locator('.ficha').first().waitFor({ timeout: 30000 });
-    check((await pagina.locator('.cuenta summary').innerText()).includes(emisor.nombre),
+    check((await pagina.locator('.cuenta summary').innerText()).includes('propietario'),
       'la sesión sobrevive a recargar la página');
     await esperarResumen('Tengo: 31 · Leído: 1');
     await pagina.evaluate(() => { window.__sinRecarga = true; });
@@ -1026,19 +938,11 @@ async function leerAlmacenamiento(pagina) {
     check(await pagina.locator('.ficha').count() === 0,
       'el cierre de sesión deja de mostrar la colección y no rebota');
 
-    const almacenSinSesion = await leerAlmacenamiento(pagina);
-    const tokensRestantes = [...almacenSinSesion.local, ...almacenSinSesion.sesion];
-    let algunoAceptado = false;
-    for (const token of tokensRestantes) {
-      const conResto = await fetch(`${API}/api/mi-coleccion`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
-      if (conResto.status === 200) algunoAceptado = true;
-    }
-    check(!algunoAceptado && tokensRestantes.length === 0,
-      'el cierre de sesión vacía el almacenamiento y nada de lo que queda obtiene un 200');
-    console.log(`observado - tras salir: ${almacenSinSesion.local.length} token(s) en localStorage y ${
-      almacenSinSesion.sesion.length} en sessionStorage`);
+    const claveTrasSalir = await pagina.evaluate(() => localStorage.getItem('comicteca.clave'));
+    check(claveTrasSalir === null,
+      'el cierre de sesión borra la clave del almacenamiento local');
+    check(await pagina.evaluate(() => sessionStorage.length === 0),
+      'el cierre de sesión no deja copias en sessionStorage');
 
     await pagina.goto(`${WEB}/cuarentena`, { waitUntil: 'domcontentloaded' });
     await pagina.getByText('Inicia sesión para ver la cuarentena.')
@@ -1047,102 +951,16 @@ async function leerAlmacenamiento(pagina) {
         && await pagina.locator('.ficha').count() === 0,
     'sin sesión la cuarentena pide entrar y no muestra filas');
 
-    // La API valida el JWT, no la sesión: un token ya copiado sigue sirviendo
-    // hasta caducar. Se deja observado para la bitácora; no es un fallo del
-    // cierre de sesión, sino el riesgo residual que la fila del modelo admite.
-    const copiado = await fetch(`${API}/api/mi-coleccion`, {
-      headers: { Authorization: `Bearer ${tokenDeApi}` }
+    // La API valida la clave en cada petición y no mantiene sesiones: una
+    // copia de la clave sigue sirviendo hasta que se cambie en el servidor.
+    const copiada = await fetch(`${API}/api/mi-coleccion`, {
+      headers: { Authorization: `Bearer ${CLAVE}` }
     });
-    console.log(`observado - un token copiado antes del cierre responde ${copiado.status}: la API no lo revoca`);
+    console.log(`observado - una clave copiada antes del cierre responde ${copiada.status}: la API no la revoca`);
 
     check(await pagina.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       'sigue sin desbordamiento horizontal a 375 px');
     check(erroresPagina.length === 0, 'sin errores de JavaScript en la página');
-
-    // Sin valores de sesión la web tampoco se queda en blanco: monta la pantalla
-    // que nombra lo que falta. Se sirve la configuración sin las claves de
-    // sesión para que no dependa de lo que haya en el appsettings local.
-    const contextoVacio = await navegador.newContext({
-      viewport: { width: 375, height: 812 },
-      ignoreHTTPSErrors: true
-    });
-    const paginaVacia = await contextoVacio.newPage();
-    // Solo faltan las claves de sesión: la base de la API sigue puesta, como en
-    // una web publicada sin los valores de Entra ID.
-    await paginaVacia.route('**/appsettings*.json', (respuesta) => respuesta.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify({ ApiBaseUrl: API })
-    }));
-
-    const erroresVacios = [];
-    paginaVacia.on('pageerror', (error) => {
-      erroresVacios.push(error.message);
-      console.log(`pageerror sin sesión: ${error.message}`);
-    });
-
-    await paginaVacia.goto(WEB, { waitUntil: 'domcontentloaded' });
-    await paginaVacia.getByRole('heading', { name: 'Falta configurar la sesión' })
-      .waitFor({ timeout: 30000 });
-    check(true, 'sin valores de sesión la web muestra una pantalla propia');
-
-    for (const clave of ['Autenticacion:Authority', 'Autenticacion:ClientId', 'Autenticacion:ApiScope']) {
-      check(await paginaVacia.locator('.claves code', { hasText: clave }).count() === 1,
-        `la pantalla nombra ${clave}`);
-    }
-
-    check(await paginaVacia.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-      'la pantalla sin sesión no desborda a 375 px');
-    check(erroresVacios.length === 0, 'la pantalla sin sesión no lanza excepciones de JavaScript');
-    await contextoVacio.close();
-
-    // Un fallo de arranque distinto de la falta de claves tampoco deja la web
-    // en blanco: un emisor en AuthoritiesConocidas que no es local hace fallar
-    // el arranque y debe verse la pantalla de error con una salida.
-    const contextoFallo = await navegador.newContext({
-      viewport: { width: 375, height: 812 },
-      ignoreHTTPSErrors: true
-    });
-    const paginaFallo = await contextoFallo.newPage();
-    const configuracionConFallo = {
-      ...CONFIGURACION,
-      Autenticacion: {
-        ...CONFIGURACION.Autenticacion,
-        AuthoritiesConocidas: ['https://example.com']
-      }
-    };
-    await paginaFallo.route('**/appsettings*.json', (respuesta) => respuesta.fulfill({
-      contentType: 'application/json',
-      body: JSON.stringify(configuracionConFallo)
-    }));
-
-    const erroresFallo = [];
-    paginaFallo.on('pageerror', (error) => {
-      erroresFallo.push(error.message);
-      console.log(`pageerror con fallo de arranque: ${error.message}`);
-    });
-
-    await paginaFallo.goto(WEB, { waitUntil: 'domcontentloaded' });
-    await paginaFallo.getByRole('heading', { name: 'No se pudo iniciar la web' })
-      .waitFor({ timeout: 30000 });
-    check(true, 'un fallo de arranque distinto muestra una pantalla de error');
-    const textoError = await paginaFallo.locator('.error-arranque').innerText();
-    check(textoError.includes('Fallo de configuración o de arranque')
-        && !textoError.includes('https://example.com'),
-      'la pantalla de error usa un mensaje genérico sin exponer el detalle');
-    const salida = paginaFallo.locator('main').getByRole('link', { name: 'Recargar' });
-    check(await salida.isVisible() && await salida.getAttribute('href') === '.',
-      'la pantalla de error tiene una salida visible');
-    check(await paginaFallo.locator('.loading-progress').count() === 0,
-      'el fallo de arranque no deja el cargador en pantalla');
-    for (const ancho of [320, 375, 768, 1024, 1440]) {
-      await paginaFallo.setViewportSize({ width: ancho, height: 900 });
-      await paginaFallo.waitForTimeout(150);
-      check(await paginaFallo.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
-        `la pantalla de error de arranque no desborda a ${ancho} px`);
-    }
-    check(erroresFallo.length === 0,
-      'la pantalla de error de arranque no lanza excepciones de JavaScript');
-    await contextoFallo.close();
 
     console.log('PRUEBA DE INTERFAZ CON SESIÓN: OK');
   } catch (error) {

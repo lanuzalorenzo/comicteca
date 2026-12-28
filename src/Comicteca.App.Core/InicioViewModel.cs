@@ -515,8 +515,6 @@ public sealed class InicioViewModel : INotifyPropertyChanged
         }
     }
 
-    public Task IniciarSesionAsync(CancellationToken ct = default) => Sesion.IniciarSesionAsync(ct);
-
     public Task CerrarSesionAsync(CancellationToken ct = default) => Sesion.CerrarSesionAsync(ct);
 
     /// <summary>Espera la última recarga lanzada por un filtro o una página.</summary>

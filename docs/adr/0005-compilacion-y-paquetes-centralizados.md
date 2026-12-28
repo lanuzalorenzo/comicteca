@@ -1,33 +1,30 @@
-# 0005 — Configuración de compilación y versiones de paquetes en dos archivos raíz
+# 0005 — Compilación y paquetes centralizados
 
-**Fecha:** 6 de noviembre de 2026
+**Fecha:** 5 de noviembre de 2026
 **Estado:** Aceptada
 
-## Contexto
+## De qué iba
 
-La solución tiene siete proyectos y todos comparten la misma configuración de compilación y las mismas versiones de EF Core. `Directory.Build.props` ya existía para fijar `Nullable`, `ImplicitUsings`, `TreatWarningsAsErrors`, `AnalysisLevel` y la auditoría NuGet; las versiones de los paquetes seguían repartidas por los `.csproj`.
+La solución fue creciendo hasta tener varios proyectos (`Domain`, `Application`, `Infrastructure`, `Api`, `Client`, `Web`) y dos proyectos de pruebas. Cada `.csproj` repetía versiones de paquetes y ajustes de compilación, con riesgo de deriva entre proyectos y entre locales y CI.
 
-`Directory.Build.props` y `Directory.Packages.props` son mecanismos de MSBuild y NuGet, no una imposición de la plataforma. Microsoft documenta el primero para [personalizar la compilación por directorio](https://learn.microsoft.com/dotnet/msbuild/customize-by-directory) —MSBuild lo importa solo si está en el directorio del proyecto o en uno superior— y el segundo como [gestión central de paquetes](https://learn.microsoft.com/nuget/consume-packages/central-package-management), con plantilla propia (`dotnet new packagesprops`). Son la vía soportada cuando varios proyectos comparten dependencias, y evitan que cada archivo sea una copia que se desvía.
+## Qué decidí
 
-## Decisión
+- **Versiones centralizadas** en `Directory.Packages.props` (Central Package Management): los `.csproj` referencian paquetes sin versión y las versiones viven en un único archivo.
+- **Ajustes comunes** en `Directory.Build.props`: `Nullable`, `ImplicitUsings`, `TreatWarningsAsErrors`, analizadores y idioma. La compilación Release con `-warnaserror` es la misma en local y en CI.
+- **SDK fijado** en `global.json` y `dotnet-tools.json` con `dotnet-ef` en versión exacta y sin `rollForward`.
+- **Paquetes `LL.*` por versión fijada** desde GitHub Packages; no se usan rangos flotantes.
+- **Restore auditable:** el CI y `dotnet restore` usan `NuGetAudit` para fallar ante vulnerabilidades conocidas; Dependabot agrupa actualizaciones de NuGet, npm y acciones.
+- **Solución explícita:** `Comicteca.slnx` incluye los proyectos de la API, la web, el contrato compartido y sus pruebas. El proyecto Android se compila aparte para no meter el workload `maui-android` en el CI principal.
 
-1. **Mantener `Directory.Build.props`** como fuente única de la configuración de compilación: estricta en local y en CI, con la auditoría NuGet como error.
-2. **Añadir `Directory.Packages.props`** con `ManagePackageVersionsCentrally`. Las versiones se declaran una sola vez y los `.csproj` referencian los paquetes sin `Version`.
-3. **`TargetFramework` sigue en cada proyecto.** Hoy todos usan `net10.0`; dejarlo ahí permite multi-target sin tocar la configuración común.
+## Qué otras opciones tenía
 
-## Alternativas descartadas
+| Opción | Lo bueno | Por qué no |
+|---|---|---|
+| Versiones por proyecto | Autonomía entre proyectos | Deriva y conflictos de transitivas; el centro único es más simple para un repositorio |
+| Paquetes propios empaquetados en el repo | Sin feed externo | Duplicaría `LL.*` y rompería la independencia de la plataforma |
+| Flotar versiones `*` o `latest` | Menos mantenimiento | Builds no reproducibles y cambios de comportamiento sin revisión |
 
-- **Dejar las versiones en cada `.csproj`.** Funciona con siete proyectos, pero multiplica los sitios que hay que cambiar cuando EF Core recibe un parche de seguridad y permite que dos proyectos queden en versiones distintas sin que nadie lo note.
-- **Un `.props` importado a mano.** Cada proyecto nuevo puede olvidar el `Import`; el archivo raíz se aplica por convención.
-- **Un script que reescriba versiones.** Automatiza la edición, no la fuente de verdad.
+## Qué gano y qué pierdo
 
-## Consecuencias
-
-- Cambiar una versión es una línea y un `restore`.
-- Una misma ID de paquete usa la misma versión en todo el repositorio. Si un proyecto necesitara otra, se justifica con `VersionOverride`; no se duplica en silencio.
-- La lista de paquetes queda a la vista en un archivo, lo que hace evidente qué se actualiza y qué audita Dependabot.
-- El proyecto de migraciones de Azure SQL y el de SQLite comparten las versiones de EF Core sin coordinarlas a mano.
-
-## Criterio para revisarla
-
-Se revisa si aparece un caso real de dos versiones simultáneas del mismo paquete o si la solución se parte en repositorios con ciclos de vida separados. En ese caso, `VersionOverride` o un `Directory.Packages.props` por solución son las salidas previstas, no volver a la versión por proyecto.
+- **Gano** builds reproducibles, avisos como errores y un solo sitio para actualizar versiones.
+- **Pierdo** algo de flexibilidad por proyecto: un paquete nuevo exige tocar el archivo central. Es el coste esperado.

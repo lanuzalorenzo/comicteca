@@ -4,179 +4,110 @@ namespace Comicteca.App.Tests;
 
 public sealed class ServicioSesionTests
 {
-    private readonly RelojFalso _reloj = new(new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero));
-
     [Fact]
-    public async Task Iniciar_guarda_token_cuenta_y_caducidad_en_el_almacen()
+    public async Task Iniciar_guarda_la_clave_y_la_cuenta_local()
     {
         var almacen = new AlmacenFalso();
-        var autenticacion = new AutenticacionFalsa
-        {
-            Token = new TokenAcceso("token-uno", _reloj.Ahora.AddHours(1), "Cuenta"),
-        };
-        var sesion = new ServicioSesion(autenticacion, almacen, _reloj);
+        using var sesion = new ServicioSesion(almacen);
 
-        await sesion.IniciarSesionAsync();
+        await sesion.IniciarSesionAsync("clave-uno");
 
-        Assert.Equal("token-uno", almacen.Valores[ServicioSesion.ClaveToken]);
-        Assert.Equal("Cuenta", almacen.Valores[ServicioSesion.ClaveCuenta]);
-        Assert.Equal("Cuenta", sesion.NombreCuenta);
+        Assert.Equal("clave-uno", almacen.Valores[ServicioSesion.ClaveAcceso]);
+        Assert.Equal(ServicioSesion.CuentaLocal, sesion.NombreCuenta);
         Assert.True(sesion.HaySesion);
-        Assert.Equal(_reloj.Ahora.AddHours(1), sesion.CaducidadToken);
+        Assert.Equal("clave-uno", await sesion.ObtenerTokenAsync());
     }
 
     [Fact]
-    public async Task El_token_vigente_se_devuelve_sin_renovar()
+    public async Task Normaliza_los_espacios_de_la_clave()
     {
         var almacen = new AlmacenFalso();
-        var autenticacion = new AutenticacionFalsa
-        {
-            Token = new TokenAcceso("token-uno", _reloj.Ahora.AddHours(1), "Cuenta"),
-        };
-        var sesion = new ServicioSesion(autenticacion, almacen, _reloj);
-        await sesion.IniciarSesionAsync();
+        using var sesion = new ServicioSesion(almacen);
 
-        var token = await sesion.ObtenerTokenAsync();
+        await sesion.IniciarSesionAsync("  clave-uno  ");
 
-        Assert.Equal("token-uno", token);
-        Assert.Equal(0, autenticacion.VecesRenovado);
+        Assert.Equal("clave-uno", almacen.Valores[ServicioSesion.ClaveAcceso]);
+        Assert.Equal("clave-uno", await sesion.ObtenerTokenAsync());
     }
 
-    [Fact]
-    public async Task Cerca_de_caducar_se_renueva_en_silencio()
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task Rechaza_una_clave_vacia(string clave)
     {
-        var almacen = new AlmacenFalso();
-        var autenticacion = new AutenticacionFalsa
-        {
-            Token = new TokenAcceso("token-uno", _reloj.Ahora.AddMinutes(1), "Cuenta"),
-            Renovado = new TokenAcceso("token-dos", _reloj.Ahora.AddHours(1), "Cuenta"),
-        };
-        var sesion = new ServicioSesion(autenticacion, almacen, _reloj);
-        await sesion.IniciarSesionAsync();
+        using var sesion = new ServicioSesion(new AlmacenFalso());
 
-        var token = await sesion.ObtenerTokenAsync();
-
-        Assert.Equal("token-dos", token);
-        Assert.Equal(1, autenticacion.VecesRenovado);
-        Assert.Equal("token-dos", almacen.Valores[ServicioSesion.ClaveToken]);
-    }
-
-    [Fact]
-    public async Task Sin_renovacion_posible_limpia_la_sesion()
-    {
-        var almacen = new AlmacenFalso();
-        var autenticacion = new AutenticacionFalsa
-        {
-            Token = new TokenAcceso("token-uno", _reloj.Ahora.AddMinutes(1), "Cuenta"),
-            Renovado = null,
-        };
-        var sesion = new ServicioSesion(autenticacion, almacen, _reloj);
-        await sesion.IniciarSesionAsync();
-
-        var token = await sesion.ObtenerTokenAsync();
-
-        Assert.Null(token);
+        await Assert.ThrowsAsync<ArgumentException>(() => sesion.IniciarSesionAsync(clave));
         Assert.False(sesion.HaySesion);
-        Assert.DoesNotContain(ServicioSesion.ClaveToken, almacen.Valores.Keys);
-        Assert.Contains(ServicioSesion.ClaveToken, almacen.Borradas);
     }
 
     [Fact]
-    public async Task Restaurar_recupera_la_sesion_guardada()
+    public async Task Restaurar_recupera_la_clave_guardada()
     {
         var almacen = new AlmacenFalso();
-        almacen.Valores[ServicioSesion.ClaveToken] = "guardado";
-        almacen.Valores[ServicioSesion.ClaveCuenta] = "Cuenta";
-        almacen.Valores[ServicioSesion.ClaveExpira] = _reloj.Ahora.AddHours(2).ToString("O");
-        var sesion = new ServicioSesion(new AutenticacionFalsa(), almacen, _reloj);
+        almacen.Valores[ServicioSesion.ClaveAcceso] = "guardado";
+        using var sesion = new ServicioSesion(almacen);
 
         await sesion.RestaurarAsync();
 
         Assert.True(sesion.HaySesion);
-        Assert.Equal("Cuenta", sesion.NombreCuenta);
+        Assert.Equal(ServicioSesion.CuentaLocal, sesion.NombreCuenta);
         Assert.Equal("guardado", await sesion.ObtenerTokenAsync());
     }
 
     [Fact]
-    public async Task Cerrar_limpia_el_almacen_y_MSAL()
+    public async Task Restaurar_sin_clave_no_abre_sesion()
+    {
+        using var sesion = new ServicioSesion(new AlmacenFalso());
+
+        await sesion.RestaurarAsync();
+
+        Assert.False(sesion.HaySesion);
+        Assert.Null(sesion.NombreCuenta);
+        Assert.Null(await sesion.ObtenerTokenAsync());
+    }
+
+    [Fact]
+    public async Task Restaurar_limpia_restos_de_la_sesion_anterior()
     {
         var almacen = new AlmacenFalso();
-        var autenticacion = new AutenticacionFalsa();
-        var sesion = new ServicioSesion(autenticacion, almacen, _reloj);
-        await sesion.IniciarSesionAsync();
+        almacen.Valores["comicteca.token"] = "token-viejo";
+        almacen.Valores["comicteca.cuenta"] = "cuenta-vieja";
+        almacen.Valores["comicteca.expira"] = "2026-11-28T11:00:00Z";
+        almacen.Valores[ServicioSesion.ClaveAcceso] = "guardado";
+        using var sesion = new ServicioSesion(almacen);
+
+        await sesion.RestaurarAsync();
+
+        Assert.DoesNotContain("comicteca.token", almacen.Valores.Keys);
+        Assert.DoesNotContain("comicteca.cuenta", almacen.Valores.Keys);
+        Assert.DoesNotContain("comicteca.expira", almacen.Valores.Keys);
+        Assert.True(sesion.HaySesion);
+    }
+
+    [Fact]
+    public async Task Cerrar_limpia_el_almacen_y_la_sesion()
+    {
+        var almacen = new AlmacenFalso();
+        using var sesion = new ServicioSesion(almacen);
+        await sesion.IniciarSesionAsync("clave-uno");
 
         await sesion.CerrarSesionAsync();
 
-        Assert.True(autenticacion.CerrarLlamado);
         Assert.False(sesion.HaySesion);
+        Assert.Null(sesion.NombreCuenta);
         Assert.Empty(almacen.Valores);
-        Assert.Contains(ServicioSesion.ClaveToken, almacen.Borradas);
-        Assert.Contains(ServicioSesion.ClaveCuenta, almacen.Borradas);
+        Assert.Contains(ServicioSesion.ClaveAcceso, almacen.Borradas);
     }
 
     [Fact]
     public async Task El_almacen_respeta_la_cancelacion()
     {
-        var sesion = new ServicioSesion(new AutenticacionFalsa(), new AlmacenFalso(), _reloj);
+        using var sesion = new ServicioSesion(new AlmacenFalso());
         using var cancelacion = new CancellationTokenSource();
         cancelacion.Cancel();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sesion.RestaurarAsync(cancelacion.Token));
-    }
-
-    [Fact]
-    public async Task Una_caducidad_guardada_ilegible_no_rompe_la_sesion()
-    {
-        var almacen = new AlmacenFalso();
-        almacen.Valores[ServicioSesion.ClaveToken] = "guardado";
-        almacen.Valores[ServicioSesion.ClaveCuenta] = "Cuenta";
-        almacen.Valores[ServicioSesion.ClaveExpira] = "no-es-una-fecha";
-        var sesion = new ServicioSesion(new AutenticacionFalsa(), almacen, _reloj);
-
-        await sesion.RestaurarAsync();
-
-        Assert.True(sesion.HaySesion);
-        Assert.Null(sesion.CaducidadToken);
-        Assert.Equal("token-renovado", await sesion.ObtenerTokenAsync());
-    }
-
-    [Fact]
-    public async Task Un_token_sin_cuenta_no_se_considera_sesion()
-    {
-        var almacen = new AlmacenFalso();
-        almacen.Valores[ServicioSesion.ClaveToken] = "guardado";
-        almacen.Valores[ServicioSesion.ClaveExpira] = _reloj.Ahora.AddHours(1).ToString("O");
-        var sesion = new ServicioSesion(new AutenticacionFalsa(), almacen, _reloj);
-
-        await sesion.RestaurarAsync();
-
-        Assert.False(sesion.HaySesion);
-        Assert.Equal("guardado", await sesion.ObtenerTokenAsync());
-    }
-
-    [Fact]
-    public async Task El_cierre_limpia_aunque_MSAL_falle()
-    {
-        var almacen = new AlmacenFalso();
-        var autenticacion = new AutenticacionFalsaQueFalla();
-        var sesion = new ServicioSesion(autenticacion, almacen, _reloj);
-        almacen.Valores[ServicioSesion.ClaveToken] = "guardado";
-        await sesion.RestaurarAsync();
-
-        await Assert.ThrowsAsync<InvalidOperationException>(() => sesion.CerrarSesionAsync());
-
-        Assert.Empty(almacen.Valores);
-    }
-
-    private sealed class AutenticacionFalsaQueFalla : IAutenticacion
-    {
-        public Task<TokenAcceso> IniciarSesionAsync(CancellationToken ct = default) =>
-            throw new InvalidOperationException("fallo");
-
-        public Task<TokenAcceso?> RenovarAsync(CancellationToken ct = default) =>
-            Task.FromResult<TokenAcceso?>(null);
-
-        public Task CerrarSesionAsync(CancellationToken ct = default) =>
-            throw new InvalidOperationException("fallo");
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => sesion.IniciarSesionAsync("clave", cancelacion.Token));
     }
 }

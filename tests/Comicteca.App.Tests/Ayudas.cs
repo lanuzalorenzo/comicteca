@@ -107,48 +107,6 @@ public sealed class AlmacenFalso : IAlmacenSeguro
     }
 }
 
-/// <summary>MSAL falso: devuelve un token y cuenta el cierre de sesión.</summary>
-public sealed class AutenticacionFalsa : IAutenticacion
-{
-    public TokenAcceso? Token { get; set; } = new(
-        "token-de-prueba",
-        DateTimeOffset.UtcNow.AddHours(1),
-        "Cuenta de prueba");
-
-    public TokenAcceso? Renovado { get; set; } = new(
-        "token-renovado",
-        DateTimeOffset.UtcNow.AddHours(1),
-        "Cuenta de prueba");
-
-    public bool Cancelar { get; set; }
-
-    public bool CerrarLlamado { get; private set; }
-
-    public int VecesRenovado { get; private set; }
-
-    public Task<TokenAcceso> IniciarSesionAsync(CancellationToken ct = default)
-    {
-        if (Cancelar)
-        {
-            throw new SesionCanceladaException();
-        }
-
-        return Task.FromResult(Token ?? throw new InvalidOperationException("Sin token."));
-    }
-
-    public Task<TokenAcceso?> RenovarAsync(CancellationToken ct = default)
-    {
-        VecesRenovado++;
-        return Task.FromResult(Renovado);
-    }
-
-    public Task CerrarSesionAsync(CancellationToken ct = default)
-    {
-        CerrarLlamado = true;
-        return Task.CompletedTask;
-    }
-}
-
 /// <summary>Diálogos de la pantalla, sustituidos por respuestas fijas.</summary>
 public sealed class InteraccionFalsa : IInteraccion
 {

@@ -14,7 +14,6 @@ public sealed class InicioViewModelTests
     private sealed record Contexto(
         InicioViewModel Vm,
         ServidorFalso Api,
-        AutenticacionFalsa Autenticacion,
         AlmacenFalso Almacen,
         InteraccionFalsa Interaccion,
         RelojFalso Reloj);
@@ -120,20 +119,13 @@ public sealed class InicioViewModelTests
     {
         var reloj = new RelojFalso(new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero));
         var almacen = new AlmacenFalso();
-        var autenticacion = new AutenticacionFalsa
-        {
-            Token = new TokenAcceso("token-de-prueba", reloj.Ahora.AddHours(1), "Cuenta de prueba"),
-            Renovado = new TokenAcceso("token-renovado", reloj.Ahora.AddHours(1), "Cuenta de prueba"),
-        };
 
         if (conSesion)
         {
-            almacen.Valores[ServicioSesion.ClaveToken] = "token-de-prueba";
-            almacen.Valores[ServicioSesion.ClaveCuenta] = "Cuenta de prueba";
-            almacen.Valores[ServicioSesion.ClaveExpira] = reloj.Ahora.AddHours(1).ToString("O");
+            almacen.Valores[ServicioSesion.ClaveAcceso] = "clave-local-de-prueba";
         }
 
-        var sesion = new ServicioSesion(autenticacion, almacen, reloj);
+        var sesion = new ServicioSesion(almacen);
         var servidorApi = api ?? ApiPorDefecto(total);
         var servidorSalud = salud ?? ServidorFalso.ConRespuesta(HttpStatusCode.OK, "Healthy");
 
@@ -151,7 +143,7 @@ public sealed class InicioViewModelTests
         vm.Interaccion = interaccion;
         vm.Activar();
 
-        return new Contexto(vm, servidorApi, autenticacion, almacen, interaccion, reloj);
+        return new Contexto(vm, servidorApi, almacen, interaccion, reloj);
     }
 
     [Fact]
@@ -175,7 +167,7 @@ public sealed class InicioViewModelTests
         await contexto.Vm.IniciarAsync();
 
         Assert.True(contexto.Vm.HaySesion);
-        Assert.Equal("Cuenta de prueba", contexto.Vm.NombreCuenta);
+        Assert.Equal("propietario", contexto.Vm.NombreCuenta);
         Assert.True(contexto.Vm.MostrarLista);
         Assert.Equal(2, contexto.Vm.GruposVisibles.Count);
         Assert.Equal("Bleach", contexto.Vm.GruposVisibles[0].Titulo);
@@ -200,26 +192,28 @@ public sealed class InicioViewModelTests
     }
 
     [Fact]
-    public async Task Iniciar_sesion_guarda_el_token_y_carga()
+    public async Task Guardar_la_clave_local_abre_la_sesion_y_carga()
     {
         var contexto = Crear();
         await contexto.Vm.IniciarAsync();
+        contexto.Vm.Sesion.SolicitarClave();
 
-        await contexto.Vm.IniciarSesionAsync();
+        await contexto.Vm.Sesion.IniciarSesionAsync("clave-local");
+        await contexto.Vm.IniciarAsync();
 
         Assert.True(contexto.Vm.HaySesion);
         Assert.False(contexto.Vm.SinSesion);
-        Assert.Equal("token-de-prueba", contexto.Almacen.Valores[ServicioSesion.ClaveToken]);
+        Assert.Equal("clave-local", contexto.Almacen.Valores[ServicioSesion.ClaveAcceso]);
         Assert.Equal(2, contexto.Vm.GruposVisibles.Count);
     }
 
     [Fact]
-    public async Task Cancelar_el_login_no_es_un_error()
+    public async Task Cancelar_el_formulario_de_clave_no_es_un_error()
     {
         var contexto = Crear();
-        contexto.Autenticacion.Cancelar = true;
+        contexto.Vm.Sesion.SolicitarClave();
 
-        await contexto.Vm.IniciarSesionAsync();
+        await ((ComandoAsync)contexto.Vm.Sesion.CancelarClaveCommand).EjecutarAsync();
 
         Assert.Contains("cancelado", contexto.Vm.Sesion.AvisoSesion!, StringComparison.OrdinalIgnoreCase);
         Assert.False(contexto.Vm.Sesion.HayErrorSesion);
@@ -488,9 +482,8 @@ public sealed class InicioViewModelTests
 
         Assert.False(contexto.Vm.HaySesion);
         Assert.True(contexto.Vm.SinSesion);
-        Assert.True(contexto.Autenticacion.CerrarLlamado);
         Assert.Empty(contexto.Almacen.Valores);
-        Assert.Contains("caducado", contexto.Vm.Sesion.ErrorSesion!, StringComparison.Ordinal);
+        Assert.Contains("clave local no es válida", contexto.Vm.Sesion.ErrorSesion!, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Banco repetible de solo lectura para la API publicada de Comicteca.
+"""Banco repetible de solo lectura para la API local de Comicteca.
 
 Mide, con calentamiento previo y un número fijo de peticiones, el listado
 paginado (página 1 y página 2 con `porPagina=24`), el detalle de la primera
@@ -11,8 +11,8 @@ El token se lee de `COMICTECA_TOKEN` o de `--token-file`; nunca se pasa por
 argumento ni se muestra. El banco no escribe ni modifica datos.
 
 Uso:
-  COMICTECA_TOKEN=... scripts/medir-rendimiento.py --base-url https://api...
-  scripts/medir-rendimiento.py --base-url https://api... --token-file /ruta
+  COMICTECA_TOKEN=... scripts/medir-rendimiento.py --base-url http://localhost:5094
+  scripts/medir-rendimiento.py --base-url http://localhost:5077 --token-file /ruta
   scripts/medir-rendimiento.py --autoprueba
 """
 
@@ -350,8 +350,8 @@ def autoprueba() -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="Mide en caliente la API publicada de Comicteca.")
-    parser.add_argument("--base-url", help="origen de la API, por ejemplo https://api.example.test")
+    parser = argparse.ArgumentParser(description="Mide en caliente la API local de Comicteca.")
+    parser.add_argument("--base-url", help="origen de la API, por ejemplo http://localhost:5094")
     parser.add_argument("--token-file", help="archivo con el token; si falta se lee COMICTECA_TOKEN")
     parser.add_argument("--peticiones", type=int, default=10, help="peticiones medidas por objetivo (por defecto 10)")
     parser.add_argument("--calentamiento", type=int, default=2, help="peticiones previas por objetivo (por defecto 2)")

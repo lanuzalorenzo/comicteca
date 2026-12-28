@@ -17,8 +17,9 @@ public sealed class CsvSeederTests : IDisposable
         _csv = Path.Combine(_carpeta, "coleccion.csv");
         File.WriteAllText(
             _csv,
-            "Serie,Editorial,Numero,Edicion\n" +
-            "Demo,Uno,1,Rústica\n");
+            "Serie,Editorial,Numero,Edicion,Leido\n" +
+            "Demo,Uno,1,Rústica,si\n" +
+            "Demo,Uno,2,Rústica,no\n");
     }
 
     [Fact]
@@ -28,12 +29,29 @@ public sealed class CsvSeederTests : IDisposable
 
         await CsvSeeder.SembrarAsync(db, _csv, CuentaDemo);
 
-        Assert.Equal(1, await db.FichasBiblioteca.CountAsync());
-        Assert.Equal(1, await db.AsociacionesCuenta.CountAsync());
-        var asociacion = await db.AsociacionesCuenta.SingleAsync();
-        Assert.Equal(CuentaDemo, asociacion.CuentaId);
-        Assert.True(asociacion.Tengo);
-        Assert.False(asociacion.Leido);
+        Assert.Equal(2, await db.FichasBiblioteca.CountAsync());
+        Assert.Equal(2, await db.AsociacionesCuenta.CountAsync());
+        var asociaciones = await db.AsociacionesCuenta.OrderBy(a => a.FichaBibliotecaId).ToListAsync();
+        Assert.All(asociaciones, asociacion =>
+        {
+            Assert.Equal(CuentaDemo, asociacion.CuentaId);
+            Assert.True(asociacion.Tengo);
+        });
+        var fichas = await db.FichasBiblioteca.OrderBy(f => f.Numero).ToListAsync();
+        var porFicha = asociaciones.ToDictionary(a => a.FichaBibliotecaId, a => a.Leido);
+        Assert.True(porFicha[fichas[0].Id]);
+        Assert.False(porFicha[fichas[1].Id]);
+        Assert.Equal("Colección de demostración", (await db.ColeccionesBiblioteca.SingleAsync()).Nombre);
+    }
+
+    [Fact]
+    public async Task El_nombre_de_la_coleccion_y_lo_leido_salen_del_csv()
+    {
+        await using var db = await CrearBaseAsync("nombre");
+
+        await CsvSeeder.SembrarAsync(db, _csv, CuentaDemo, "Mi colección");
+
+        Assert.Equal("Mi colección", (await db.ColeccionesBiblioteca.SingleAsync()).Nombre);
     }
 
     [Fact]

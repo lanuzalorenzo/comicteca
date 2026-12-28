@@ -31,21 +31,5 @@ public sealed record PeticionFichaBiblioteca(
     public Dictionary<string, JsonElement>? CamposExtra { get; init; }
 }
 
-/// <summary>Petición de sincronización manual de fuentes externas.</summary>
-public sealed record PeticionSincronizarFuente(string? Alias)
-{
-    /// <summary>Campos fuera del contrato: se rechazan en lugar de ignorarse.</summary>
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement>? CamposExtra { get; init; }
-}
-
-/// <summary>Resolución de un conflicto de sincronización pendiente.</summary>
-public sealed record PeticionResolverConflicto(string? Accion, Guid? FichaId)
-{
-    /// <summary>Campos fuera del contrato: se rechazan en lugar de ignorarse.</summary>
-    [JsonExtensionData]
-    public Dictionary<string, JsonElement>? CamposExtra { get; init; }
-}
-
 /// <summary>Respuesta de conflicto con un motivo legible.</summary>
 public sealed record RespuestaConflicto(string Mensaje);

@@ -1,105 +1,111 @@
-using LL.Security;
-using Microsoft.AspNetCore.Authentication.JwtBearer;
+using System.Security.Claims;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Encodings.Web;
+using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.Extensions.Options;
 
 namespace Comicteca.Api;
 
 /// <summary>
-/// Entra ID con una sola cuenta permitida. No hay forma de desactivarlo: sin
-/// emisor, audiencia y cuenta la API no arranca. El desarrollo tampoco tiene
-/// una puerta propia; solo cambia el emisor al que se apunta.
+/// Acceso local con una sola clave compartida. No hay forma de desactivarlo:
+/// sin <c>Autenticacion:TokenLocal</c> la API no arranca. La cuenta de
+/// escritura es fija y no depende de ningún proveedor externo.
 /// </summary>
 public static class Autenticacion
 {
-    /// <summary>Claim de Entra ID que identifica la cuenta (object id).</summary>
-    public const string ClaimCuenta = "oid";
+    public const string Esquema = "TokenLocal";
 
-    /// <summary>Claim de Entra ID con la aplicación que pidió el token (authorized party).</summary>
-    public const string ClaimCliente = "azp";
+    /// <summary>Claim con la cuenta local que firma las escrituras.</summary>
+    public const string ClaimCuenta = "cuenta";
+
+    /// <summary>Cuenta única de la instancia local.</summary>
+    public const string CuentaLocal = "propietario";
+
+    public const string ClaveConfiguracion = "Autenticacion:TokenLocal";
 
     /// <summary>
-    /// Registra JWT con firma, emisor, audiencia y vigencia, y una política por
-    /// defecto que exige la cuenta permitida. Lanza si falta algún valor: un
-    /// arranque incompleto falla en vez de quedarse abierto.
+    /// Registra la autenticación por token local y una política por defecto que
+    /// exige la cuenta local. Lanza si falta la clave: un arranque incompleto
+    /// falla en vez de quedarse abierto.
     /// </summary>
-    public static void AgregarAutenticacionDeUnaCuenta(
+    public static void AgregarAutenticacionLocal(
         this IServiceCollection servicios,
         IConfiguration configuracion)
     {
-        var authority = configuracion["Autenticacion:Authority"];
-        var audience = configuracion["Autenticacion:Audience"];
-        var cuenta = configuracion["Autenticacion:CuentaPermitida"];
-        var clientesAntiguos = configuracion["Autenticacion:ClientePermitido"];
-        var seccionClientes = configuracion.GetSection("Autenticacion:ClientesPermitidos");
-        string[] clientes;
-
-        if (!string.IsNullOrWhiteSpace(clientesAntiguos))
+        var token = configuracion[ClaveConfiguracion];
+        if (string.IsNullOrWhiteSpace(token))
         {
             throw new InvalidOperationException(
-                "Autenticacion:ClientePermitido ya no se usa. Configure " +
-                "Autenticacion:ClientesPermitidos:0 y :1 con los client IDs permitidos.");
-        }
-
-        if (seccionClientes.Exists())
-        {
-            var opciones = seccionClientes.GetChildren().ToArray();
-            if (opciones.Length == 0)
-            {
-                throw new InvalidOperationException(
-                    "Autenticacion:ClientesPermitidos debe declararse como lista " +
-                    "(ClientesPermitidos:0, ClientesPermitidos:1, ...), no como un valor único.");
-            }
-
-            if (opciones.Any(opcion => string.IsNullOrWhiteSpace(opcion.Value)))
-            {
-                throw new InvalidOperationException(
-                    "Autenticacion:ClientesPermitidos está presente pero vacía o tiene " +
-                    "entradas en blanco. Si se configura, debe contener al menos un client ID.");
-            }
-
-            clientes = opciones.Select(opcion => opcion.Value!.Trim()).ToArray();
-        }
-        else
-        {
-            clientes = [];
-        }
-
-        if (string.IsNullOrWhiteSpace(authority)
-            || string.IsNullOrWhiteSpace(audience)
-            || string.IsNullOrWhiteSpace(cuenta))
-        {
-            throw new InvalidOperationException(
-                "Faltan Autenticacion:Authority, Autenticacion:Audience o " +
-                "Autenticacion:CuentaPermitida. Sin ellas la API no arranca: " +
+                $"Falta {ClaveConfiguracion}. Sin la clave de acceso local la API no arranca: " +
                 "no hay forma de desactivar la autenticación.");
         }
 
-        servicios.AddHardenedJwtBearer(opciones =>
-        {
-            opciones.Authority = authority;
-            opciones.Audience = audience;
-        });
-
-        // Entra ID emite "oid"; sin el mapeo automático la claim conserva su nombre.
-        servicios.PostConfigure<JwtBearerOptions>(
-            JwtBearerDefaults.AuthenticationScheme,
-            opciones => opciones.MapInboundClaims = false);
+        servicios.AddSingleton(new ClaveDeAccesoLocal(token.Trim()));
+        servicios.AddAuthentication(Esquema)
+            .AddScheme<AuthenticationSchemeOptions, ManejadorTokenLocal>(Esquema, _ => { });
 
         var politica = new AuthorizationPolicyBuilder()
+            .AddAuthenticationSchemes(Esquema)
             .RequireAuthenticatedUser()
-            .RequireClaim(ClaimCuenta, cuenta);
+            .RequireClaim(ClaimCuenta, CuentaLocal);
+        servicios.AddAuthorizationBuilder().SetFallbackPolicy(politica.Build());
+    }
+}
 
-        // Opcional: si la lista tiene clientes, un token emitido a otra
-        // aplicación del mismo tenant no sirve aunque lleve el oid permitido.
-        // Cada cliente (Web, Android) pide su propio token con su azp. Si la
-        // lista no está configurada, la puerta sigue cerrada por la cuenta;
-        // si está presente pero mal formada, el arranque falla en vez de
-        // omitir la comprobación de azp.
-        if (clientes.Length > 0)
+/// <summary>Compara la clave presentada con la configurada en tiempo constante.</summary>
+public sealed class ClaveDeAccesoLocal
+{
+    private readonly byte[] _huella;
+
+    public ClaveDeAccesoLocal(string token) =>
+        _huella = SHA256.HashData(Encoding.UTF8.GetBytes(token));
+
+    public bool Coincide(string? candidato)
+    {
+        if (string.IsNullOrEmpty(candidato))
         {
-            politica.RequireClaim(ClaimCliente, clientes);
+            return false;
         }
 
-        servicios.AddAuthorizationBuilder().SetFallbackPolicy(politica.Build());
+        var huella = SHA256.HashData(Encoding.UTF8.GetBytes(candidato));
+        return CryptographicOperations.FixedTimeEquals(_huella, huella);
+    }
+}
+
+/// <summary>Valida la cabecera <c>Authorization: Bearer</c> contra la clave local.</summary>
+public sealed class ManejadorTokenLocal(
+    IOptionsMonitor<AuthenticationSchemeOptions> opciones,
+    ILoggerFactory fabrica,
+    UrlEncoder codificador,
+    ClaveDeAccesoLocal clave) : AuthenticationHandler<AuthenticationSchemeOptions>(opciones, fabrica, codificador)
+{
+    private const string Prefijo = "Bearer ";
+
+    protected override Task<AuthenticateResult> HandleAuthenticateAsync()
+    {
+        if (!Request.Headers.TryGetValue("Authorization", out var cabecera))
+        {
+            return Task.FromResult(AuthenticateResult.NoResult());
+        }
+
+        var texto = cabecera.ToString();
+        if (!texto.StartsWith(Prefijo, StringComparison.OrdinalIgnoreCase))
+        {
+            return Task.FromResult(AuthenticateResult.Fail("Esquema de autorización no admitido."));
+        }
+
+        var presentado = texto[Prefijo.Length..].Trim();
+        if (!clave.Coincide(presentado))
+        {
+            return Task.FromResult(AuthenticateResult.Fail("Clave de acceso no válida."));
+        }
+
+        var identidad = new ClaimsIdentity(
+            [new Claim(Autenticacion.ClaimCuenta, Autenticacion.CuentaLocal)],
+            Autenticacion.Esquema);
+        var ticket = new AuthenticationTicket(new ClaimsPrincipal(identidad), Autenticacion.Esquema);
+        return Task.FromResult(AuthenticateResult.Success(ticket));
     }
 }

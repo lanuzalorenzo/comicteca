@@ -27,9 +27,9 @@
         <ScrollView Grid.Row="1">
             <VerticalStackLayout Padding="16" Spacing="16">
                 <VerticalStackLayout Spacing="4">
-                    <Label Text="Falta configurar la sesión"
+                    <Label Text="Falta configurar la conexión"
                            Style="{StaticResource TituloPagina}" />
-                    <Label Text="La aplicación no puede mostrar la colección sin los valores de Entra ID y la dirección de la API."
+                    <Label Text="La aplicación no puede mostrar la colección sin la dirección de la API local."
                            Style="{StaticResource Meta}" />
                 </VerticalStackLayout>
 
@@ -38,7 +38,7 @@
                         <Label Text="Faltan estos valores"
                                Style="{StaticResource TituloSeccion}" />
                         <VerticalStackLayout x:Name="Claves" Spacing="4" />
-                        <Label Text="En local se escriben en src/Comicteca.App/appsettings.Local.json, que Git ignora, y el client ID también en Android.props. Los valores del registro están en docs/android.md."
+                        <Label Text="La dirección se escribe en src/Comicteca.App/appsettings.Local.json, que Git ignora. El formato está en docs/android.md."
                                Style="{StaticResource Meta}" />
                         <Label Text="Después de escribirlos hay que volver a compilar: el archivo se incrusta en el binario."
                                Style="{StaticResource Meta}" />

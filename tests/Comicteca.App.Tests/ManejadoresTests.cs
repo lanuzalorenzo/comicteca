@@ -8,22 +8,12 @@ public sealed class ManejadoresTests
     private static ServicioSesion SesionCon(string? token)
     {
         var almacen = new AlmacenFalso();
-        var reloj = new RelojFalso(DateTimeOffset.UtcNow);
-        var autenticacion = new AutenticacionFalsa
-        {
-            Renovado = token is null
-                ? null
-                : new TokenAcceso("token-renovado", DateTimeOffset.UtcNow.AddHours(1), "Cuenta"),
-        };
-
         if (token is not null)
         {
-            almacen.Valores[ServicioSesion.ClaveToken] = token;
-            almacen.Valores[ServicioSesion.ClaveExpira] = DateTimeOffset.UtcNow.AddHours(1).ToString("O");
-            almacen.Valores[ServicioSesion.ClaveCuenta] = "Cuenta";
+            almacen.Valores[ServicioSesion.ClaveAcceso] = token;
         }
 
-        var sesion = new ServicioSesion(autenticacion, almacen, reloj);
+        var sesion = new ServicioSesion(almacen);
         sesion.RestaurarAsync().GetAwaiter().GetResult();
         return sesion;
     }

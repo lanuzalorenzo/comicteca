@@ -4,20 +4,27 @@ namespace Comicteca.App.Tests;
 
 public sealed class SesionPaginaTests
 {
-    private static (SesionPagina Pagina, ServicioSesion Sesion, AlmacenFalso Almacen, AutenticacionFalsa Auth) Crear()
+    private static (SesionPagina Pagina, ServicioSesion Sesion, AlmacenFalso Almacen) Crear()
     {
-        var reloj = new RelojFalso(new DateTimeOffset(2026, 11, 28, 10, 0, 0, TimeSpan.Zero));
         var almacen = new AlmacenFalso();
-        var auth = new AutenticacionFalsa
-        {
-            Token = new TokenAcceso("token", reloj.Ahora.AddHours(1), "Cuenta"),
-        };
-        var sesion = new ServicioSesion(auth, almacen, reloj);
-        return (new SesionPagina(sesion), sesion, almacen, auth);
+        var sesion = new ServicioSesion(almacen);
+        return (new SesionPagina(sesion), sesion, almacen);
     }
 
     [Fact]
-    public async Task Entrar_guarda_y_avisa_a_la_pagina()
+    public async Task Solicitar_clave_abre_el_formulario_sin_guardar()
+    {
+        var contexto = Crear();
+
+        await contexto.Pagina.AlternarSesionAsync();
+
+        Assert.True(contexto.Pagina.SolicitandoClave);
+        Assert.False(contexto.Pagina.HaySesion);
+        Assert.Empty(contexto.Almacen.Valores);
+    }
+
+    [Fact]
+    public async Task Entrar_guarda_la_clave_y_avisa_a_la_pagina()
     {
         var contexto = Crear();
         var cambios = new List<bool>();
@@ -27,70 +34,88 @@ public sealed class SesionPaginaTests
             return Task.CompletedTask;
         };
 
-        await contexto.Pagina.IniciarSesionAsync();
+        await contexto.Pagina.IniciarSesionAsync("clave-local");
 
         Assert.True(contexto.Pagina.HaySesion);
-        Assert.Equal("Cuenta", contexto.Pagina.NombreCuenta);
+        Assert.Equal("propietario", contexto.Pagina.NombreCuenta);
+        Assert.False(contexto.Pagina.SolicitandoClave);
         Assert.Equal([true], cambios);
-        Assert.Equal("token", contexto.Almacen.Valores[ServicioSesion.ClaveToken]);
+        Assert.Equal("clave-local", contexto.Almacen.Valores[ServicioSesion.ClaveAcceso]);
+    }
+
+    [Fact]
+    public async Task Confirmar_clave_usa_el_valor_del_formulario()
+    {
+        var contexto = Crear();
+        contexto.Pagina.SolicitarClave();
+        contexto.Pagina.ClaveAcceso = "clave-escrita";
+
+        await ((ComandoAsync)contexto.Pagina.ConfirmarClaveCommand).EjecutarAsync();
+
+        Assert.True(contexto.Pagina.HaySesion);
+        Assert.Equal("clave-escrita", contexto.Almacen.Valores[ServicioSesion.ClaveAcceso]);
+    }
+
+    [Fact]
+    public async Task Clave_vacia_muestra_error_y_no_abre_sesion()
+    {
+        var contexto = Crear();
+        contexto.Pagina.SolicitarClave();
+        contexto.Pagina.ClaveAcceso = "   ";
+
+        await contexto.Pagina.IniciarSesionAsync(contexto.Pagina.ClaveAcceso);
+
+        Assert.False(contexto.Pagina.HaySesion);
+        Assert.Equal("Escribe la clave de acceso.", contexto.Pagina.ErrorSesion);
+        Assert.True(contexto.Pagina.HayErrorSesion);
+    }
+
+    [Fact]
+    public async Task Cancelar_el_formulario_muestra_un_aviso()
+    {
+        var contexto = Crear();
+        contexto.Pagina.SolicitarClave();
+
+        await ((ComandoAsync)contexto.Pagina.CancelarClaveCommand).EjecutarAsync();
+
+        Assert.False(contexto.Pagina.SolicitandoClave);
+        Assert.False(contexto.Pagina.HaySesion);
+        Assert.Contains("cancelado", contexto.Pagina.AvisoSesion!, StringComparison.OrdinalIgnoreCase);
+        Assert.False(contexto.Pagina.HayErrorSesion);
     }
 
     [Fact]
     public async Task Alternar_sale_y_limpia_el_almacen()
     {
         var contexto = Crear();
-        await contexto.Pagina.IniciarSesionAsync();
+        await contexto.Pagina.IniciarSesionAsync("clave-local");
 
         await contexto.Pagina.AlternarSesionAsync();
 
         Assert.False(contexto.Pagina.HaySesion);
         Assert.True(contexto.Pagina.SinSesion);
         Assert.Empty(contexto.Almacen.Valores);
-        Assert.True(contexto.Auth.CerrarLlamado);
     }
 
     [Fact]
-    public async Task Cancelar_muestra_un_aviso()
+    public async Task Rechazo_de_la_api_limpia_y_vuelve_a_pedir_la_clave()
     {
         var contexto = Crear();
-        contexto.Auth.Cancelar = true;
-
-        await contexto.Pagina.IniciarSesionAsync();
-
-        Assert.Contains("cancelado", contexto.Pagina.AvisoSesion!, StringComparison.OrdinalIgnoreCase);
-        Assert.False(contexto.Pagina.HaySesion);
-    }
-
-    [Fact]
-    public async Task Un_fallo_muestra_el_error()
-    {
-        var contexto = Crear();
-        contexto.Auth.Token = null;
-
-        await contexto.Pagina.IniciarSesionAsync();
-
-        Assert.Contains("No se pudo iniciar sesión", contexto.Pagina.ErrorSesion!, StringComparison.Ordinal);
-        Assert.True(contexto.Pagina.HayErrorSesion);
-    }
-
-    [Fact]
-    public async Task Caducar_limpia_y_deja_el_mensaje()
-    {
-        var contexto = Crear();
-        await contexto.Pagina.IniciarSesionAsync();
+        await contexto.Pagina.IniciarSesionAsync("clave-local");
 
         await contexto.Pagina.CaducarAsync();
 
         Assert.False(contexto.Pagina.HaySesion);
         Assert.Empty(contexto.Almacen.Valores);
-        Assert.Contains("caducado", contexto.Pagina.ErrorSesion!, StringComparison.Ordinal);
+        Assert.True(contexto.Pagina.SolicitandoClave);
+        Assert.Contains("clave local no es válida", contexto.Pagina.ErrorSesion!, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
     public async Task Menu_abre_y_cierra_y_se_cierra_al_perder_sesion()
     {
         var contexto = Crear();
-        await contexto.Pagina.IniciarSesionAsync();
+        await contexto.Pagina.IniciarSesionAsync("clave-local");
 
         contexto.Pagina.AbrirMenu();
         Assert.True(contexto.Pagina.MenuAbierto);
@@ -109,23 +134,20 @@ public sealed class SesionPaginaTests
         var contexto = Crear();
         Assert.Equal("Cuenta", contexto.Pagina.DescripcionCuenta);
 
-        await contexto.Pagina.IniciarSesionAsync();
+        await contexto.Pagina.IniciarSesionAsync("clave-local");
 
-        Assert.Equal("Cuenta de Cuenta", contexto.Pagina.DescripcionCuenta);
+        Assert.Equal("Cuenta de propietario", contexto.Pagina.DescripcionCuenta);
     }
 
     [Fact]
-    public async Task Restaurar_recupera_la_cuenta()
+    public async Task Restaurar_recupera_la_sesion_guardada()
     {
         var contexto = Crear();
-        contexto.Almacen.Valores[ServicioSesion.ClaveToken] = "token";
-        contexto.Almacen.Valores[ServicioSesion.ClaveCuenta] = "Cuenta";
-        contexto.Almacen.Valores[ServicioSesion.ClaveExpira] =
-            new DateTimeOffset(2026, 11, 28, 11, 0, 0, TimeSpan.Zero).ToString("O");
+        contexto.Almacen.Valores[ServicioSesion.ClaveAcceso] = "clave-local";
 
         await contexto.Pagina.RestaurarAsync();
 
         Assert.True(contexto.Pagina.HaySesion);
-        Assert.Equal("Cuenta", contexto.Pagina.NombreCuenta);
+        Assert.Equal("propietario", contexto.Pagina.NombreCuenta);
     }
 }

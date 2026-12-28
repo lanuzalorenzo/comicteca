@@ -20,7 +20,7 @@
                 <VerticalStackLayout Spacing="4">
                     <Label Text="Diagnóstico"
                            Style="{StaticResource TituloPagina}" />
-                    <Label Text="Datos locales para comprobar la conexión. No incluye tokens, cuentas ni datos de la colección."
+                    <Label Text="Datos locales para comprobar la conexión. No incluye la clave, la cuenta ni datos de la colección."
                            Style="{StaticResource Meta}" />
                 </VerticalStackLayout>
 
@@ -56,8 +56,8 @@
                             <Label Grid.Row="2" Grid.Column="0" Text="Conectividad" Style="{StaticResource Etiqueta}" VerticalOptions="Center" />
                             <Label Grid.Row="2" Grid.Column="1" Text="{Binding Conectividad}" Style="{StaticResource Meta}" VerticalOptions="Center" />
 
-                            <Label Grid.Row="3" Grid.Column="0" Text="Token" Style="{StaticResource Etiqueta}" VerticalOptions="Center" />
-                            <Label Grid.Row="3" Grid.Column="1" Text="{Binding CaducidadToken}" Style="{StaticResource Meta}" VerticalOptions="Center" />
+                            <Label Grid.Row="3" Grid.Column="0" Text="Sesión" Style="{StaticResource Etiqueta}" VerticalOptions="Center" />
+                            <Label Grid.Row="3" Grid.Column="1" Text="{Binding EstadoSesion}" Style="{StaticResource Meta}" VerticalOptions="Center" />
 
                             <Label Grid.Row="4" Grid.Column="0" Text="Comprobado" Style="{StaticResource Etiqueta}" VerticalOptions="Center" />
                             <Label Grid.Row="4" Grid.Column="1" Text="{Binding Comprobado}" Style="{StaticResource Meta}" VerticalOptions="Center" />

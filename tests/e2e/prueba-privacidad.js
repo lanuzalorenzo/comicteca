@@ -2,26 +2,14 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
 
-const emisor = require('./emisor.json');
-
 const WEB = process.env.COMICTECA_WEB ?? `http://localhost:${process.env.COMICTECA_WEB_PORT ?? 5077}`;
 const API = process.env.COMICTECA_API ?? `http://localhost:${process.env.COMICTECA_API_PORT ?? 5094}`;
+const CLAVE = process.env.COMICTECA_CLAVE ?? 'clave-e2e-local';
 const ARTIFACTS = path.join(__dirname, 'artifacts');
 const AVISO_SEGURIDAD = 'https://github.com/lanuzalorenzo/comicteca/security/advisories/new';
 
-const AUTORIDAD = (() => {
-  const url = new URL(emisor.authority);
-  if (process.env.COMICTECA_IDP_PORT) url.port = process.env.COMICTECA_IDP_PORT;
-  return url.toString().replace(/\/$/, '');
-})();
 const CONFIGURACION = {
-  ApiBaseUrl: API,
-  Autenticacion: {
-    Authority: AUTORIDAD,
-    ClientId: emisor.clientId,
-    ApiScope: emisor.scope,
-    AuthoritiesConocidas: [new URL(AUTORIDAD).origin]
-  }
+  ApiBaseUrl: API
 };
 
 function check(condicion, mensaje) {
@@ -52,8 +40,7 @@ async function esperarServidor(url, intentos = 60) {
 
     navegador = await chromium.launch();
     const contexto = await navegador.newContext({
-      viewport: { width: 375, height: 812 },
-      ignoreHTTPSErrors: true
+      viewport: { width: 375, height: 812 }
     });
     pagina = await contexto.newPage();
 
@@ -100,7 +87,9 @@ async function esperarServidor(url, intentos = 60) {
     for (const texto of [
       'Comicteca es una aplicación personal del propietario',
       'No guarda fechas de compra o lectura, datos de pago, contactos ni identificadores de terceros',
-      'El inicio de sesión lo gestiona Microsoft Entra ID',
+      'El acceso se protege con una clave local',
+      'La aplicación no tiene cuentas externas ni contraseñas',
+      'Las páginas se sirven solo en la red de casa',
       'No hay analítica, publicidad, píxeles de seguimiento ni scripts de terceros'
     ]) {
       check(contenido.includes(texto), `el aviso incluye «${texto}»`);
@@ -126,6 +115,9 @@ async function esperarServidor(url, intentos = 60) {
 
     await volver.click();
     await pagina.getByRole('button', { name: 'Iniciar sesión' }).click();
+    await pagina.getByRole('heading', { name: 'Comicteca', level: 1 }).waitFor({ timeout: 30000 });
+    await pagina.getByLabel('Clave de acceso').fill(CLAVE);
+    await pagina.getByRole('button', { name: 'Entrar' }).click();
     await pagina.getByRole('heading', { name: 'Mi colección', level: 1 }).waitFor({ timeout: 60000 });
 
     await pagina.locator('.cuenta summary').click();
