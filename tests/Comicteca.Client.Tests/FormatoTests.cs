@@ -55,17 +55,29 @@ public sealed class FormatoTests
     public void El_resumen_del_grupo_cuenta_tengo_leido_y_total_del_catalogo()
     {
         Assert.Equal(
-            "Tengo: 2 · de 5 en el catálogo",
+            "Tengo 2 · 5 en catálogo",
             MiColeccion.ResumenGrupo(new GrupoMiColeccionDto(Guid.NewGuid(), "Obra", "Editorial", 2, 0, 5)));
         Assert.Equal(
-            "Tengo: 2 · Leído: 1 · de 5 en el catálogo",
+            "Tengo 2 · Leído 1 · 5 en catálogo",
             MiColeccion.ResumenGrupo(new GrupoMiColeccionDto(Guid.NewGuid(), "Obra", "Editorial", 2, 1, 5)));
         Assert.Equal(
-            "Leído: 1 · de 5 en el catálogo",
+            "Leído 1 · 5 en catálogo",
             MiColeccion.ResumenGrupo(new GrupoMiColeccionDto(Guid.NewGuid(), "Obra", "Editorial", 0, 1, 5)));
         Assert.Equal(
-            "Sin marcas · de 5 en el catálogo",
+            "Sin marcas · 5 en catálogo",
             MiColeccion.ResumenGrupo(new GrupoMiColeccionDto(Guid.NewGuid(), "Obra", "Editorial", 0, 0, 5)));
+    }
+
+    [Fact]
+    public void Las_etiquetas_de_recuento_separan_tengo_leido_y_catalogo()
+    {
+        Assert.Equal("Tengo 2", MiColeccion.EtiquetaTengo(2));
+        Assert.Equal("Leído 1", MiColeccion.EtiquetaLeido(1));
+        Assert.Equal("5 en catálogo", MiColeccion.EtiquetaCatalogo(5));
+        Assert.Equal("Sin marcas", MiColeccion.SinMarcas);
+        Assert.True(MiColeccion.EstaSinMarcas(0, 0));
+        Assert.False(MiColeccion.EstaSinMarcas(1, 0));
+        Assert.False(MiColeccion.EstaSinMarcas(0, 1));
     }
 
     [Fact]

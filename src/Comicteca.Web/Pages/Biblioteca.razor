@@ -49,19 +49,20 @@
         }
         else
         {
-            <form class="busqueda-codigo busqueda-destacada" @onsubmit="BuscarCodigoAsync" @onsubmit:preventDefault>
+            <form class="busqueda-codigo" @onsubmit="BuscarCodigoAsync" @onsubmit:preventDefault>
                 <div class="campo">
-                    <label for="biblioteca-codigo">Código EAN/ISBN</label>
+                    <label class="sr-only" for="biblioteca-codigo">@MiColeccion.BuscarCodigo</label>
                     <div class="campo-codigo">
                         <input id="biblioteca-codigo"
                                type="text"
                                inputmode="numeric"
                                autocomplete="off"
-                               placeholder="EAN-13 o ISBN"
+                               placeholder="Buscar por EAN/ISBN"
                                @bind="FiltroCodigo"
                                @bind:event="oninput" />
                         <button type="submit" class="boton"
-                                disabled="@(Actualizando || GuardandoFicha)">@Mensajes.Buscar</button>
+                                aria-label="@Mensajes.Buscar"
+                                disabled="@(Actualizando || GuardandoFicha)"><span class="etiqueta-buscar-larga">@Mensajes.Buscar</span><span class="etiqueta-buscar-corta" aria-hidden="true">Buscar</span></button>
                         <button type="button" class="boton boton-secundario"
                                 disabled="@(Actualizando || GuardandoFicha)"
                                 @onclick="EscanearFiltroAsync">@Mensajes.Escanear</button>
@@ -76,7 +77,7 @@
             <div class="barra-coleccion">
                 <p class="resumen biblioteca-resumen">@Mensajes.Resumen(_pagina.Total)</p>
                 <div class="barra-acciones">
-                    <button type="button" class="boton" disabled="@Actualizando" @onclick="() => AbrirNuevaFichaAsync()">
+                    <button type="button" class="boton boton-secundario" disabled="@Actualizando" @onclick="() => AbrirNuevaFichaAsync()">
                         @Mensajes.NuevaFicha
                     </button>
                     <button type="button" class="boton boton-secundario" disabled="@Actualizando" @onclick="AbrirImportacionAsync">

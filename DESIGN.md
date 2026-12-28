@@ -2,7 +2,7 @@
 
 > **Estado:** Parcial. **Fecha:** 2026-12-27. **Rama:** `feat/rediseno-interfaz`.
 > Especificación aprobada e implementada sobre la capa de identidad **2.3.0**
-> (`identidad/VERSION`; etiqueta `identidad-v2.3.0` aún sin publicar en remoto). Web
+> (`identidad/VERSION`; etiqueta `identidad-v2.3.0` publicada en `core` el 28 de diciembre de 2026). Web
 > medido en Chromium a 320, 375, 768, 1024 y 1440 px en 6 pantallas base (30 medidas),
 > 8 estados vacíos o de sesión (40 medidas y capturas), 4 estados de interacción —carga,
 > error con reintento, éxito y deshabilitado— (20 medidas y capturas), panel de filtros
@@ -10,12 +10,15 @@
 > (30 comprobaciones), sin desbordamiento ni fuentes menores de 11 px; medidos también
 > zoom al 200 % (4 medidas), `prefers-reduced-motion`, recorrido de teclado (35 pasos,
 > 35 con foco visible), menú y diálogo modal con teclado y trampa de foco y contraste
-> sobre píxel renderizado (56 pares, 0 fallos). Veredicto final de `revisor-visual`:
-> **Apta** (27 de diciembre de 2026), sin hallazgos tras corregir el único Bajo de la
-> ronda anterior y repetir la e2e web. Android queda **Parcial**: 216
-> pruebas del núcleo en verde y e2e adaptada a la clave local pendiente de repetir en
-> emulador sobre el APK compilado, sin captura real posible por `FLAG_SECURE` ni medición
-> en tableta o dispositivo físico. Los ratios de contraste de §2.4 siguen **calculados** con la fórmula WCAG 2.x
+> sobre píxel renderizado (56 pares, 0 fallos). Veredicto de la ronda final de
+> `revisor-visual`: **Apta con observaciones** (27 de diciembre de 2026), sin hallazgos
+> bloqueantes, altos ni medios; las dos bajas de la ronda —padding 16/20 y selectores de
+> medida— quedaron corregidas y remedidas. La etiqueta `identidad-v2.3.0` quedó publicada
+> en `core` el 28 de diciembre de 2026. Android queda **Parcial**: 217
+> pruebas del núcleo en verde y APK Release compilado sin avisos; la e2e adaptada a la
+> clave local y a los últimos ajustes de paridad queda pendiente de repetir en emulador,
+> sin captura real posible por `FLAG_SECURE` ni medición en tableta o dispositivo físico.
+> Los ratios de contraste de §2.4 siguen **calculados** con la fórmula WCAG 2.x
 > sobre el hex resuelto y se comprobaron sobre píxel real según §8. Lo que no se pueda
 > medir se declara `no medido`.
 >
@@ -130,7 +133,7 @@ la tipografía Avenir: se mantienen.
   pública de identidad como versión **2.3.0** (`identidad/VERSION`, con alias compatibles
   hacia atrás), verificada con `verificar.py`, `preview.py --check` y sus pruebas, y
   copiada a Comicteca con `SHA256SUMS` comprobado. La etiqueta pública
-  `identidad-v2.3.0` queda pendiente de publicar en el repositorio de identidad.
+  `identidad-v2.3.0` quedó publicada en el repositorio de identidad el 28 de diciembre de 2026.
 
 ### 2.4 Tokens implementados (capa global `identidad-v2.3.0`)
 
@@ -249,7 +252,7 @@ versión **2.3.0** (los componentes globales `ui-*` están en `identidad.css`).
 - **Forma (global):** `--radius-0: 0` para superficies, campos y botones; `--radius-label: 4px`
   para etiquetas; `--radius-pill: 999px` para píldoras e insignias; `--radius-circle: 50%`
   para punto, retrato y control redondo.
-- **Interacción (global):** `--target-min: 44px` (botones de acción 48); `--focus-width: 2px`;
+- **Interacción (global):** `--target-min: 44px` (botones web 44 px; capa de identidad y Android 48); `--focus-width: 2px`;
   `--focus-offset: 4px`; `--duration-color: 200ms`; `--duration-panel: 240ms`;
   `--ease: cubic-bezier(.2, .7, .2, 1)`; transiciones enumeradas, nunca `transition: all`;
   rama `prefers-reduced-motion: reduce` en todo movimiento.
@@ -271,15 +274,15 @@ versión **2.3.0** (los componentes globales `ui-*` están en `identidad.css`).
 | Toggle «Tengo» encendido | Fondo `--accent`, texto `--paper`, prefijo ✓ (8,75:1) | Fondo `Accent`, texto `Paper`, prefijo ✓ |
 | Toggle «Leído» encendido | Fondo `--state-ok`, texto `--paper`, prefijo ✓ (12,29:1) | Fondo `Ok`, texto `Paper`, prefijo ✓ |
 | Toggle apagado | Fondo transparente, borde 1 px `--line-strong`, texto `--ink` | Transparente, borde `LineStrong` 1, texto `Ink` |
-| Recuentos en tarjeta | Insignias: «Tengo N» en `--accent` sobre `--surface`; «Leído N» en `--state-ok` sobre `--surface`; total en `--muted` | Igual con `Accent`, `Ok`, `Muted` |
+| Recuentos en tarjeta | Texto semántico plano `Tengo N` en `--accent`, `Leído N` en `--state-ok`, `Sin marcas` y `N en catálogo` en `--muted`, separados por espacio y sin píldora ni borde | Igual con `Accent`, `Ok`, `Muted`, `Meta` en negrita para los estados y sin `Border` |
 | Aviso de error | `.aviso.error`: fondo `--surface-deep`, borde 1 px `--state-warn`, punto y etiqueta en `--state-warn`, mensaje `--ink`, `role="alert"`, botón «Reintentar» | `Border` `SurfaceDeep`, `Stroke` `Warning`, etiqueta `Warning`, mensaje `Ink`, botón «Reintentar» |
 | Aviso de éxito / info | Mismo patrón con `--state-ok` / `--state-info`, `role="status"` | Igual con `Ok` / `Info` |
 | Cuarentena | Insignia «sin conciliar» en `--state-neutral-bg` con texto `--state-neutral` | `NeutralTint` + `Neutral` |
 | Página activa de paginación | Fondo `--surface-selected`, borde 1 px `--accent`, texto `--ink`, `aria-current="page"` | Fondo `SurfaceSelected`, borde `Accent`, texto `Ink` |
-| Panel de filtros | `#panel-filtros`; escritorio 264 px a la izquierda desde 1024; plegable con `button[aria-controls="panel-filtros"]`; `overflow: visible` para no recortar el foco | Panel desplegable bajo el botón «Filtros»; sin `Frame` anidado |
+| Panel de filtros | `#panel-filtros` plano sin caja: escritorio 224 px (`14rem`) a la izquierda desde 1024 con borde derecho 1 px `--line`; móvil con borde inferior; plegable con `button[aria-controls="panel-filtros"]`; `overflow: visible` para no recortar el foco | Panel desplegable bajo el botón «Filtros»; sin `Frame` anidado |
 | Diálogo de confirmación / formulario | `<dialog>` nativo; fondo `--paper-deep`, borde 1 px `--line-strong`, scrim `--scrim`, padding 24, ancho máximo 480 | Modal propio en `AbsoluteLayout`/`Grid` sobre la página; fondo `PaperDeep`, borde `LineStrong`, scrim `#c7061019`, sin `DisplayAlert` |
 | Menú de cuenta | `<details class="cuenta">` existente; panel `--paper-deep`, borde `--line-strong`; enlaces Catálogo, Cuarentena, Diagnóstico, Privacidad y Cerrar sesión | Menú superpuesto en `CabeceraApp`; mismas entradas; se retiran los botones de navegación de la tarjeta de filtros |
-| Base tipográfica Android | — | 15 sp cuerpo; 13 sp metadatos; 12 sp etiqueta y mínimo informativo; títulos 20/24/28; interletra de etiqueta con `CharacterSpacing` equivalente a 0,10–0,14em (a medir en dispositivo) |
+| Base tipográfica Android | — | 15 sp cuerpo; 13 sp metadatos, etiquetas de campo y botones; 12 sp etiqueta de antetítulo, insignia y mínimo informativo; títulos 20/24/28; interletra de etiqueta en caja alta con `CharacterSpacing` 0,8 (botones 0, a medir en dispositivo) |
 | Halo | Máximo uno por vista; solo en la entrada de acceso (`Acceso`) si se quiere, nunca en pantallas de datos | Sin halo |
 | Privacidad | Página `/privacidad` existente | `PrivacidadPage` nueva con el mismo texto y accesible desde el menú |
 
@@ -287,11 +290,11 @@ versión **2.3.0** (los componentes globales `ui-*` están en `identidad.css`).
 
 | Ámbito | Texto o regla vigente | Sustitución si se aprueba | Quién lo cambia |
 |---|---|---|---|
-| Público: `AGENTS.md` §Identidad visual, tabla de 7 valores y frase «no se añaden hex nuevos» | Tabla de 7 filas; solo se nombran los colores base | Tabla cerrada de §2.4 (17 tokens + alias + tintes) o referencia a la etiqueta pública `identidad-v2.3.0` fijada a versión; «los componentes usan tokens, nunca hex literales; los derivados son los de la tabla» | Comicteca; hecho en local con la versión 2.3.0, pendiente la etiqueta pública |
+| Público: `AGENTS.md` §Identidad visual, tabla de 7 valores y frase «no se añaden hex nuevos» | Tabla de 7 filas; solo se nombran los colores base | Tabla cerrada de §2.4 (17 tokens + alias + tintes) o referencia a la etiqueta pública `identidad-v2.3.0` fijada a versión; «los componentes usan tokens, nunca hex literales; los derivados son los de la tabla» | Comicteca; hecho en local con la versión 2.3.0 y la etiqueta pública `identidad-v2.3.0` publicada |
 | Público: `AGENTS.md` §Identidad visual, «Un único acento. El color de estado no se usa como superficie ni como adorno.» | Prohibición absoluta | «Un único acento de marca para acción, selección y foco. La familia semántica de estado solo comunica estado: texto, punto, borde de su aviso, insignia teñida al 18 % o relleno sólido de control de estado con texto `--paper`; nunca fondo de página, sección o tarjeta ni adorno, ni borde lateral» | Comicteca |
 | Público: `AGENTS.md` §Identidad visual, «el pie web copia la versión fijada» | Versión 1.3.0 | Subido a `2.3.0` con copia, `SHA256SUMS` regenerado y huellas verificadas; el CI comprueba las huellas | Propietario/publicación de identidad + Comicteca |
 | Público: `AGENTS.md` §Interfaz | Remite a la identidad y a `docs/` para la especificación de pantalla | Añade: «La especificación de pantalla y componentes vive en `DESIGN.md`»; las reglas de ambos clientes en el mismo lote no cambian | Comicteca |
-| Global: capa pública `identidad` anterior a 2.3.0 (`identidad.css` y piezas) | 7 base + `--line`, `--line-strong`, `--surface`, `--surface-deep` + 4 estados solo para insignias | Añade `--surface-hover`, `--surface-selected`, `--state-*-bg`, `--scrim`, nombres `--state-ok/warn/info/neutral` con alias de los antiguos, tokens de tipografía/espacio/forma/interacción de §2.6; sube versión y regenera huellas. El paquete viejo sigue funcionando por los alias | Hecho en local en el repositorio de identidad; etiqueta `identidad-v2.3.0` pendiente de publicar |
+| Global: capa pública `identidad` anterior a 2.3.0 (`identidad.css` y piezas) | 7 base + `--line`, `--line-strong`, `--surface`, `--surface-deep` + 4 estados solo para insignias | Añade `--surface-hover`, `--surface-selected`, `--state-*-bg`, `--scrim`, nombres `--state-ok/warn/info/neutral` con alias de los antiguos, tokens de tipografía/espacio/forma/interacción de §2.6; sube versión y regenera huellas. El paquete viejo sigue funcionando por los alias | Hecho en el repositorio de identidad; etiqueta `identidad-v2.3.0` publicada el 28 de diciembre de 2026 |
 | Global: regla de marca compartida sobre paleta y color de estados | «No se inventa un hex nuevo»; estados «nunca superficie ni borde»; «un solo acento»; «no se añade un segundo acento por comodidad»; «sin borde lateral de color» | Se mantiene «un solo acento», «sin segundo acento decorativo», «sin borde lateral de color», «sin radio en tarjetas»; se matiza «no se inventa un hex» a «paleta cerrada por tabla» y «estado no es superficie» a los usos acotados de §2.5. Las páginas de portfolio pueden usar insignias teñidas sin perder los alias | Propietario de la especificación de marca |
 | Global: regla de tipografía y forma | Cuerpo 15/1,8, etiqueta 11, radio 4/999/50, foco 2/4, táctil 44 | Sin cambios de fondo; se añaden los pasos tipográficos de §2.6 y `--text-field: 16px`; el suelo 11/12 y el radio se mantienen | Propietario de la especificación de marca + capa pública |
 | Android: `src/Comicteca.App/Resources/Styles/Colors.xaml` | `WarningBright #fef3c7`; sin `Ok`, `Info`, `Neutral`, sin `SurfaceHover`/`SurfaceSelected`, sin tintes ni scrim | Se retira `WarningBright` (hex no autorizado); se añaden `SurfaceHover #10334f`, `SurfaceSelected #14405e`, `Ok #6ee7b7`, `Info #93c5fd`, `Neutral #cbd5e1`, `OkTint #1e4752`, `WarningTint #37474a`, `InfoTint #24415f`, `NeutralTint #2e445a`, `Scrim #c7061019`; claves base sin cambio | Comicteca |
@@ -329,7 +332,7 @@ añaden hex nuevos» por:
 
 Y en el pie web: la frase de versión corresponde al paquete copiado; hoy `identidad`
 2.3.0 fue copiada y verificada por huellas en local, y la etiqueta pública
-`identidad-v2.3.0` queda pendiente de publicar. No se cita ningún documento ni
+`identidad-v2.3.0` está publicada desde el 28 de diciembre de 2026. No se cita ningún documento ni
 repositorio privado.
 
 ### 2.10 Criterios de aceptación de esta revisión
@@ -444,8 +447,8 @@ sincroniza desde el paquete y se verifica por `SHA256SUMS`; `app.css` solo añad
 
 | Rol | Web | Android | Peso / interletra | Dónde |
 |---|---|---|---|---|
-| Etiqueta | 11 px (mínimo), caja alta | 12 sp, caja alta | 700–750; 0,10–0,15em (Android vía `CharacterSpacing`, a verificar) | Antetítulos, etiquetas de campo, insignias, botones |
-| Metadato | 13 px | 13 sp | 400; 0 | Editorial, ayudas, pie, contadores secundarios |
+| Etiqueta | 11 px (mínimo), caja alta | 12 sp, caja alta | 700–750; 0,10–0,15em (Android vía `CharacterSpacing`, a verificar) | Antetítulos, insignias, etiquetas de aviso |
+| Metadato | 13 px | 13 sp | 400–700; 0 | Editorial, etiquetas de campo, botones de acción, ayudas, pie, contadores secundarios |
 | Cuerpo | 15 px / 1,8 | 15 sp / 1,6 (platform: línea más corta en móvil) | 400 | Párrafos, filas, formularios |
 | Campo | 16 px | 16 sp | 400 | Texto introducido en inputs, textarea, select |
 | Título de tarjeta | 20 px / 1,25 | 18–20 sp | 750; -0,02em | `.ficha .titulo`, títulos de bloque |
@@ -455,6 +458,9 @@ sincroniza desde el paquete y se verifica por `SHA256SUMS`; `app.css` solo añad
 
 - Prohibido bajar de 11 px en web o 12 sp en Android para texto que informa (en Android,
   las etiquetas en caja alta se quedan en 12 sp; el mínimo no baja de 11 sp en ningún caso).
+- Botones de acción, etiquetas de campo y metadatos de tarjeta van en caja baja a 13 px
+  (Android 13 sp) con peso 650–700 y sin interletra: la caja alta se reserva para
+  antetítulos e insignias.
 - Línea de párrafo entre 45 y 75 caracteres: `max-width: 65ch` en vacíos y avisos
   (`.vacio p`, `.biblioteca-falta p`) y 68ch en prosa larga (`.texto-largo`,
   `.biblioteca-ayuda`); en móvil, ancho completo con el margen de página.
@@ -480,7 +486,8 @@ sincroniza desde el paquete y se verifica por `SHA256SUMS`; `app.css` solo añad
   `transition: all`; el cargador (`.cargador`) gira con `animation: cargador-giro .8s
   linear infinite` y se detiene con `prefers-reduced-motion: reduce` (en Android, sin
   animación si el sistema la desactiva; el esqueleto estático no anima).
-- Objetivo táctil: mínimo 44×44 px/dp; botones de acción y toggles 48; botón de icono
+- Objetivo táctil: mínimo 44×44 px/dp; botones de acción 44 en web y 48 en Android,
+  toggles 48; botón de icono
   44 (web) / 48 (Android); separación mínima entre objetivos contiguos 8 px/dp.
 - Desbordamiento horizontal: `overflow-x: clip` en `html` y `body` (nunca `hidden`);
   comprobar a 320 px sin recortar foco ni texto.
@@ -577,10 +584,11 @@ dp/sp (Android).
 | Peligro | transparente | `--state-warn` | 1 px `--line-strong` (no borde de estado) | Hover fondo `--state-warn-bg` y borde `--state-warn` (texto warn sobre tinte 7,80:1); pulsado igual | «Dar de baja», «Descartar conflicto» |
 | Icono | transparente | `--ink` | 1 px `--line-strong` | Hover `--surface-hover` y borde `--accent` | 44×44; solo con nombre accesible |
 
-- Tamaño: alto mínimo 48 (botón de icono 44), padding horizontal 20 en primario y 16 en
-  secundario, texto de botón 11 px web caja alta peso 700 interletra 0,12em; Android 12 sp
+- Tamaño: alto mínimo 44 en web (48 en Android), padding horizontal 16 en web y 12 a
+  320 px, texto de botón 13 px web caja baja peso 650 sin interletra ni mayúsculas;
+  Android 13 sp
   peso negrita, `MinimumHeightRequest` 48, `CornerRadius` 0, padding `16,0`. La etiqueta
-  de un botón principal no se parte en dos líneas de 360 a 1280 px: si no cabe, se acorta
+  de un botón principal no se parte en dos líneas de 320 a 1440 px: si no cabe, se acorta
   el texto. En 320 px, fila de dos botones a ancho completo con `gap: 8px`.
 - Deshabilitado: opacidad 0,55 + atributo nativo/`aria-disabled` + `cursor: not-allowed`
   (web); `IsEnabled=false` y estado `Disabled` con opacidad 0,55 (Android).
@@ -594,10 +602,13 @@ dp/sp (Android).
 
 ### 4.5 Campos y formularios
 
-- **Estructura:** etiqueta encima (11 px web / 12 sp Android, caja alta, `--muted`), campo,
+- **Estructura:** etiqueta encima en 13 px web / 13 sp Android, caja baja, `--muted`,
+  peso 500, sin interletra ni mayúsculas; campo,
   ayuda opcional 13 px `--muted`, error debajo 13 px `--state-warn` con rol de alerta y
-  asociado por `aria-describedby`/`SemanticProperties`.
-- **Campo web:** alto 48, padding `0 12px`, fondo `--surface-deep`, borde 1 px
+  asociado por `aria-describedby`/`SemanticProperties`. El buscador compacto por código
+  usa etiqueta solo para lector de pantalla (`.sr-only`, texto «Buscar por EAN/ISBN») y
+  placeholder visible.
+- **Campo web:** alto mínimo 44, padding `0 12px`, fondo `--surface-deep`, borde 1 px
   `--line-strong`, texto 16 px `--ink`, placeholder `--muted` (4,5:1 sobre
   `--surface-deep`: 9,36:1), sin radio. Hover borde `--accent`; foco borde `--accent` y
   contorno 2 px `--accent` con offset 2–4; error borde `--state-warn` y mensaje debajo;
@@ -610,14 +621,18 @@ dp/sp (Android).
   tarjeta dentro de tarjeta; separación entre campos 16, entre grupos 24; botones al pie
   alineados a la izquierda en móvil y a la derecha desde 768.
 - **Buscador por código (`form.busqueda-codigo`):** visible de entrada en «Mi colección» y
-  Catálogo, fuera de filtros. Estructura: campo con etiqueta «Código EAN o ISBN», botón
-  primario «Buscar» en la portada y «Buscar en el catálogo» en el Catálogo (constante
-  `Mensajes.Buscar`, selector conservado por la e2e), botón secundario «Escanear código»
-  que abre el lector local; el lector activo se puede cancelar con «Cancelar». En <480
-  px el campo y los dos botones se apilan a ancho completo con `gap: 8`; entre 480 y 767
-  el campo ocupa el ancho y los botones comparten fila de dos columnas; desde 768 la
-  rejilla es `1fr auto auto` con los botones a su ancho natural. El texto «Escanear
-  código» no se parte (una línea a 320 y 375, medido). Al denegar permiso o fallar la
+  Catálogo, fuera de filtros, compacto y sin caja exterior ni etiqueta visible: el
+  `placeholder` dice «Buscar por EAN/ISBN» y la etiqueta accesible es `.sr-only` con el
+  mismo texto. Estructura: campo, botón primario «Buscar» en la portada y «Buscar en el
+  catálogo» en el Catálogo (constante `Mensajes.Buscar`, selector conservado por la e2e),
+  botón secundario «Escanear código» que abre el lector local; el lector activo se puede
+  cancelar con «Cancelar». En la portada el buscador comparte fila `.barra-coleccion` con
+  las acciones «Filtros» y «Catálogo» (a la derecha desde escritorio). En móvil el campo
+  ocupa la fila completa y los dos botones comparten dos columnas iguales; desde 48rem
+  (768 px) la rejilla es `1fr auto auto` con los botones a su ancho natural. El texto
+  «Escanear
+  código» no se parte (una línea a 320 y 375, medido). A ≤520 px el botón del Catálogo
+  muestra «Buscar» y conserva `aria-label` «Buscar en el catálogo». Al denegar permiso o fallar la
   lectura, aviso de error inmediatamente debajo con el selector `.busqueda-codigo +
   .aviso.error` en la portada (en el Catálogo el error se muestra dentro del mismo
   `.campo`), texto que explica el fallo y que se puede seguir tecleando el código. En el
@@ -670,9 +685,11 @@ dp/sp (Android).
   web / 12 sp Android, caja alta, peso 700, interletra 0,08em; fondo `--state-*-bg`,
   borde 1 px del mismo estado (contraste texto ≥5,83:1 y borde ≥3:1), texto del estado.
   Variante sin fondo (solo texto y punto de 8 px) para metadatos densos.
-- **Insignia de recuento:** píldora sin fondo o con `--surface-deep`, borde 1 px
-  `--line-strong`, texto 13 px `--ink` con número tabular; «Tengo N» lleva punto o texto
-  `--accent`; «Leído N» lleva punto o texto `--state-ok`; «Total N» va en `--muted`.
+- **Insignia de recuento:** los recuentos de tarjeta, cabecera y detalle van como texto
+  semántico plano de 13 px, tabular, separado por espacios y sin píldora, fondo ni borde:
+  «Tengo N» en `--accent` peso 600–650, «Leído N» en `--state-ok` peso 600–650, «Sin
+  marcas» y «N en catálogo» en `--muted`. La insignia con píldora y borde queda para los
+  estados (`sin conciliar`, conflicto) y para etiquetas que necesitan contorno.
 - **Un solo estado por bloque:** no se mezclan dos insignias de estado distintas en la
   misma tarjeta o fila salvo que representen campos distintos (conflicto y fuente).
 - **Android:** `Border` con `StrokeShape` de píldora para insignia; para etiqueta
@@ -681,8 +698,10 @@ dp/sp (Android).
 ### 4.8 Tarjeta de colección (`.ficha`)
 
 - **Estructura:** `article.ficha` con cabecera (título 20 px peso 750 `--ink` + editorial
-  11 px caja alta `--muted` con selector `.ficha .editorial`), fila de recuentos y pie
-  opcional con enlace «Ver ficha». Sin insignias decorativas.
+  13 px caja baja `--muted` con selector `.ficha .editorial`, peso 500, sin interletra ni
+  mayúsculas), fila `.recuentos-grupo` de recuentos planos (`Tengo N`, `Leído N`, `Sin
+  marcas`, `N en catálogo`) y pie
+  opcional con enlace «Ver ficha». Sin insignias decorativas ni píldora `.tomos`.
 - **Superficie:** fondo `--surface`, borde 1 px `--line` (no `--line-strong`), padding 16
   (20 desde 768), sin radio, sin sombra. Hover si la tarjeta entera es pulsable: fondo
   `--surface-hover` y borde `--accent`; si solo el título es enlace, la tarjeta no cambia
@@ -824,19 +843,23 @@ error con «Reintentar» en `.aviso.error` con `role="alert"`; éxito con `role=
   a la búsqueda por código y escáner.
 - **Jerarquía:** antetítulo «Mi colección» (11 px caja alta `--accent` si es el único
   acento del bloque), `h1` «Mi colección» (`--text-page`), resumen de recuentos totales
-  como insignias «Tengo N» en `--accent` y «Leído N» en `--state-ok` sobre `--paper`;
-  después buscador por código (§4.5) visible de entrada; después botón «Filtros»
-  (`button[aria-controls="panel-filtros"]`) y panel `#panel-filtros`; rejilla `.ficha`
-  y paginación `.paginado`.
-- **Escritorio:** desde 1024, `#panel-filtros` ocupa 264 px a la izquierda y la rejilla va
+  como texto plano «Tengo: N · Leído: M» en `--accent` y `--state-ok` sobre `--paper`;
+  después barra `.barra-coleccion` con el buscador por código compacto (§4.5) visible de
+  entrada, sin caja, a la izquierda, y las acciones «Filtros»
+  (`button[aria-controls="panel-filtros"]`) y «Catálogo» alineadas a la derecha; después
+  panel `#panel-filtros` plano sin caja (borde inferior en móvil, borde derecho de 1 px en
+  escritorio); rejilla `.ficha` y paginación `.paginado`.
+- **Escritorio:** desde 1024, `#panel-filtros` ocupa 224 px (`14rem`) a la izquierda con
+  borde derecho `--line` y la rejilla va
   a la derecha con `gap: 24`; a 1024 la rejilla es de 2 columnas; a 1440 (contenedor 1260)
   de 3 columnas. El panel se pliega con el botón, que lleva `aria-expanded` y texto
   «Filtros». En carga de escritorio (≥1024) empieza abierto (`comictecaEsEscritorio` en
   `js/disposicion.js`, con reserva `false`); en móvil y tableta empieza plegado. Cerrado
   queda fuera de foco e interacción con `aria-hidden="true"` e `inert`. En <1024 el panel
-  ocupa el ancho y se pliega encima de la rejilla; `overflow: visible` para no recortar
-  el foco.
-- **Rejilla:** `.ficha` con título 20 px, editorial 11 px, recuentos; enlace a
+  ocupa el ancho y se pliega encima de la rejilla con borde inferior; `overflow: visible`
+  para no recortar el foco.
+- **Rejilla:** `.ficha` con título 20 px, editorial 13 px caja baja, recuentos planos
+  (`Tengo N`, `Leído N`, `Sin marcas`, `N en catálogo`); enlace a
   `/obra/{ObraId}?editorial=`. Datos desde la API, sin filtrar en cliente.
 - **Estados:** carga con `.estado-carga` (cargador + «Cargando tu colección…»); vacío
   por filtros: `.vacio` con etiqueta «Mi colección», título «Sin coincidencias»,
@@ -859,9 +882,10 @@ error con «Reintentar» en `.aviso.error` con `role="alert"`; éxito con `role=
 
 - **Propósito:** todas las fichas de una obra y editorial con sus estados de cuenta.
 - **Jerarquía:** enlace «Volver a Mi colección» (44 de alto); cabecera
-  `.detalle-cabecera` con `h1` 28–36 px, `.editorial` en 11 px caja alta `--muted`, fila
-  `.recuentos-obra` con insignias «Tengo N» (`--accent`), «Leído N» (`--state-ok`) y
-  «Total N» (`--muted`); aviso de error de actualización si existe; lista `.lista` de
+  `.detalle-cabecera` con `h1` 28–36 px, `.editorial` en 13 px caja baja `--muted`, fila
+  `.recuentos-obra` con recuentos planos «Tengo N» (`--accent`), «Leído N»
+  (`--state-ok`) y
+  «Total N» (`--muted`), sin píldora ni borde; aviso de error de actualización si existe; lista `.lista` de
   `li.tomo` con toggles independientes; estado vacío `.vacio` («Obra» / «Ficha no
   disponible» / explicación / «← Mi colección») si la API no devuelve fichas; carga con
   `.estado-carga` (cargador + «Cargando la obra…»).
@@ -875,11 +899,12 @@ error con «Reintentar» en `.aviso.error` con `role="alert"`; éxito con `role=
 - **Propósito:** administración separada del Catálogo: consulta paginada, ficha, alta,
   edición, baja con confirmación e importación CSV. No ofrece «Lo
   tengo» ni alta en la colección.
-- **Jerarquía:** `h1` «Catálogo»; buscador por código (§4.5) con el mismo patrón que la
-  portada, en `form.busqueda-codigo` con el campo `#biblioteca-codigo`, botón primario
+- **Jerarquía:** `h1` «Catálogo»; buscador por código (§4.5) con el mismo patrón compacto
+  que la portada, sin caja exterior y con placeholder «Buscar por EAN/ISBN», en
+  `form.busqueda-codigo` con el campo `#biblioteca-codigo`, botón primario
   «Buscar en el catálogo» (`Mensajes.Buscar`) y botón secundario «Escanear código»,
-  apilado a ancho completo por debajo de 480 px, dos columnas de botones bajo el campo
-  entre 480 y 767 y fila `1fr auto auto` desde 768; formulario de filtros separado
+  apilado con el campo en la fila completa y dos columnas de botones debajo en móvil, y
+  fila `1fr auto auto` desde 768; formulario de filtros separado
   `form.biblioteca-filtros` con título, colección, editorial y número (sin campo de
   código) en rejilla de 1 columna en móvil, 2 desde 768 y 4 desde 1024, botones «Aplicar
   filtros» (`Mensajes.AplicarFiltros`) y «Limpiar filtros»; lista paginada de fichas en
@@ -969,11 +994,15 @@ capturas reales de pantalla: la verificación visual en dispositivo queda **Parc
 
 ### 6.1 `InicioPage` («Mi colección»)
 
-- **Estructura:** título 28 sp, resumen de recuentos con insignias «Tengo N» en `Accent`
-  y «Leído N» en `Ok`; buscador por código con `Entry` y botones «Buscar» y «Escanear
-  código» (48 dp, fila completa; en 320 dp se apilan campo y botones en dos columnas); botón
+- **Estructura:** título 28 sp, resumen de recuentos con texto plano «Tengo: N · Leído: N»
+  en `Accent` y `Ok`; buscador por código compacto sin `Tarjeta` exterior, con etiqueta
+  `Buscar por EAN/ISBN` en estilo `Meta`, `Entry` con placeholder «EAN-13 o ISBN» y
+  botones «Buscar» y «Escanear
+  código» (48 dp; el campo ocupa la fila completa y los botones comparten dos columnas); botón
   «Filtros» que abre el panel plegable con editorial y texto (sin navegación dentro);
-  tarjetas de grupo con título 18–20 sp, editorial 12 sp caja alta `Muted`, recuentos,
+  tarjetas de grupo con título 18–20 sp, editorial 13 sp `Muted`, fila horizontal de
+  recuentos planos `Tengo N` (`Accent` negrita), `Leído N` (`Ok` negrita), `Sin marcas` y
+  `N en catálogo` (`Muted`),
   pulsado `SurfaceHover`; paginación con botones 44–48 dp y página actual
   `SurfaceSelected` con borde `Accent`; estados de carga, vacío, error con «Reintentar».
 - **Escaneo:** al pulsar «Escanear código» se pide permiso en ese momento, se abre `EscanerPage`
@@ -983,16 +1012,20 @@ capturas reales de pantalla: la verificación visual en dispositivo queda **Parc
 ### 6.2 `ObraPage` (detalle)
 
 - **Estructura:** cabecera con volver, título de obra 24 sp, editorial 12 sp `Muted`,
-  recuentos; lista de fichas con `FilaTomo` (fondo `Surface`, borde `Line`) y dos toggles
+  recuentos planos «Tengo N» (`Accent`), «Leído N» (`Ok`) y «Total N» (`Muted`) que se
+  actualizan al cambiar un estado; lista de fichas con `FilaTomo` (fondo `Surface`, borde `Line`) y dos toggles
   independientes de 48 dp con los colores de §4.6 («Tengo» `Accent`, «Leído» `Ok`, ambos
   con texto `Paper` y ✓; apagados borde `LineStrong` y texto `Ink`); estado de guardado y
   error con «Reintentar» en la fila; carga y vacío.
 
 ### 6.3 `BibliotecaPage` (Catálogo)
 
-- **Estructura:** búsqueda paginada con campos y botones 48 dp (el buscador por código
-  comparte los textos del contrato: «Buscar en el catálogo» y «Escanear código»), lista
-  de fichas con acciones «Ver ficha», «Editar ficha», «Dar de baja»; alta y edición en formulario
+- **Estructura:** búsqueda paginada con campos y botones 48 dp; buscador por código
+  compacto fuera del panel de filtros, con etiqueta `Buscar por EAN/ISBN` en estilo `Meta`,
+  `Entry` con placeholder «Buscar por EAN/ISBN», botón «Buscar» y botón secundario
+  «Escanear código»; barra de acciones con «Nueva ficha» e «Importar CSV» ambos
+  secundarios y el resumen paginado; panel «Filtrar fichas» con título, colección,
+  editorial y número; lista de fichas con acciones «Ver ficha», «Editar ficha», «Dar de baja»; alta y edición en formulario
   apilado; baja con modal propio de confirmación; importación CSV pegando texto en un
   `Editor` (sin selector de archivo del sistema) con botón «Importar CSV» y errores por
   fila/campo/motivo; sin «Lo tengo» ni alta en colección; estados de carga, vacío, error y
@@ -1020,14 +1053,14 @@ capturas reales de pantalla: la verificación visual en dispositivo queda **Parc
 
 | Medida | Margen lateral | Cabecera | Buscador por código | Filtros + rejilla | Tarjetas | Ventana/diálogo |
 |---|---|---|---|---|---|---|
-| 320 px | 16 px | 64 px alto; nombre de cuenta truncado sin desaparecer; menú máx. `calc(100vw - 32px)` | Campo y botones «Buscar» y «Escanear código» apilados a ancho completo; texto del botón en una línea | Panel plegado a ancho completo; rejilla 1 columna; filtros del Catálogo 1 columna | Padding 16; toggles 2 columnas a ancho completo; título 20 px | `min(480px, calc(100vw - 32px))`; acciones apiladas; sin desbordamiento horizontal (medir con `overflow-x: clip` desactivado para detectar) |
+| 320 px | 16 px | 64 px alto; nombre de cuenta truncado sin desaparecer; menú máx. `calc(100vw - 32px)` | Campo a ancho completo y botones «Buscar» y «Escanear código» en dos columnas; texto del botón en una línea | Panel plegado a ancho completo con borde inferior; rejilla 1 columna; filtros del Catálogo 1 columna | Padding 16; toggles 2 columnas a ancho completo; título 20 px | `min(480px, calc(100vw - 32px))`; acciones apiladas; sin desbordamiento horizontal (medir con `overflow-x: clip` desactivado para detectar) |
 | 375 px | 20 px | 64 px | Igual que 320 con más aire | Panel plegado; 1 columna | Padding 16 | Igual |
 | 768 px | 24 px | 78 px | `1fr auto auto` | Panel plegado o desplegable ancho completo; rejilla 2 columnas | Padding 20 | 480 px; acciones a la derecha |
-| 1024 px | 32 px | 78 px | Fila | Panel 264 px a la izquierda + rejilla 2 columnas; gap 24 | Padding 20 | 480 px |
-| 1440 px | 40 px (contenedor 1260 centrado) | 78 px | Fila | Panel 264 px + rejilla 3 columnas; gap 16–24 | Padding 20 | 480 px |
+| 1024 px | 32 px | 78 px | Fila | Panel 224 px (`14rem`) a la izquierda con borde derecho + rejilla 2 columnas; gap 24 | Padding 20 | 480 px |
+| 1440 px | 40 px (contenedor 1260 centrado) | 78 px | Fila | Panel 224 px + rejilla 3 columnas; gap 16–24 | Padding 20 | 480 px |
 
-- Entre 480 y 767 px el buscador muestra el campo a ancho completo y los dos botones en
-  dos columnas iguales. Por debajo de 520 px la cabecera reduce el gap y limita el nombre
+- Hasta 767 px el buscador muestra el campo a ancho completo y los dos botones en dos
+  columnas iguales; desde 768 la rejilla es `1fr auto auto`. Por debajo de 520 px la cabecera reduce el gap y limita el nombre
   de cuenta a `min(42vw, 11rem)` sin ocultarlo. El pie cambia a `auto 1fr` por debajo de
   640 px.
 - Los filtros del Catálogo están en un formulario separado del buscador por código y
@@ -1059,7 +1092,8 @@ Conservar tal cual o actualizar `tests/e2e/prueba-web.js` en el mismo lote:
 
 - `.ficha`, `.ficha .titulo`, `.coleccion-contenido`, `.paginado`, `.estado-carga`,
   `.lista li.tomo`, `.detalle-cabecera .editorial` (texto exacto `Tengo: N · Leído: M`),
-  `.ficha` con `Tengo: 1 · de 1 en el catálogo`, `.aviso` para error y éxito, botones
+  `.ficha` con `Tengo N` y `N en catálogo` como texto plano (ya no `de N en el catálogo`
+  ni píldora `.tomos`), `.aviso` para error y éxito, botones
   «Anterior» y «Siguiente» en `.paginado` y toggles con `aria-label` exacto «Tengo: …» y
   «Leído: …».
 - `#panel-filtros`, `button[aria-controls="panel-filtros"]`, `details.cuenta`,
@@ -1109,11 +1143,21 @@ cuenta como aprobado.
   y 36 px desde 768; cabecera de 64 px en móvil y 78 desde 768; márgenes laterales de
   16/20/24/32/40 px; contenedor de 1260 px; pie de 107 px a 320 y 82 desde 768 sin
   desbordar; listas de Mi colección de 1/1/2/2/3 columnas y del Catálogo de 1/1/1/2/3;
-  filtros del Catálogo de 1/1/2/4/4 columnas; menú cerrado en todas; botón «Escanear
-  código» en una línea (48 px de alto, `nowrap`, 11 px); foco por teclado
+  filtros del Catálogo de 1/1/2/4/4 columnas; menú cerrado en todas; foco por teclado
   `solid 2px rgb(56, 189, 248) offset 4px`, sin `box-shadow`. Único objetivo menor de
   44 px: el enlace inline «aviso privado de vulnerabilidades» en Privacidad (17 px de
   alto, excepción WCAG 2.5.8 de enlace en prosa; no se toca).
+- Repetición fresca el 27 de diciembre tras el ajuste de recuentos planos y buscador
+  compacto (15 capturas: Mi colección y Catálogo a los cinco anchos y panel pulsado):
+  `scrollWidth` ≤ `clientWidth` en todos; 0 objetivos menores de 44 px y 0 fuentes
+  menores de 11 px en Mi colección; resumen de cabecera y recuentos de tarjeta en 13 px
+  planos (sin píldora ni borde), título de tarjeta 20 px, editorial 13 px caja baja;
+  botones web de 44 px de alto y 13 px de texto («Buscar», «Escanear código», «Filtros»,
+  «Catálogo»; «Escanear código» en una línea); campo del Catálogo 16 px y 44 px de alto;
+  gap de la rejilla de filtros 24 px; padding de tarjetas, panel de filtros del Catálogo
+  y ficha de 16 px en móvil y 20 px desde 768 (§2.7b); «Nueva ficha» y el botón de
+  Catálogo medidos a 44 px y 13 px de texto; a 320/375 el botón del Catálogo muestra
+  «Buscar» y su etiqueta accesible es «Buscar en el catálogo».
 - 40 capturas y 160 comprobaciones de 8 estados a los cinco anchos: 404, entrada de
   sesión, vacío de Mi colección por filtro (etiqueta, título, explicación y «Quitar
   filtros»), Mi colección sin colección («Mi colección» / «Colección vacía» / «Abrir el
@@ -1136,10 +1180,12 @@ cuenta como aprobado.
   px, 68,11ch), hasta 73 caracteres visibles por línea en escritorio y 32,78ch (hasta
   36) a 320 px. En escritorio todo queda entre 45 y 75 caracteres; en móvil no desborda.
 - Panel de filtros en carga fresca (10 capturas, 5 anchos × estado inicial y pulsado):
-  plegado de entrada a 320, 375 y 768 (`aria-expanded="false"`, 2 px de alto,
-  `aria-hidden="true"`) y abierto a 1024 y 1440 (264×252 px); al pulsar el botón invierte
-  su estado (236 px abierto en móvil y tableta, 0×0 plegado en escritorio); a 1024 la
-  lista pasa de 2 a 3 columnas; sin desbordamiento.
+  plegado de entrada a 320, 375 y 768 (`aria-expanded="false"`, 1 px de alto con borde
+  inferior, `aria-hidden="true"`) y abierto a 1024 y 1440 (224 px de ancho × 182,56 px,
+  borde derecho 1 px `--line`, sin caja exterior); al pulsar el botón invierte su estado
+  (abierto a ancho completo en móvil y tableta: 273, 320 y 705 px; 0×0 plegado en
+  escritorio); a 1024 la lista pasa de 2 a 3 columnas y a 1440 sigue en 3; sin
+  desbordamiento.
 - Zoom al 200 %: 4 capturas y medidas (Mi colección y Catálogo a 640×450 y 720×450) con
   reflujo, 0 desbordamientos, mínimo 11 px y 0 objetivos menores de 44 px.
 - `prefers-reduced-motion: reduce`: `transition: none 0s` en botones y
@@ -1159,21 +1205,30 @@ cuenta como aprobado.
   foco en campo 7,35 con anillo detectado (delta 0,0); foco en ficha 8,75 con anillo
   detectado; aviso de error 18,31; vacío del Catálogo con etiqueta 7,69, título 15,05,
   texto 7,69 y borde del botón 3,70; enlace de Privacidad 8,75.
-- 169 comprobaciones de `tests/e2e/prueba-web.js` en verde y 1 observada (la API no
+- 171 comprobaciones de `tests/e2e/prueba-web.js` en verde y 1 observada (la API no
   revoca una clave copiada tras cerrar sesión), y 27 de privacidad, repetidas en pila
-  fresca el 27 de diciembre de 2026 con la clave local y el CSV montado.
+  fresca el 28 de diciembre de 2026 con la clave local y el CSV montado.
 - Huellas de `wwwroot/identidad/SHA256SUMS` verificadas contra el paquete `2.3.0`.
-- Excepciones tipográficas conscientes: el texto de los toggles mide 13 px (no 11 px) y
-  el resumen de Mi colección 15 px con píldoras internas de 11 px; las etiquetas de
-  sección y los datos auxiliares mantienen el mínimo de 11 px.
-- Veredicto final de `revisor-visual`: **Apta** el 27 de diciembre de 2026, sin
-  hallazgos bloqueantes, altos, medios ni bajos.
+- Excepciones tipográficas conscientes: los botones de acción y el texto de los toggles
+  miden 13 px en caja baja (no 11 px), y el resumen y los recuentos de Mi colección son
+  texto plano de 13 px sin píldoras; las etiquetas de sección y los datos auxiliares
+  mantienen el mínimo de 11 px.
+- Veredicto de la ronda final de `revisor-visual`: **Apta con observaciones** el 27 de
+  diciembre de 2026, sin hallazgos bloqueantes, altos ni medios; las dos bajas —padding
+  16/20 frente al `clamp` anterior y los selectores del script de medidas— quedaron
+  corregidas y remedidas en la última pasada.
 
-**Evidencia Android:** 216 pruebas del núcleo (`tests/Comicteca.App.Tests`) en verde y
-APK Release compilado el 27 de diciembre de 2026. La e2e se adaptó al menú superpuesto,
-los filtros plegables, la privacidad, los estados de cuenta y la clave local en HTTP,
-pero queda pendiente de repetir en emulador API 35. Sin capturas por `FLAG_SECURE`, sin
-tableta ni dispositivo físico: **Parcial**.
+**Evidencia Android:** 217 pruebas del núcleo (`tests/Comicteca.App.Tests`) en verde y
+APK Release compilado sin avisos. Los últimos ajustes de paridad separan dos niveles: los
+recuentos planos de `ObraViewModel` están cubiertos por las pruebas del núcleo, mientras
+que la separación del buscador compacto y el panel en `BibliotecaPage`, el `FlexLayout`
+con salto de línea y el texto corto «Buscar» con descripción accesible solo están
+compilados; la lectura de XAML no aprueba layout y falta medirlos en emulador. La e2e
+Android se adaptó al menú superpuesto, los filtros plegables, la privacidad, los estados
+de cuenta y la clave local en HTTP, y queda pendiente de repetir en emulador API 35; la
+última pasada en verde fue de 84 comprobaciones sobre el APK anterior a los últimos
+ajustes de paridad. Sin capturas por `FLAG_SECURE`, sin tableta ni dispositivo físico:
+**Parcial**.
 
 **Evidencia mínima por entrega:**
 
@@ -1209,7 +1264,7 @@ tableta ni dispositivo físico: **Parcial**.
 
 | Prioridad | Paso | Archivos o ámbito | Condición |
 |---|---|---|---|
-| 0 | Aprobación del propietario de §2 (revisión de paleta) y publicación de la capa de identidad con la versión nueva y sus huellas | Capa pública de identidad (fuera de este repo) y `AGENTS.md` | Hecho en local: paquete `2.3.0` verificado y copiado con `SHA256SUMS`; etiqueta `identidad-v2.3.0` pendiente de publicar |
+| 0 | Aprobación del propietario de §2 (revisión de paleta) y publicación de la capa de identidad con la versión nueva y sus huellas | Capa pública de identidad (fuera de este repo) y `AGENTS.md` | Hecho: paquete `2.3.0` verificado y copiado con `SHA256SUMS`; etiqueta `identidad-v2.3.0` publicada el 28 de diciembre de 2026 |
 | 1 | Tokens y paleta en ambos clientes | `src/Comicteca.Web/wwwroot/css/app.css` (`:root` y base), `src/Comicteca.App/Resources/Styles/Colors.xaml` (retirar `WarningBright`, añadir claves), `src/Comicteca.App/Resources/Styles/Styles.xaml` (tipografía, campos, botones, toggles, tarjetas, filas) | Base de marca intacta; paridad de claves web/Android |
 | 2 | Componentes comunes web | `app.css`: botón primario/secundario/discreto/peligro/icono, campo, aviso, insignia, tarjeta, toggle, carga (`.estado-carga` y `.cargador`), vacío, diálogo, paginación, foco; `MainLayout.razor` solo si cambia el menú o el foco | Conservar selectores de §7.3 |
 | 3 | Pantallas web | `Pages/Home.razor`, `Pages/Obra.razor`, `Pages/Biblioteca.razor`, `Pages/Cuarentena.razor`, `Pages/Diagnostico.razor`, `Pages/Privacidad.razor`, `Pages/Acceso.razor`, `Pages/NotFound.razor`, `Layout/MainLayout.razor` | Estados de carga/vacío/error/éxito en todas |
@@ -1254,12 +1309,14 @@ Android dependen de emulador o dispositivo disponibles.
 carga fresca; medida de líneas de 30 comprobaciones sobre 55 párrafos (65ch/68ch); zoom
 al 200 %; `prefers-reduced-motion`; recorrido de teclado de 35 pasos con 35/35 de foco
 visible; menú y diálogo modal con teclado y trampa de foco; contraste sobre píxel
-renderizado (56 pares, 0 fallos); tamaños computados, desbordamiento a 320 y
-comprobaciones e2e web y de privacidad en verde el 27 de diciembre de 2026; 368 pruebas
-.NET en verde (300 de API/dominio y 68 del contrato compartido). Android: 216 pruebas del
-núcleo en verde y e2e adaptada a la clave local pendiente de repetir en emulador API 35.
-El estado de la web es **Validado en local** con veredicto **Apta** de
-`revisor-visual`, salvo lo listado abajo.
+renderizado (56 pares, 0 fallos); tamaños computados, desbordamiento a 320 y 171
+comprobaciones e2e web en verde y 1 observada, más 27 de privacidad; 369 pruebas .NET en
+verde (300 de API/dominio y 69 del contrato compartido). Android: 217 pruebas del núcleo
+en verde y e2e adaptada a la clave local pendiente de repetir en emulador API 35; la
+última pasada en verde fue de 84 comprobaciones sobre el APK anterior a los últimos
+ajustes de paridad. El estado de la web es **Validado en local** con
+veredicto **Apta con observaciones** de `revisor-visual` en la ronda final, con las dos
+bajas ya corregidas y remedidas, salvo lo listado abajo.
 
 **No medido:** cámara real en navegador o móvil; capturas Android por `FLAG_SECURE`;
 tableta y dispositivo físico Android; lectura en dispositivo de la interletra Android;

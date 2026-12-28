@@ -54,8 +54,8 @@ El orquestador compila la API, arranca `tests/e2e/android/start.sh` con una base
 
 ## Pruebas
 
-- `Comicteca.App.Tests`: 216 pruebas del núcleo en verde el 27 de diciembre de 2026 en local, incluidas sesión local y SecureStorage con almacén simulado, «Mi colección», detalle, Catálogo, importación, búsqueda por código, cuarentena, privacidad, diagnóstico y lector con escáner falso (cancelación, error, permiso denegado y caída a entrada manual). El umbral de cobertura de línea sobre `Comicteca.App.Core` es 70 % en CI; la última medición anotada antes de este lote fue 85,43 % el 25 de diciembre de 2026 y no se ha repetido tras la migración.
-- `Comicteca.Client.Tests`: 68 pruebas del contrato compartido en verde el 27 de diciembre de 2026.
+- `Comicteca.App.Tests`: 217 pruebas del núcleo en verde el 28 de diciembre de 2026 en local, incluidas sesión local y SecureStorage con almacén simulado, «Mi colección», detalle, Catálogo, importación, búsqueda por código, cuarentena, privacidad, diagnóstico y lector con escáner falso (cancelación, error, permiso denegado y caída a entrada manual). El umbral de cobertura de línea sobre `Comicteca.App.Core` es 70 % en CI; la última medición anotada antes de este lote fue 85,43 % el 25 de diciembre de 2026 y no se ha repetido tras la migración.
+- `Comicteca.Client.Tests`: 69 pruebas del contrato compartido en verde el 28 de diciembre de 2026.
 - `prueba-android.js` recorre la app en el emulador: acceso inline con clave incorrecta y correcta, `propietario`, «Mi colección» paginada y filtrada, detalle y estados, Catálogo, cuarentena, privacidad, diagnóstico y cierre de sesión. Está adaptada a la clave local y pendiente de repetir en el emulador tras la migración.
 
 ## Seguridad

@@ -172,9 +172,33 @@ public sealed class InicioViewModelTests
         Assert.Equal(2, contexto.Vm.GruposVisibles.Count);
         Assert.Equal("Bleach", contexto.Vm.GruposVisibles[0].Titulo);
         Assert.Equal("Glénat", contexto.Vm.GruposVisibles[0].Editorial);
-        Assert.Contains("Tengo: 1", contexto.Vm.GruposVisibles[0].Resumen, StringComparison.Ordinal);
+        Assert.Contains("Tengo 1", contexto.Vm.GruposVisibles[0].Resumen, StringComparison.Ordinal);
+        Assert.Equal("Tengo 1", contexto.Vm.GruposVisibles[0].TengoTxt);
+        Assert.Equal("Leído 0", contexto.Vm.GruposVisibles[0].LeidoTxt);
+        Assert.Equal("2 en catálogo", contexto.Vm.GruposVisibles[0].CatalogoTxt);
+        Assert.True(contexto.Vm.GruposVisibles[0].TieneTengo);
+        Assert.False(contexto.Vm.GruposVisibles[0].TieneLeido);
+        Assert.False(contexto.Vm.GruposVisibles[0].SinMarcas);
+        Assert.False(contexto.Vm.GruposVisibles[1].SinMarcas);
+        Assert.True(contexto.Vm.GruposVisibles[1].TieneLeido);
+        Assert.Equal("Leído 1", contexto.Vm.GruposVisibles[1].LeidoTxt);
         Assert.Equal("Tengo: 2 · Leído: 1", contexto.Vm.Resumen);
+        Assert.Equal("Tengo: 2", contexto.Vm.ResumenTengo);
+        Assert.Equal("Leído: 1", contexto.Vm.ResumenLeido);
         Assert.Null(contexto.Vm.Error);
+    }
+
+    [Fact]
+    public void Un_grupo_sin_marcas_muestra_solo_el_catalogo()
+    {
+        var vista = new GrupoMiColeccionVista(new GrupoMiColeccionDto(
+            ObraUno, "Bleach", "Glénat", 0, 0, 2));
+
+        Assert.True(vista.SinMarcas);
+        Assert.False(vista.TieneTengo);
+        Assert.False(vista.TieneLeido);
+        Assert.Equal("Sin marcas · 2 en catálogo", vista.Resumen);
+        Assert.Equal("Sin marcas", vista.SinMarcasTxt);
     }
 
     [Fact]

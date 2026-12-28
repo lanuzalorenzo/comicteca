@@ -86,15 +86,15 @@ public sealed class ModelosJsonTests
     {
         var baseDto = new GrupoMiColeccionDto(Guid.NewGuid(), "Bleach", "Glénat", 2, 0, 3);
 
-        Assert.Equal("Tengo: 2 · de 3 en el catálogo", MiColeccion.ResumenGrupo(baseDto));
+        Assert.Equal("Tengo 2 · 3 en catálogo", MiColeccion.ResumenGrupo(baseDto));
         Assert.Equal(
-            "Tengo: 1 · Leído: 1 · de 2 en el catálogo",
+            "Tengo 1 · Leído 1 · 2 en catálogo",
             MiColeccion.ResumenGrupo(baseDto with { Tengo = 1, Leido = 1, Total = 2 }));
         Assert.Equal(
-            "Leído: 1 · de 1 en el catálogo",
+            "Leído 1 · 1 en catálogo",
             MiColeccion.ResumenGrupo(baseDto with { Tengo = 0, Leido = 1, Total = 1 }));
         Assert.Equal(
-            "Sin marcas · de 1 en el catálogo",
+            "Sin marcas · 1 en catálogo",
             MiColeccion.ResumenGrupo(baseDto with { Tengo = 0, Leido = 0, Total = 1 }));
     }
 

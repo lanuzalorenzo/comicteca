@@ -71,10 +71,35 @@
                                Style="{StaticResource Meta}" />
                     </VerticalStackLayout>
 
+                    <!-- Búsqueda por código y escáner, fuera del panel de filtros. -->
+                    <VerticalStackLayout Spacing="8">
+                        <Label Text="Buscar por EAN/ISBN"
+                               Style="{StaticResource Meta}" />
+                        <Border Style="{StaticResource Caja}">
+                            <Entry Placeholder="Buscar por EAN/ISBN"
+                                   SemanticProperties.Description="Código EAN o ISBN"
+                                   Text="{Binding FiltroCodigo, Mode=TwoWay}"
+                                   Focused="AlEnfocar"
+                                   Unfocused="AlDesenfocar" />
+                        </Border>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                            <Button Text="Buscar"
+                                    SemanticProperties.Description="{Binding TextoBuscar}"
+                                    Command="{Binding BuscarCommand}"
+                                    IsEnabled="{Binding PuedeBuscar}" />
+                            <Button Grid.Column="1"
+                                    Text="{Binding TextoEscanear}"
+                                    Command="{Binding EscanearFiltroCommand}"
+                                    IsEnabled="{Binding PuedeBuscar}"
+                                    Style="{StaticResource BotonSecundario}" />
+                        </Grid>
+                    </VerticalStackLayout>
+
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                         <Button Text="{Binding TextoNuevaFicha}"
                                 Command="{Binding NuevaFichaCommand}"
-                                IsEnabled="{Binding PuedeOperar}" />
+                                IsEnabled="{Binding PuedeOperar}"
+                                Style="{StaticResource BotonSecundario}" />
                         <Button Grid.Column="1"
                                 Text="{Binding TextoImportar}"
                                 Command="{Binding AbrirImportacionCommand}"
@@ -82,29 +107,14 @@
                                 Style="{StaticResource BotonSecundario}" />
                     </Grid>
 
+                    <Label Text="{Binding Resumen}"
+                           IsVisible="{Binding HayFichas}"
+                           Style="{StaticResource Meta}" />
+
                     <Border Style="{StaticResource Tarjeta}">
                         <VerticalStackLayout Spacing="12">
                             <Label Text="Filtrar fichas"
                                    Style="{StaticResource TituloTarjeta}" />
-
-                            <VerticalStackLayout Spacing="4">
-                                <Label Text="Código EAN/ISBN"
-                                       Style="{StaticResource Etiqueta}" />
-                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                    <Border Style="{StaticResource Caja}">
-                                        <Entry Placeholder="Código EAN/ISBN"
-                                               SemanticProperties.Description="Filtrar por código EAN o ISBN"
-                                               Text="{Binding FiltroCodigo, Mode=TwoWay}"
-                                               Focused="AlEnfocar"
-                                               Unfocused="AlDesenfocar" />
-                                    </Border>
-                                    <Button Grid.Column="1"
-                                            Text="{Binding TextoEscanear}"
-                                            Command="{Binding EscanearFiltroCommand}"
-                                            IsEnabled="{Binding PuedeBuscar}"
-                                            Style="{StaticResource BotonSecundario}" />
-                                </Grid>
-                            </VerticalStackLayout>
 
                             <VerticalStackLayout Spacing="4">
                                 <Label Text="Título"
@@ -159,15 +169,12 @@
                                    IsVisible="{Binding HayErrorFiltro}"
                                    Style="{StaticResource TextoError}" />
 
-                            <Button Text="{Binding TextoBuscar}"
+                            <Button Text="Buscar"
+                                    SemanticProperties.Description="{Binding TextoBuscar}"
                                     Command="{Binding BuscarCommand}"
                                     IsEnabled="{Binding PuedeBuscar}" />
                         </VerticalStackLayout>
                     </Border>
-
-                    <Label Text="{Binding Resumen}"
-                           IsVisible="{Binding HayFichas}"
-                           Style="{StaticResource Meta}" />
 
                     <Label Text="{Binding Mensaje}"
                            IsVisible="{Binding HayMensaje}"

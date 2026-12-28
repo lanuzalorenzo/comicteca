@@ -98,6 +98,9 @@ public sealed class ObraViewModelTests
         Assert.True(contexto.Vm.MostrarDetalle);
         Assert.Equal("Bleach", contexto.Vm.Titulo);
         Assert.Contains("Glénat · Bleach · 2 fichas", contexto.Vm.Resumen, StringComparison.Ordinal);
+        Assert.Equal("Tengo 1", contexto.Vm.RecuentoTengo);
+        Assert.Equal("Leído 0", contexto.Vm.RecuentoLeido);
+        Assert.Equal("Total 2", contexto.Vm.RecuentoTotal);
         Assert.Equal(2, contexto.Vm.Fichas.Count);
         Assert.Equal("Tomo 1 · Normal", contexto.Vm.Fichas[0].Etiqueta);
         Assert.True(contexto.Vm.Fichas[0].Tengo);
@@ -166,6 +169,9 @@ public sealed class ObraViewModelTests
         Assert.Equal("""{"tengo":true,"leido":true}""", put.Cuerpo);
         Assert.True(ficha.Tengo);
         Assert.True(ficha.Leido);
+        Assert.Equal("Tengo 1", contexto.Vm.RecuentoTengo);
+        Assert.Equal("Leído 1", contexto.Vm.RecuentoLeido);
+        Assert.Equal("Total 2", contexto.Vm.RecuentoTotal);
         Assert.Equal(MiColeccion.Guardado, contexto.Vm.Mensaje);
         Assert.False(contexto.Vm.Operando);
         Assert.True(contexto.Vm.PuedeOperar);

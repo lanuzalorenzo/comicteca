@@ -12,6 +12,7 @@ public static class MiColeccion
     public const string Titulo = "Mi colección";
     public const string Tengo = "Tengo";
     public const string Leido = "Leído";
+    public const string SinMarcas = "Sin marcas";
     public const string BuscarCodigo = "Buscar por EAN/ISBN";
     public const string Escanear = "Escanear código";
     public const string Cargando = "Cargando tu colección…";
@@ -39,22 +40,30 @@ public static class MiColeccion
         var partes = new List<string>();
         if (grupo.Tengo > 0)
         {
-            partes.Add($"{Tengo}: {grupo.Tengo}");
+            partes.Add(EtiquetaTengo(grupo.Tengo));
         }
 
         if (grupo.Leido > 0)
         {
-            partes.Add($"{Leido}: {grupo.Leido}");
+            partes.Add(EtiquetaLeido(grupo.Leido));
         }
 
         if (partes.Count == 0)
         {
-            partes.Add("Sin marcas");
+            partes.Add(SinMarcas);
         }
 
-        partes.Add($"de {grupo.Total} en el catálogo");
+        partes.Add(EtiquetaCatalogo(grupo.Total));
         return string.Join(" · ", partes);
     }
+
+    public static string EtiquetaTengo(int cantidad) => $"{Tengo} {cantidad}";
+
+    public static string EtiquetaLeido(int cantidad) => $"{Leido} {cantidad}";
+
+    public static string EtiquetaCatalogo(int total) => $"{total} en catálogo";
+
+    public static bool EstaSinMarcas(int tengo, int leido) => tengo == 0 && leido == 0;
 
     public static string EtiquetaFicha(FichaConEstadoDto ficha)
     {
@@ -81,7 +90,7 @@ public static class MiColeccion
         (true, true) => $"{Tengo} · {Leido}",
         (true, false) => Tengo,
         (false, true) => Leido,
-        _ => "Sin marcas",
+        _ => SinMarcas,
     };
 
     public static string MensajeErrorCodigo(HttpStatusCode estado) => estado switch
