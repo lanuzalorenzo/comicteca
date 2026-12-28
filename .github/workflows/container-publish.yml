@@ -181,7 +181,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Descargar el digest firmado de la API
-        uses: actions/download-artifact@v7
+        uses: actions/download-artifact@v8
         with:
           name: api-image-${{ github.run_id }}
           path: digest
