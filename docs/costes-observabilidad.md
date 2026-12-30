@@ -1,9 +1,9 @@
 # El coste de la observabilidad: qué se factura y qué no
 
-> **Estado:** Diseño y cálculo de referencia (14 de diciembre de 2026; revisado
-> el 28 de diciembre de 2026). **No hay nada desplegado**: los recursos de Azure
-> se borraron el 28 de diciembre de 2026 y la plantilla está preparada para un
-> despliegue futuro. No existe medida de ingesta ni factura de Comicteca.
+> **Estado:** Diseño (2026-12-28). Cálculo de referencia revisado el 28 de
+> diciembre de 2026 y **nada desplegado**: los recursos de Azure se borraron
+> ese día y la plantilla está preparada para un despliegue futuro. No existe
+> medida de ingesta ni factura de Comicteca.
 
 Esta nota calcula cuánto puede costar la observabilidad de Comicteca en Azure,
 qué parte cae en la franja gratuita y qué controles acotan la factura. No

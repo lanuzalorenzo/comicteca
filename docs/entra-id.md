@@ -1,7 +1,8 @@
 # Entra ID: registro y valores de la sesión
 
-> **Estado:** Preparado y documentado; **sin despliegue ni tenant validado desde
-> el 28 de diciembre de 2026**. La instalación diaria usa el modo `Local` con
+> **Estado:** Runbook preparado (2026-12-28). Documentado y **no ejecutado en un
+> tenant real tras el borrado de recursos del 28 de diciembre de 2026**; sin
+> despliegue ni tenant validado. La instalación diaria usa el modo `Local` con
 > clave local. Este runbook sirve para crear o rehacer el registro de Entra ID
 > si se decide desplegar o probar con un tenant real; los pasos de portal se
 > ejecutaron en un tenant hoy inexistente para este proyecto y no se han
