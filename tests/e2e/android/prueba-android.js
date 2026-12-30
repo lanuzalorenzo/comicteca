@@ -337,9 +337,12 @@ function limpiarCampo(descripcion, longitud) {
 }
 
 async function peticionHttp({ metodo = 'GET', url, cabeceras = {}, cuerpo }) {
+  // Las esperas de la prueba bloquean el bucle de eventos con adb síncrono;
+  // sin cerrar cada conexión, Node puede reutilizar un socket que Kestrel ya
+  // cerró por inactividad y la petición falla con UND_ERR_SOCKET.
   const respuesta = await fetch(url, {
     method: metodo,
-    headers: cabeceras,
+    headers: { ...cabeceras, connection: 'close' },
     body: cuerpo,
   });
   const texto = await respuesta.text();
