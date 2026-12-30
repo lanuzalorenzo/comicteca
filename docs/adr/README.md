@@ -1,6 +1,6 @@
 # Decisiones de arquitectura
 
-Aquí guardo las decisiones que van a durar: qué elegí, qué otras opciones tenía y qué gano y pierdo con cada una. No es un diario. Si una decisión cambia, se crea un ADR nuevo que la sustituye —total o en parte— y el anterior queda marcado como `Sustituida` con su motivo y alternativas.
+Aquí guardo las decisiones que van a durar: qué elegí, qué otras opciones tenía y qué gano y pierdo con cada una. No es un diario. Si una decisión cambia, se crea un ADR nuevo que la sustituye —total o en parte— y el anterior conserva el estado `Aceptada` con la sustitución anotada en la cabecera y en este índice.
 
 | Decisión | Estado |
 |---|---|
@@ -16,12 +16,12 @@ Aquí guardo las decisiones que van a durar: qué elegí, qué otras opciones te
 | [Quién llama y con qué: identidad del servicio y del usuario](0010-quien-llama-y-con-que.md) | Aceptada (preparada; sin Azure desplegado) |
 | [Rastro de cada escritura y copia que se puede restaurar](0011-auditoria-y-respaldo.md) | Aceptada |
 | [Publicación de imágenes: digest, SBOM y firma](0012-publicacion-de-imagenes.md) | Aceptada (preparada; sin publicación automática) |
-| [Cliente Android con MAUI y contrato compartido](0013-cliente-android.md) | Sustituida en parte por la [0020](0020-catalogo-canonico-y-estados-de-cuenta.md) |
+| [Cliente Android con MAUI y contrato compartido](0013-cliente-android.md) | Aceptada (sustituida en parte por la [0020](0020-catalogo-canonico-y-estados-de-cuenta.md)) |
 | [Consultas sin seguimiento y escrituras con seguimiento](0014-consultas-sin-seguimiento.md) | Aceptada |
 | [Capas y DDD pragmático para la colección](0016-capas-y-ddd.md) | Aceptada |
 | [Listado paginado y filtrado en la API](0017-listado-paginado-en-la-api.md) | Aceptada |
 | [Catálogo propio, identificación por EAN/ISBN y estados de cuenta](0020-catalogo-canonico-y-estados-de-cuenta.md) | Aceptada |
-| [Migración a Docker local, clave local y catálogo propio](0022-migracion-a-docker-local.md) | Sustituida en parte por la [0023](0023-autenticacion-doble-modo-y-azure-preparado.md) |
+| [Migración a Docker local, clave local y catálogo propio](0022-migracion-a-docker-local.md) | Aceptada (sustituida en parte por la [0023](0023-autenticacion-doble-modo-y-azure-preparado.md)) |
 | [Autenticación de doble modo y Azure preparado, sin desplegar](0023-autenticacion-doble-modo-y-azure-preparado.md) | Aceptada (implementada y probada en local; Azure preparado y sin desplegar) |
 
 Los números 0015, 0018, 0019 y 0021 se consolidaron en el ADR 0020 el 26 de diciembre de 2026.

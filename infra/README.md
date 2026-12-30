@@ -1,6 +1,7 @@
 # Infraestructura preparada para Azure
 
-> **Estado:** Preparada, **no desplegada** (28 de diciembre de 2026). La
+> **Estado:** Runbook preparado (2026-12-28). Preparada, **no desplegada y no
+> ejecutada** tras el borrado de recursos del 28 de diciembre de 2026. La
 > instalación diaria de Comicteca es la pila local de [`compose.yaml`](../compose.yaml)
 > con clave local y SQLite. La plantilla de Azure, los workflows manuales y los
 > scripts de publicación se conservan como código de portfolio y se comprueban

@@ -1,7 +1,7 @@
 # 0022 — Migración a Docker local, clave local y catálogo propio
 
 **Fecha:** 27 de diciembre de 2026
-**Estado:** Sustituida en parte por la [0023](0023-autenticacion-doble-modo-y-azure-preparado.md) (28 de diciembre de 2026)
+**Estado:** Aceptada (sustituida en parte por la [0023](0023-autenticacion-doble-modo-y-azure-preparado.md) el 28 de diciembre de 2026)
 
 > **Nota de vigencia:** la pila local con Docker, SQLite, Copa y restauración, el Catálogo propio y la retirada de fuentes externas siguen vigentes. Los puntos 2 y 4 (clave local como única autenticación y SQLite como única persistencia) y el punto 5 (sin workflows de Azure ni `infra/`) quedan sustituidos por el [ADR 0023](0023-autenticacion-doble-modo-y-azure-preparado.md): la clave local sigue siendo el modo por defecto y Azure queda preparado, no desplegado. Los recursos de Azure se borraron el 28 de diciembre de 2026.
 
