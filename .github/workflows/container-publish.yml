@@ -40,7 +40,7 @@ jobs:
         uses: actions/checkout@v7
 
       - name: Construir
-        uses: lanuzalorenzo/core/actions/container-publish@v1.12
+        uses: lanuzalorenzo/core/actions/container-publish@v1.13
         with:
           image: ${{ github.repository_owner }}/${{ matrix.imagen }}
           dockerfile: ${{ matrix.dockerfile }}
@@ -75,7 +75,7 @@ jobs:
 
       - name: Construir y publicar
         id: imagen
-        uses: lanuzalorenzo/core/actions/container-publish@v1.12
+        uses: lanuzalorenzo/core/actions/container-publish@v1.13
         with:
           image: ${{ github.repository_owner }}/${{ matrix.imagen }}
           dockerfile: ${{ matrix.dockerfile }}
